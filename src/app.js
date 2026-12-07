@@ -5,26 +5,54 @@ const morgan = require('morgan');
 require('dotenv').config();
 
 const connectDB = require('./config/db');
+const dbStore = require('./services/dbStore');
 const apiRoutes = require('./routes/api');
 const webRoutes = require('./routes/web');
+const swaggerUi = require('swagger-ui-express');
+const { swaggerSpec, swaggerUiOptions } = require('./config/swagger');
+const { swaggerFullSpec, swaggerFullUiOptions } = require('./config/swaggerFull');
 
 const app = express();
+
+// Trust reverse proxy headers (X-Forwarded-Proto / X-Forwarded-For) for HTTPS & real client IP behind Nginx/Render/Railway/Cloudflare
+app.set('trust proxy', 1);
 
 // 1. Template Engine Setup (Pug SSR)
 app.set('view engine', 'pug');
 app.set('views', path.join(__dirname, '../views'));
 
-// 2. Built-in Middlewares
+// 2. Built-in Middlewares (Hỗ trợ tải ảnh / bài viết dung lượng lớn)
 app.use(morgan('dev'));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, '../public')));
 
 // 3. Connect to Database (with auto-fallback to Store)
 connectDB();
 
-// 4. Mount Routes
+// Ensure initial MongoDB Atlas cold-start sync completes before handling dynamic routes
+app.use(async (req, res, next) => {
+  try {
+    if (dbStore.mongoReadyPromise) {
+      await dbStore.mongoReadyPromise;
+    }
+  } catch (e) {}
+  next();
+});
+
+// 4. Mount Routes & Swagger OpenAPI Documentation
+app.get('/openapi.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  return res.status(200).json(swaggerSpec);
+});
+app.get('/openapi-full.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  return res.status(200).json(swaggerFullSpec);
+});
+app.use('/docs/full', swaggerUi.serveFiles(null, swaggerFullUiOptions), swaggerUi.setup(null, swaggerFullUiOptions));
+app.use('/docs', swaggerUi.serveFiles(null, swaggerUiOptions), swaggerUi.setup(null, swaggerUiOptions));
+
 app.use('/api', apiRoutes); // RESTful API Routes
 app.use('/', webRoutes);    // Server-side Rendering Routes
 

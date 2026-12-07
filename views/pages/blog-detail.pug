@@ -15,7 +15,7 @@ block content
     .container
       .article-layout-grid
         // Main Editorial Content
-        .article-main-content
+        .article-main-content.wow.fadeIn(data-wow-duration="0.85s")
           header.article-header
             span.article-badge= blog.category
             h1.article-title= blog.title
@@ -94,6 +94,6 @@ block content
             i(data-lucide="mail", style="width: 28px; height: 28px; color: var(--accent-gold); margin-bottom: 12px;")
             h3 Gia Nhập VIP Club
             p Nhận voucher 100K và những bài viết phối đồ mới nhất mỗi tuần.
-            form(onsubmit="event.preventDefault(); showToast('Đã đăng ký thành công!', 'success');")
-              input(type="email", placeholder="Email của bạn...", required)
+            form(onsubmit="handleNewsletterSubscribe(event, this, 'Chi tiết bài viết')")
+              input(type="email", name="email", placeholder="Email của bạn...", required)
               button.btn.btn-primary.btn-block(type="submit", style="margin-top: 10px;") Đăng Ký

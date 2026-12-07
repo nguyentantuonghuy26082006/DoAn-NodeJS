@@ -21,9 +21,16 @@ block content
           p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;") Số liệu doanh số và tình trạng vận hành hệ thống Atelier.
         
         .header-actions-group
-          .date-filter-chip
+          label.date-filter-chip(for="dashboardRangeSelect", title="Chọn khoảng thời gian thống kê")
             i(data-lucide="calendar", style="width: 14px; height: 14px; color: var(--text-muted);")
-            span 7 ngày gần nhất
+            select#dashboardRangeSelect(
+              aria-label="Khoảng thời gian thống kê",
+              onchange="window.location.href='/admin?range=' + this.value",
+              style="border: none; background: transparent; font: inherit; color: inherit; cursor: pointer; outline: none; padding-right: 4px;"
+            )
+              option(value="all", selected=(activeRange === 'all')) Toàn thời gian
+              option(value="7d", selected=(activeRange === '7d')) 7 ngày gần nhất
+              option(value="30d", selected=(activeRange === '30d')) 30 ngày gần nhất
           
           a.btn.btn-sm.btn-secondary(href="/admin/orders", style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-sm);")
             i(data-lucide="shopping-cart", style="width: 14px; height: 14px;")
@@ -40,27 +47,33 @@ block content
           .kpi-header-row
             .kpi-icon-wrap
               i(data-lucide="wallet", style="width: 22px; height: 22px;")
-            span.kpi-trend-pill.trend-up
+            span.kpi-trend-pill.trend-up(title=`${stats.recognizedOrdersCount} đơn COD hoặc đã thanh toán online`)
               i(data-lucide="check-circle", style="width: 12px; height: 12px;")
-              | #{stats.validOrdersCount} Đơn Hợp Lệ
+              | #{stats.recognizedOrdersCount} Đơn Ghi Nhận
           .kpi-title-sub Tổng Doanh Thu Thuần
           .kpi-main-number(style="color: #B45309;")
             = new Intl.NumberFormat('vi-VN').format(stats.totalRevenue) + 'đ'
           .kpi-footnote
-            | Đã trừ #{stats.cancelledOrders} đơn hủy &bull; Hoàn tất #{stats.completedOrders} đơn
+            | Hoàn tất #{new Intl.NumberFormat('vi-VN').format(stats.completedRevenue || 0)}đ &bull; Trừ #{stats.cancelledOrders} đơn hủy
+            if stats.totalRefundedAmount > 0
+              |  &bull; 
+              span(style="color: #1D4ED8; font-weight: 600;") Đã hoàn #{new Intl.NumberFormat('vi-VN').format(stats.totalRefundedAmount || 0)}đ (#{stats.refundedOrdersCount || 0} đơn)
+            if stats.unpaidOnlineCount > 0
+              |  &bull; 
+              span(style="color: #B45309; font-weight: 600;") #{stats.unpaidOnlineCount} đơn chờ TT online (#{new Intl.NumberFormat('vi-VN').format(stats.unpaidOnlineAmount || 0)}đ)
 
         //- KPI 2: Tổng Đơn Hàng
         .kpi-card-premium(style="--card-accent: #2563EB; --icon-bg: #EFF6FF; --icon-color: #1D4ED8;")
           .kpi-header-row
             .kpi-icon-wrap
               i(data-lucide="shopping-bag", style="width: 22px; height: 22px;")
-            span.kpi-trend-pill.trend-neutral
+            span.kpi-trend-pill.trend-neutral(title=`${stats.completedOrders}/${stats.validOrdersCount} đơn hợp lệ đã giao thành công`)
               | Giao đạt #{stats.fulfillmentRate}%
           .kpi-title-sub Tổng Đơn Hàng Ghi Nhận
           .kpi-main-number= `${stats.totalOrders} Đơn`
           .kpi-footnote
             strong(style="color: #D97706;")= `${stats.pendingOrders} Chờ duyệt`
-            |  &bull; #{stats.shippingOrders} Đang giao &bull; #{stats.completedOrders} Hoàn thành
+            |  &bull; #{stats.confirmedOrders} Đã duyệt &bull; #{stats.shippingOrders} Đang giao &bull; #{stats.completedOrders} Hoàn thành &bull; #{stats.cancelledOrders} Đã hủy
 
         //- KPI 3: Giá Trị Đơn Trung Bình (AOV)
         .kpi-card-premium(style="--card-accent: #059669; --icon-bg: #ECFDF5; --icon-color: #047857;")
@@ -73,7 +86,7 @@ block content
           .kpi-main-number(style="color: #047857;")
             = new Intl.NumberFormat('vi-VN').format(stats.aov) + 'đ'
           .kpi-footnote
-            | Đã bán #{stats.totalItemsSold} phụ kiện &bull; TB #{stats.avgItemsPerOrder} món/đơn
+            | Đã bán #{stats.totalItemsSold} phụ kiện trên #{stats.recognizedOrdersCount} đơn ghi nhận
 
         //- KPI 4: Cảnh Báo Tồn Kho & Sản Phẩm
         .kpi-card-premium(style="--card-accent: #DC2626; --icon-bg: #FEF2F2; --icon-color: #B91C1C;")
@@ -83,14 +96,14 @@ block content
             if stats.lowStockCount > 0
               span.kpi-trend-pill.trend-danger
                 i(data-lucide="alert-triangle", style="width: 12px; height: 12px;")
-                | #{stats.lowStockCount} mẫu sắp hết
+                | #{stats.lowStockCount} mẫu &le; #{stats.lowStockThreshold || 10}
             else
               span.kpi-trend-pill.trend-up
                 | Tồn kho an toàn
           .kpi-title-sub Kho Hàng Phụ Kiện
           .kpi-main-number= `${stats.totalStock} Chiếc`
           .kpi-footnote
-            | #{stats.totalProducts} Mẫu phụ kiện &bull; #{stats.totalCustomers} Khách hàng thân thiết
+            | #{stats.totalProducts} Mẫu phụ kiện &bull; #{stats.totalCustomers} Khách hàng (#{stats.loyalCustomersCount || 0} thân thiết)
 
       //- 2. ROW 2: PRIMARY CHARTS (Timeline Revenue Area Chart + Category Doughnut Chart)
       .charts-grid-row
@@ -101,7 +114,7 @@ block content
               h3.chart-card-title
                 i(data-lucide="activity", style="width: 18px; height: 18px; color: #D97706;")
                 | Doanh Thu &amp; Đơn Hàng Theo Ngày
-              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;") Dòng tiền bán hàng thực tế đã trừ đơn hủy.
+              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;")= `Dòng tiền bán hàng thực tế đã trừ đơn hủy (${(rangeLabel || 'toàn thời gian').toLowerCase()}).`
             .chart-legend-badge
               span(style="display: inline-block; width: 10px; height: 10px; background: #D97706; border-radius: 50%; margin-right: 5px;")
               | Doanh Thu (VNĐ) &bull; 
@@ -118,14 +131,16 @@ block content
               h3.chart-card-title
                 i(data-lucide="pie-chart", style="width: 18px; height: 18px; color: #2563EB;")
                 | Doanh Thu Theo Danh Mục
-              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;") Tỷ trọng đóng góp của 6 dòng sản phẩm phụ kiện.
-            span.badge.badge-new 6 Danh Mục
+              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;")= `Tỷ trọng doanh thu hàng hóa của ${analytics.categoryCount || categories.length} danh mục.`
+            span.badge.badge-new= `${analytics.categoryCount || categories.length} Danh Mục`
           
           div(style="position: relative; height: 260px; width: 100%;")
             canvas#categoryRevenueChart
           
           .cat-quick-summary(style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-subtle); font-size: 0.75rem; color: var(--text-muted); text-align: center;")
-            | Nhấp vào từng phần để xem chi tiết doanh thu.
+            = `Tổng doanh thu sản phẩm: ${new Intl.NumberFormat('vi-VN').format(stats.totalCategoryRevenue || 0)}đ`
+            if stats.totalShippingRevenue > 0
+              = ` • Phí vận chuyển: ${new Intl.NumberFormat('vi-VN').format(stats.totalShippingRevenue)}đ`
 
       //- 3. ROW 3: SECONDARY CHARTS (Order Status Pipeline + Payment Gateways)
       .charts-grid-halves
@@ -143,9 +158,9 @@ block content
             canvas#orderStatusChart
 
           .order-status-pills(style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-subtle);")
-            span.badge.badge-soft-amber= `Chờ duyệt: ${stats.pendingOrders}`
+            span.badge.badge-soft-amber= `Chờ xác nhận: ${stats.pendingOrders}`
             span.badge.badge-soft-blue= `Đã xác nhận: ${stats.confirmedOrders}`
-            span.badge.badge-soft-blue= `Đang giao: ${stats.shippingOrders}`
+            span.badge.badge-soft-blue= `Đang giao hàng: ${stats.shippingOrders}`
             span.badge.badge-soft-green= `Hoàn thành: ${stats.completedOrders}`
             span.badge.badge-soft-red= `Đã hủy: ${stats.cancelledOrders}`
 
@@ -156,8 +171,8 @@ block content
               h3.chart-card-title
                 i(data-lucide="credit-card", style="width: 18px; height: 18px; color: #7C3AED;")
                 | Cổng Thanh Toán Trực Tuyến
-              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;") Tỷ lệ tiền mặt COD vs thanh toán điện tử.
-            span.badge.badge-new 4 Cổng
+              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;")= `Phân bổ theo ${stats.recognizedOrdersCount} đơn ghi nhận doanh thu (trừ hủy & chưa TT online).`
+            span.badge.badge-new= `${Object.keys(analytics.paymentMap).length} Cổng`
           
           div(style="position: relative; height: 220px; width: 100%;")
             canvas#paymentMethodChart
@@ -180,22 +195,29 @@ block content
             a.btn.btn-sm.btn-secondary(href="/admin/products") Xem Kho Hàng &rarr;
           
           .ranking-list(style="display: flex; flex-direction: column;")
-            each prod, idx in topProducts
-              .ranking-item-row
-                .ranking-medal(class=(idx === 0 ? 'medal-1' : (idx === 1 ? 'medal-2' : (idx === 2 ? 'medal-3' : 'medal-default'))))
-                  = idx + 1
-                img(src=prod.image, alt=prod.name, style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-subtle); flex-shrink: 0;")
-                div(style="flex: 1; min-width: 0;")
-                  strong(style="font-size: 0.85rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main);")
-                    = prod.name
-                  div(style="display: flex; gap: 10px; font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;")
-                    span.badge.badge-soft-blue(style="font-size: 0.68rem; padding: 1px 6px;")= prod.categoryName
-                    span= `Giá: ${new Intl.NumberFormat('vi-VN').format(prod.price)}đ`
-                div(style="text-align: right; flex-shrink: 0;")
-                  strong(style="font-size: 0.92rem; color: var(--accent-coral); display: block;")
-                    = `${prod.quantitySold} đã bán`
-                  span(style="font-size: 0.72rem; color: var(--text-muted);")
-                    = `Thu: ${new Intl.NumberFormat('vi-VN').format(prod.totalRevenue)}đ`
+            if topProducts && topProducts.length
+              each prod, idx in topProducts
+                .ranking-item-row
+                  .ranking-medal(class=(idx === 0 ? 'medal-1' : (idx === 1 ? 'medal-2' : (idx === 2 ? 'medal-3' : 'medal-default'))))
+                    = idx + 1
+                  img(src=(prod.image || '/images/placeholder-accessory.svg'), alt=prod.name, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-subtle); flex-shrink: 0;")
+                  div(style="flex: 1; min-width: 0;")
+                    if prod.canEdit
+                      a(href=`/admin/products/edit/${prod.id}`, style="font-size: 0.85rem; font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); text-decoration: none;")
+                        = prod.name
+                    else
+                      strong(style="font-size: 0.85rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main);")
+                        = prod.name
+                    div(style="display: flex; gap: 10px; font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;")
+                      span.badge.badge-soft-blue(style="font-size: 0.68rem; padding: 1px 6px;")= prod.categoryName
+                      span= `Giá: ${new Intl.NumberFormat('vi-VN').format(prod.price)}đ`
+                  div(style="text-align: right; flex-shrink: 0;")
+                    strong(style="font-size: 0.92rem; color: var(--accent-coral); display: block;")
+                      = `${prod.quantitySold} đã bán`
+                    span(style="font-size: 0.72rem; color: var(--text-muted);")
+                      = `Thu: ${new Intl.NumberFormat('vi-VN').format(prod.totalRevenue)}đ`
+            else
+              div(style="text-align: center; color: var(--text-muted); padding: 32px 12px; font-size: 0.84rem;") Chưa có dữ liệu bán hàng trong khoảng thời gian này.
 
         //- Bảng 2: Cảnh Báo Tồn Kho Sắp Hết (Inventory Watchlist)
         .admin-card(style="margin-bottom: 0;")
@@ -204,29 +226,37 @@ block content
               h3(style="font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; margin: 0;")
                 i(data-lucide="alert-triangle", style="width: 18px; height: 18px; color: #DC2626;")
                 | Cảnh Báo Tồn Kho Thấp
-              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;") Danh sách các mẫu sắp hết hàng cần bổ sung kho.
+              p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;")= `Theo dõi các mẫu tồn kho thấp nhất (cảnh báo khi ≤ ${stats.lowStockThreshold || 10} chiếc).`
             span.badge(class=(stats.lowStockCount > 0 ? 'badge-soft-red' : 'badge-soft-green'))
-              = `${stats.lowStockCount} mẫu cần chú ý`
+              if stats.lowStockCount > 0
+                = `${stats.lowStockCount} mẫu cần chú ý`
+              else
+                = `Kho ổn định (0 mẫu ≤ ${stats.lowStockThreshold || 10})`
+            a(href="/admin/inventory", style="font-size: 0.76rem; font-weight: 700; color: #2563EB; text-decoration: none; white-space: nowrap; margin-left: 8px;")
+              | Lịch sử kho &rarr;
           
           .inventory-list(style="display: flex; flex-direction: column; gap: 14px;")
-            each item in inventoryWatchlist
-              .inventory-item(style="padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);")
-                .inv-info-row(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;")
-                  div(style="display: flex; align-items: center; gap: 10px;")
-                    img(src=item.image, alt=item.name, style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover; flex-shrink: 0;")
-                    div
-                      strong(style="font-size: 0.82rem; color: var(--text-main); display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;")
-                        = item.name
-                      span(style="font-size: 0.72rem; color: var(--text-muted);")= item.categoryName
-                  div(style="text-align: right;")
-                    span.badge(class=item.badgeClass, style="font-size: 0.7rem;")
-                      = `Còn ${item.stock} chiếc`
-                
-                .inventory-progress-track
-                  - var pct = Math.min(100, Math.round((item.stock / 60) * 100))
-                  .inventory-progress-bar(
-                    style=`width: ${pct}%; background: ${item.stock <= 25 ? '#EF4444' : (item.stock <= 35 ? '#F59E0B' : '#10B981')};`
-                  )
+            if inventoryWatchlist && inventoryWatchlist.length
+              each item in inventoryWatchlist
+                .inventory-item(style="padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);")
+                  .inv-info-row(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;")
+                    div(style="display: flex; align-items: center; gap: 10px;")
+                      img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.name, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover; flex-shrink: 0;")
+                      div
+                        a(href=`/admin/products/edit/${item.id}`, style="font-size: 0.82rem; font-weight: 700; color: var(--text-main); display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none;")
+                          = item.name
+                        span(style="font-size: 0.72rem; color: var(--text-muted);")= item.categoryName
+                    div(style="text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px;")
+                      span.badge(class=item.badgeClass, style="font-size: 0.7rem;")
+                        = item.stock <= 0 ? 'Hết hàng (0)' : `Còn ${item.stock} chiếc`
+                      a(href=`/admin/inventory?productId=${encodeURIComponent(item.id)}`, style="font-size: 0.7rem; font-weight: 600; color: #2563EB; text-decoration: none;") Xem biến động &rarr;
+                  
+                  .inventory-progress-track
+                    .inventory-progress-bar(
+                      style=`width: ${item.barPct}%; background: ${item.barColor};`
+                    )
+            else
+              div(style="text-align: center; color: var(--text-muted); padding: 32px 12px; font-size: 0.84rem;") Chưa có sản phẩm nào trong kho.
 
       //- 5. ROW 5: RECENT ORDERS TABLE STREAM
       .admin-card(style="margin-top: 28px;")
@@ -237,7 +267,7 @@ block content
               | Đơn Hàng Mới Nhất Trên Hệ Thống
             p(style="font-size: 0.8rem; color: var(--text-muted); margin: 3px 0 0;") Danh sách các giao dịch phát sinh gần đây nhất từ khách hàng.
           a.btn.btn-sm.btn-secondary(href="/admin/orders", style="display: inline-flex; align-items: center; gap: 6px;")
-            | Xem Toàn Bộ #{stats.totalOrders} Đơn Hàng &rarr;
+            | Xem Toàn Bộ #{stats.allTimeTotalOrders || stats.totalOrders} Đơn Hàng &rarr;
 
         .table-responsive
           table.data-table
@@ -299,7 +329,7 @@ block content
                       else if ord.orderStatus === 'cancelled'
                         span.badge.badge-soft-red Đã hủy
                     td
-                      a.btn.btn-sm.btn-secondary(href="/admin/orders", style="font-size: 0.75rem; padding: 5px 12px;") Chi tiết
+                      a.btn.btn-sm.btn-secondary(href=`/admin/orders?search=${ord.orderCode}`, style="font-size: 0.75rem; padding: 5px 12px;") Chi tiết
               else
                 tr
                   td(colspan="8", style="text-align: center; color: var(--text-muted); padding: 40px;") Chưa có đơn hàng nào phát sinh.
@@ -393,10 +423,13 @@ block content
             yRevenue: {
               type: 'linear',
               position: 'left',
+              beginAtZero: true,
               grid: { color: 'rgba(226, 232, 240, 0.6)' },
               ticks: {
                 callback: function(v) {
-                  return (v >= 1000000 ? (v / 1000000) + 'M' : (v / 1000) + 'K') + 'đ';
+                  if (v === 0) return '0đ';
+                  if (v >= 1000000) return Number((v / 1000000).toFixed(1)) + 'Mđ';
+                  return Math.round(v / 1000) + 'Kđ';
                 },
                 font: { size: 10 }
               }
@@ -404,9 +437,11 @@ block content
             yOrders: {
               type: 'linear',
               position: 'right',
+              beginAtZero: true,
               grid: { display: false },
               ticks: {
                 stepSize: 1,
+                precision: 0,
                 font: { size: 10 }
               }
             }

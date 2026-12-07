@@ -14,11 +14,11 @@
 const getMembershipTier = (user, orders = []) => {
   if (!user) return null;
 
-  // Nếu là Quản trị viên
+  // Nếu là Quản trị viên hệ thống
   if (user.role === 'admin') {
     return {
       level: 'admin',
-      name: 'Quản Trị Viên',
+      name: 'Quản Trị Viên (Admin)',
       shortName: 'ADMIN',
       badgeClass: 'badge-hot',
       color: '#D97706',
@@ -30,12 +30,56 @@ const getMembershipTier = (user, orders = []) => {
       spentNeeded: 0,
       progress: 100,
       hintText: 'Tài khoản Quản Trị Hệ Thống',
-      privilege: 'Toàn quyền quản trị hệ thống'
+      privilege: 'Toàn quyền kiểm soát và phân quyền hệ thống'
     };
   }
 
-  // Lọc các đơn hàng hợp lệ (không tính đơn đã hủy)
-  const validOrders = orders.filter(o => o.orderStatus !== 'cancelled');
+  // Nếu là Quản lý cửa hàng
+  if (user.role === 'manager') {
+    return {
+      level: 'manager',
+      name: 'Quản Lý Cửa Hàng (Manager)',
+      shortName: 'MANAGER',
+      badgeClass: 'badge-hot',
+      color: '#4338CA',
+      bg: '#EEF2FF',
+      ordersCount: 0,
+      totalSpent: 0,
+      nextTier: null,
+      ordersNeeded: 0,
+      spentNeeded: 0,
+      progress: 100,
+      hintText: 'Quản lý kho hàng & vận hành kinh doanh',
+      privilege: 'Quản lý sản phẩm, danh mục, đơn hàng & bài viết'
+    };
+  }
+
+  // Nếu là Nhân viên CSKH
+  if (user.role === 'support') {
+    return {
+      level: 'support',
+      name: 'Chăm Sóc Khách Hàng (Support)',
+      shortName: 'SUPPORT',
+      badgeClass: 'badge-hot',
+      color: '#047857',
+      bg: '#ECFDF5',
+      ordersCount: 0,
+      totalSpent: 0,
+      nextTier: null,
+      ordersNeeded: 0,
+      spentNeeded: 0,
+      progress: 100,
+      hintText: 'Chuyên viên tư vấn & hỗ trợ khách hàng',
+      privilege: 'Xử lý đơn hàng, duyệt đánh giá & phản hồi thư liên hệ'
+    };
+  }
+
+  const { classifyOrder } = require('./orderWorkflow');
+  // Lọc các đơn hàng hợp lệ (chỉ tính COD chưa đóng hoặc đơn online đã thu tiền thực, loại bỏ hủy/hết hạn/chờ TT/đối soát)
+  const validOrders = orders.filter(o => {
+    const wf = classifyOrder(o);
+    return !wf.isClosed && !wf.needsReconciliation && wf.effectiveStatus !== 'awaiting_payment' && (!wf.isOnline || wf.isPaid);
+  });
   const ordersCount = validOrders.length;
   const totalSpent = validOrders.reduce((sum, o) => {
     return sum + (Number(o.finalTotal) || Number(o.totalAmount) || 0);
@@ -57,7 +101,7 @@ const getMembershipTier = (user, orders = []) => {
       spentNeeded: 0,
       progress: 100,
       hintText: 'Bạn đã đạt cấp bậc VIP cao nhất với mọi đặc quyền tối đa!',
-      privilege: 'Giảm 10% trọn đời • Freeship hỏa tốc toàn quốc'
+      privilege: 'Huy hiệu Thành Viên VIP • Ưu tiên xử lý đơn & làm mới tại showroom'
     };
   }
 
@@ -92,7 +136,7 @@ const getMembershipTier = (user, orders = []) => {
       spentNeeded,
       progress,
       hintText,
-      privilege: 'Giảm 5% mọi đơn hàng • Quà tặng sinh nhật độc quyền'
+      privilege: 'Huy hiệu Thành Viên Vàng • Voucher ưu đãi riêng theo đợt'
     };
   }
 
@@ -127,7 +171,7 @@ const getMembershipTier = (user, orders = []) => {
       spentNeeded,
       progress,
       hintText,
-      privilege: 'Tích lũy 3% giá trị đơn • Đổi trả 30 ngày tận nơi'
+      privilege: 'Huy hiệu Thành Viên Bạc • Ưu tiên CSKH & Đổi trả 30 ngày tận nơi'
     };
   }
 

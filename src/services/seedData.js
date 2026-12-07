@@ -398,7 +398,7 @@ const products = [
     ],
     images: [
       'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1611591475870-ef0218730b2d?auto=format&fit=crop&w=800&q=80'
+      'https://images.unsplash.com/photo-1602751584552-8ba73aad10e1?auto=format&fit=crop&w=800&q=80'
     ],
     description: 'Dây chuyền mắt xích Cuban mắt vát 7mm thời thượng. Chất liệu thép Titan sinh học 316L y tế hoàn toàn không gỉ sét, không đen, không gây dị ứng ngứa ngáy kể cả khi đeo đi tắm biển.',
     highlights: ['Thép titan y tế 316L', 'Không bao giờ đen gỉ', 'Mắt xích vát bóng kim cương'],
@@ -531,6 +531,26 @@ const users = [
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
   },
   {
+    id: 'user_manager',
+    name: 'Trần Cửa Hàng Trưởng (Manager)',
+    email: 'manager@atelier.vn',
+    password: '$2b$10$B/w6mOuzq9kKfUXfqyxUkuxOSyvoJJbv4l4222uHWrWxzeKvMQfbO', // Manager@123
+    role: 'manager',
+    phone: '0912345678',
+    address: 'Cửa hàng Atelier flagship, 126 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+  },
+  {
+    id: 'user_support',
+    name: 'Lê Chăm Sóc Khách Hàng (Support)',
+    email: 'support@atelier.vn',
+    password: '$2b$10$B/w6mOuzq9kKfUXfqyxUkuBDxJBS59gVkN2mZ1c6lMlr5PK60RNz6', // Support@123
+    role: 'support',
+    phone: '0933445566',
+    address: 'Trung tâm CSKH Atelier, 45 Hai Bà Trưng, Quận 3, TP. Hồ Chí Minh',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80'
+  },
+  {
     id: 'user_customer',
     name: 'Nguyễn Văn Minh (Khách hàng)',
     email: 'user@atelier.vn',
@@ -659,7 +679,7 @@ const blogs = [
     authorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
     coverImage: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=80',
     readTime: '4 phút đọc',
-    views: 1820,
+    views: 0,
     createdAt: new Date('2026-10-15')
   },
   {
@@ -682,7 +702,7 @@ const blogs = [
     authorAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80',
     coverImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1200&q=80',
     readTime: '5 phút đọc',
-    views: 2450,
+    views: 0,
     createdAt: new Date('2026-10-20')
   },
   {
@@ -705,7 +725,7 @@ const blogs = [
     authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=150&q=80',
     coverImage: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&q=80',
     readTime: '3 phút đọc',
-    views: 3100,
+    views: 0,
     createdAt: new Date('2026-10-24')
   }
 ];
@@ -749,6 +769,89 @@ const stores = [
   }
 ];
 
+const vouchers = [
+  {
+    id: 'vch_atelier100',
+    code: 'ATELIER100',
+    name: 'Ưu đãi Chào Mừng Thành Viên Bản Tin VIP',
+    description: 'Giảm trực tiếp 100.000₫ cho đơn hàng đầu tiên từ 399.000₫ dành riêng cho khách hàng đã đăng ký nhận Bản tin VIP.',
+    type: 'fixed',
+    value: 100000,
+    maxDiscount: 0,
+    minOrderValue: 399000,
+    usageLimit: 0,
+    usedCount: 0,
+    perUserLimit: 1,
+    targetAudience: 'subscriber',
+    startDate: new Date('2026-01-01T00:00:00Z'),
+    endDate: null,
+    isActive: true,
+    isDeleted: false,
+    deletedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z')
+  },
+  {
+    id: 'vch_atelier10',
+    code: 'ATELIER10',
+    name: 'Giảm 10% Toàn Bộ Phụ Kiện',
+    description: 'Ưu đãi 10% (giảm tối đa 150.000₫) cho mọi đơn hàng từ 299.000₫ trở lên.',
+    type: 'percent',
+    value: 10,
+    maxDiscount: 150000,
+    minOrderValue: 299000,
+    usageLimit: 500,
+    usedCount: 0,
+    perUserLimit: 3,
+    targetAudience: 'all',
+    startDate: new Date('2026-01-01T00:00:00Z'),
+    endDate: new Date('2027-12-31T23:59:59Z'),
+    isActive: true,
+    isDeleted: false,
+    deletedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z')
+  },
+  {
+    id: 'vch_atelier50k',
+    code: 'ATELIER50K',
+    name: 'Trợ Giá Đơn Hàng Cuối Tuần 50K',
+    description: 'Giảm ngay 50.000₫ cho đơn hàng phụ kiện từ 499.000₫ trở lên.',
+    type: 'fixed',
+    value: 50000,
+    maxDiscount: 0,
+    minOrderValue: 499000,
+    usageLimit: 200,
+    usedCount: 0,
+    perUserLimit: 1,
+    targetAudience: 'all',
+    startDate: new Date('2026-01-01T00:00:00Z'),
+    endDate: new Date('2027-12-31T23:59:59Z'),
+    isActive: true,
+    isDeleted: false,
+    deletedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z')
+  },
+  {
+    id: 'vch_vip200k',
+    code: 'VIP200K',
+    name: 'Đặc Quyền Hóa Đơn Cao Cấp 200K',
+    description: 'Giảm thẳng 200.000₫ cho hóa đơn mua sắm phụ kiện cao cấp từ 1.200.000₫.',
+    type: 'fixed',
+    value: 200000,
+    maxDiscount: 0,
+    minOrderValue: 1200000,
+    usageLimit: 100,
+    usedCount: 0,
+    perUserLimit: 1,
+    targetAudience: 'all',
+    startDate: new Date('2026-01-01T00:00:00Z'),
+    endDate: new Date('2027-12-31T23:59:59Z'),
+    isActive: true,
+    isDeleted: false,
+    deletedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z')
+  }
+];
+
 module.exports = {
   categories,
   products,
@@ -756,6 +859,7 @@ module.exports = {
   orders,
   reviews,
   blogs,
-  stores
+  stores,
+  vouchers
 };
 

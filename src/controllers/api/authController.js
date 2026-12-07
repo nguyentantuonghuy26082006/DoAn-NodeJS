@@ -1,7 +1,9 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const User = require('../../models/User');
 const dbStore = require('../../services/dbStore');
 const { JWT_SECRET } = require('../../middleware/auth');
+const { getAuthCookieOptions, getClearAuthCookieOptions } = require('../../utils/runtimeEnv');
 
 const signToken = (id) => {
   return jwt.sign({ id }, JWT_SECRET, { expiresIn: '7d' });
@@ -43,36 +45,15 @@ const register = async (req, res) => {
       authProvider: 'local'
     });
 
-    // Auto-link any previous guest orders matching this email or phone
-    try {
-      const allOrders = dbStore.getAllOrders();
-      let linkedCount = 0;
-      allOrders.forEach(ord => {
-        if (!ord.userId) {
-          const matchEmail = email && ord.customerEmail && ord.customerEmail.toLowerCase().trim() === email.toLowerCase().trim();
-          const matchPhone = phone && ord.customerPhone && ord.customerPhone.replace(/[^\d]/g, '') === String(phone).replace(/[^\d]/g, '');
-          if (matchEmail || matchPhone) {
-            ord.userId = newUser.id;
-            linkedCount++;
-          }
-        }
-      });
-      if (linkedCount > 0) {
-        dbStore.saveToFile();
-      }
-    } catch (e) {
+    await dbStore.persistUserToMongo(newUser).catch(() => {});
+    await dbStore.reconcileUserOrders(newUser).catch(e => {
       console.warn('Auto-link orders warning:', e.message);
-    }
+    });
 
     const token = signToken(newUser.id);
 
     // Set cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production'
-    });
+    res.cookie('token', token, getAuthCookieOptions(req));
 
     const { password: _, ...userWithoutPass } = newUser;
     return res.status(201).json({
@@ -95,7 +76,7 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     const user = dbStore.findUserByEmail(email);
-    if (!user) {
+    if (!user || user.isDeleted) {
       return res.status(401).json({
         success: false,
         message: 'Email hoặc mật khẩu không chính xác.'
@@ -139,25 +120,33 @@ const login = async (req, res) => {
 
     const token = signToken(user.id);
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'lax'
-    });
+    res.cookie('token', token, getAuthCookieOptions(req));
 
     const { password: _, ...userWithoutPass } = user;
+    const defaultWorkspace = dbStore.getDefaultWorkspaceForRole(user.role);
     return res.status(200).json({
       success: true,
       message: 'Đăng nhập thành công!',
       data: {
         user: userWithoutPass,
-        token
+        token,
+        defaultWorkspace
       }
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ khi đăng nhập', error: error.message });
   }
 };
+
+function resolveGoogleCallbackUrl(req) {
+  const protocol = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000').split(',')[0].trim();
+  const defaultCallback = `${protocol}://${host}/api/auth/google/callback`;
+  const envCallback = (process.env.GOOGLE_CALLBACK_URL || '').trim();
+  const isReqLocal = host.toLowerCase().startsWith('localhost') || host.toLowerCase().startsWith('127.0.0.1');
+  const isEnvLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(envCallback);
+  return (envCallback && !(isEnvLocal && !isReqLocal)) ? envCallback : defaultCallback;
+}
 
 // @desc    Initiate Real Google OAuth 2.0 Web Flow (Redirects to Google)
 // @route   GET /api/auth/google
@@ -169,10 +158,7 @@ const googleAuthRedirect = (req, res) => {
     return res.redirect('/login?error=' + encodeURIComponent('Chưa cấu hình GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong file .env. Vui lòng thiết lập thông tin từ Google Cloud Console.'));
   }
 
-  const protocol = req.headers['x-forwarded-proto'] || req.protocol;
-  const host = req.headers['x-forwarded-host'] || req.get('host');
-  const defaultCallback = `${protocol}://${host}/api/auth/google/callback`;
-  const redirectUri = process.env.GOOGLE_CALLBACK_URL || defaultCallback;
+  const redirectUri = resolveGoogleCallbackUrl(req);
 
   const rootUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
   const params = new URLSearchParams({
@@ -203,10 +189,7 @@ const googleAuthCallback = async (req, res) => {
 
     const clientId = process.env.GOOGLE_CLIENT_ID;
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    const protocol = req.headers['x-forwarded-proto'] || req.protocol;
-    const host = req.headers['x-forwarded-host'] || req.get('host');
-    const defaultCallback = `${protocol}://${host}/api/auth/google/callback`;
-    const redirectUri = process.env.GOOGLE_CALLBACK_URL || defaultCallback;
+    const redirectUri = resolveGoogleCallbackUrl(req);
 
     // 1. Exchange authorization code for access token
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -237,210 +220,103 @@ const googleAuthCallback = async (req, res) => {
       return res.redirect('/login?error=' + encodeURIComponent('Không thể đọc thông tin email từ tài khoản Google của bạn.'));
     }
 
-    const email = profile.email.toLowerCase().trim();
-    let user = dbStore.findUserByEmail(email);
-    if (!user && profile.sub) {
-      user = dbStore.findUserByGoogleId(profile.sub);
+    if (profile.email_verified === false) {
+      return res.redirect('/login?error=' + encodeURIComponent('Email Google của bạn chưa được Google xác minh. Vui lòng xác minh email trước khi đăng nhập.'));
     }
 
-    if (user) {
-      // If user account is locked by admin
-      if (user.status === 'locked') {
-        return res.redirect('/login?locked=1');
-      }
+    const email = profile.email.toLowerCase().trim();
+    const { locked, user } = await dbStore.upsertGoogleUser({
+      googleId: profile.sub || '',
+      email,
+      name: profile.name || email.split('@')[0],
+      avatar: profile.picture || '',
+      emailVerified: profile.email_verified !== false
+    });
 
-      const updates = {
-        lastLogin: new Date(),
-        authProvider: 'google',
-        googleId: profile.sub || user.googleId,
-        emailVerified: true
-      };
-      if (profile.picture && (!user.avatar || user.avatar.startsWith('data:image/svg+xml') || user.avatar.includes('unsplash.com'))) {
-        updates.avatar = profile.picture;
-      }
-      user = dbStore.updateUser(user.id, updates);
-    } else {
-      // Register new user from Google
-      const { generateInitialsAvatar } = require('../../utils/avatarHelper');
-      const defaultAvatar = profile.picture || generateInitialsAvatar(profile.name || email);
-
-      user = dbStore.createUser({
-        name: profile.name || email.split('@')[0],
-        email: email,
-        password: '',
-        role: 'user',
-        status: 'active',
-        authProvider: 'google',
-        googleId: profile.sub,
-        avatar: defaultAvatar,
-        phone: '',
-        address: '',
-        emailVerified: true,
-        lastLogin: new Date(),
-        createdAt: new Date()
-      });
-
-      // Auto-link previous guest orders matching this email
-      try {
-        const allOrders = dbStore.getAllOrders();
-        let linkedCount = 0;
-        allOrders.forEach(ord => {
-          if (!ord.userId && ord.customerEmail && ord.customerEmail.toLowerCase().trim() === email) {
-            ord.userId = user.id;
-            linkedCount++;
-          }
-        });
-        if (linkedCount > 0) dbStore.saveToFile();
-      } catch (e) {
-        console.warn('[Google Auth Callback] Auto-link orders warning:', e.message);
-      }
+    if (locked) {
+      return res.redirect('/login?locked=1');
     }
 
     // 3. Issue JWT Token and set cookie
     const token = signToken(user.id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production'
-    });
+    res.cookie('token', token, getAuthCookieOptions(req));
 
-    if (user.role === 'admin') {
-      return res.redirect('/admin');
-    }
-    return res.redirect('/profile');
+    // Role-based smart redirect: Staff goes directly to their workspace, customer goes to /profile
+    const targetUrl = dbStore.getDefaultWorkspaceForRole(user.role);
+    return res.redirect(targetUrl);
   } catch (err) {
     console.error('[Google Callback Exception]:', err);
     return res.redirect('/login?error=' + encodeURIComponent('Lỗi hệ thống máy chủ khi xử lý phản hồi từ Google.'));
   }
 };
 
-// @desc    Google OAuth Sign-in & Sign-up (via client-side token or manual payload)
+// @desc    Google OAuth Sign-in & Sign-up (verified Google ID Token)
 // @route   POST /api/auth/google
 const googleAuth = async (req, res) => {
   try {
-    const { credential, email, name, googleId, avatar } = req.body;
-    let googleUser = null;
-
-    // 1. If Google GIS credential (JWT ID Token) is provided
-    if (credential) {
-      try {
-        const parts = credential.split('.');
-        if (parts.length === 3) {
-          const payloadJson = Buffer.from(parts[1], 'base64').toString('utf8');
-          const payload = JSON.parse(payloadJson);
-          if (payload && payload.email) {
-            googleUser = {
-              googleId: payload.sub,
-              email: payload.email.toLowerCase().trim(),
-              name: payload.name || payload.email.split('@')[0],
-              avatar: payload.picture || '',
-              emailVerified: payload.email_verified !== false
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('[Google Auth] Could not decode GIS JWT, falling back to payload:', err.message);
-      }
-    }
-
-    // 2. Direct payload fallback (for testing/demo or custom integration)
-    if (!googleUser && email) {
-      googleUser = {
-        googleId: googleId || `google_${Date.now()}`,
-        email: email.toLowerCase().trim(),
-        name: name || email.split('@')[0],
-        avatar: avatar || '',
-        emailVerified: true
-      };
-    }
-
-    if (!googleUser || !googleUser.email) {
-      return res.status(400).json({
+    const { credential } = req.body || {};
+    if (!credential || typeof credential !== 'string') {
+      return res.status(401).json({
         success: false,
-        message: 'Thông tin xác thực Google không hợp lệ hoặc thiếu email.'
+        message: 'Thiếu token xác thực từ Google. Vui lòng đăng nhập qua nút Google chính thức.'
       });
     }
 
-    // 3. Find if user exists by email or googleId
-    let user = dbStore.findUserByEmail(googleUser.email);
-    if (!user && googleUser.googleId) {
-      user = dbStore.findUserByGoogleId(googleUser.googleId);
-    }
+    // Verify Google ID Token signature & audience via Google tokeninfo endpoint
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    const payload = await verifyRes.json();
 
-    if (user) {
-      // Check if user is locked
-      if (user.status === 'locked') {
-        return res.status(403).json({
-          success: false,
-          message: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên. Vui lòng liên hệ bộ phận hỗ trợ.'
-        });
-      }
-
-      // Link googleId and update provider/avatar if appropriate
-      const updates = {
-        lastLogin: new Date(),
-        authProvider: user.authProvider || 'google',
-        googleId: user.googleId || googleUser.googleId
-      };
-      if (googleUser.avatar && (!user.avatar || user.avatar.startsWith('data:image/svg+xml') || user.avatar.includes('unsplash.com'))) {
-        updates.avatar = googleUser.avatar;
-      }
-      user = dbStore.updateUser(user.id, updates);
-    } else {
-      // 4. Create new user for first-time Google sign-in
-      const { generateInitialsAvatar } = require('../../utils/avatarHelper');
-      const defaultAvatar = googleUser.avatar || generateInitialsAvatar(googleUser.name);
-
-      user = dbStore.createUser({
-        name: googleUser.name,
-        email: googleUser.email,
-        password: '',
-        role: 'user',
-        status: 'active',
-        authProvider: 'google',
-        googleId: googleUser.googleId,
-        avatar: defaultAvatar,
-        phone: '',
-        address: '',
-        emailVerified: true,
-        lastLogin: new Date(),
-        createdAt: new Date()
+    if (!verifyRes.ok || !payload || payload.error || !payload.email) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token Google không hợp lệ hoặc đã hết hạn.'
       });
-
-      // Auto-link previous guest orders matching this email
-      try {
-        const allOrders = dbStore.getAllOrders();
-        let linkedCount = 0;
-        allOrders.forEach(ord => {
-          if (!ord.userId && ord.customerEmail && ord.customerEmail.toLowerCase().trim() === googleUser.email.toLowerCase().trim()) {
-            ord.userId = user.id;
-            linkedCount++;
-          }
-        });
-        if (linkedCount > 0) {
-          dbStore.saveToFile();
-        }
-      } catch (e) {
-        console.warn('[Google Auth] Auto-link orders warning:', e.message);
-      }
     }
 
-    // 5. Issue JWT and Set Cookie
-    const token = signToken(user.id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'lax'
+    if (String(payload.email_verified) !== 'true') {
+      return res.status(401).json({
+        success: false,
+        message: 'Email Google chưa được xác minh.'
+      });
+    }
+
+    const configuredClientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+    if (configuredClientId && !configuredClientId.includes('YOUR_GOOGLE') && payload.aud !== configuredClientId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token Google không khớp với ứng dụng ATELIER.'
+      });
+    }
+
+    const cleanEmail = String(payload.email).toLowerCase().trim();
+    const { locked, user } = await dbStore.upsertGoogleUser({
+      googleId: payload.sub || '',
+      email: cleanEmail,
+      name: payload.name || cleanEmail.split('@')[0],
+      avatar: payload.picture || '',
+      emailVerified: true
     });
 
+    if (locked) {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên. Vui lòng liên hệ bộ phận hỗ trợ.'
+      });
+    }
+
+    // Issue JWT and Set Cookie
+    const token = signToken(user.id);
+    res.cookie('token', token, getAuthCookieOptions(req));
+
     const { password: _, ...userWithoutPass } = user;
+    const defaultWorkspace = dbStore.getDefaultWorkspaceForRole(user.role);
     return res.status(200).json({
       success: true,
       message: `Xin chào ${user.name}! Đăng nhập Google thành công.`,
       data: {
         user: userWithoutPass,
-        token
+        token,
+        defaultWorkspace
       }
     });
   } catch (error) {
@@ -456,7 +332,8 @@ const googleAuth = async (req, res) => {
 // @desc    Logout user
 // @route   POST /api/auth/logout
 const logout = (req, res) => {
-  res.clearCookie('token');
+  res.clearCookie('token', getClearAuthCookieOptions(req));
+  res.clearCookie('token', { path: '/' });
   return res.status(200).json({
     success: true,
     message: 'Đăng xuất thành công!'
@@ -471,6 +348,42 @@ const getMe = (req, res) => {
     success: true,
     data: userWithoutPass
   });
+};
+
+// @desc    Update current user profile (name, phone, address)
+// @route   PUT /api/auth/me
+const updateMe = async (req, res) => {
+  try {
+    const { name, phone, address } = req.body;
+    const userId = req.user.id;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Họ và tên không được để trống.'
+      });
+    }
+
+    const updates = {
+      name: name.trim(),
+      phone: phone !== undefined ? phone.trim() : (req.user.phone || ''),
+      address: address !== undefined ? address.trim() : (req.user.address || '')
+    };
+
+    const updatedUser = dbStore.updateUser(userId, updates);
+    if (!updatedUser) {
+      return res.status(404).json({ success: false, message: 'Người dùng không tồn tại' });
+    }
+
+    const { password: _, ...userWithoutPass } = updatedUser;
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật thông tin cá nhân thành công!',
+      data: userWithoutPass
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi khi cập nhật thông tin', error: error.message });
+  }
 };
 
 // @desc    Change password
@@ -491,8 +404,8 @@ const changePassword = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Người dùng không tồn tại' });
     }
 
-    // Nếu tài khoản đăng nhập thông qua Google SSO
-    if (user.authProvider === 'google' || user.googleId) {
+    // Nếu tài khoản đăng nhập chỉ qua Google SSO (chưa đặt mật khẩu riêng)
+    if ((user.authProvider === 'google' || user.googleId) && (!user.password || user.password === '')) {
       return res.status(400).json({
         success: false,
         isGoogleAccount: true,
@@ -556,8 +469,8 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    // Nếu tài khoản được tạo hoặc liên kết thông qua Google SSO
-    if (user.authProvider === 'google' || user.googleId) {
+    // Nếu tài khoản chỉ dùng Google SSO (chưa tạo mật khẩu cục bộ)
+    if ((user.authProvider === 'google' || user.googleId) && (!user.password || user.password === '')) {
       return res.status(400).json({
         success: false,
         isGoogleAccount: true,
@@ -575,7 +488,7 @@ const forgotPassword = async (req, res) => {
       attempts: 0
     });
 
-    // Gửi email qua EmailService
+    // Gửi email qua EmailService (chỉ gửi mã OTP thật qua Email, không trả lộ ra API)
     const emailService = require('../../services/emailService');
     await emailService.sendPasswordResetOTP(user.email, user.name, otp);
 
@@ -743,6 +656,7 @@ module.exports = {
   googleAuth,
   logout,
   getMe,
+  updateMe,
   changePassword,
   forgotPassword,
   verifyResetOTP,

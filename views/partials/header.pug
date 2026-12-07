@@ -187,8 +187,14 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
             .mega-col
               .mega-col-title
                 i(data-lucide="sparkles", style="width: 15px; height: 15px;")
-                | PHỤ KIỆN QUÝ ÔNG
+                | DANH MỤC KHÁC &amp; PHỤ KIỆN
+              - const _builtInSlugs = ['that-lung-da', 'vi-da', 'mu-non', 'kinh-mat', 'trang-suc-titan', 'tui-balo']
+              - const _extraCategories = (allCategories || []).filter(c => c && !c.isHidden && !_builtInSlugs.includes(c.slug))
               ul.mega-links
+                each extraCat in _extraCategories
+                  li: a(href=`/shop?category=${extraCat.slug}`)
+                    span.link-name= extraCat.name
+                    span.link-badge Mới
                 li: a(href="/shop")
                   span.link-name Khăn Lụa Bandana Satin
                 li: a(href="/shop")
@@ -331,8 +337,7 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
       a.nav-link.nav-link-secondary(href="/contact", class=(currentPath === '/contact' ? 'active' : ''))
         | Showroom
 
-      a.nav-link.nav-track-link(href="/track-order", class=(currentPath === '/track-order' ? 'active' : ''), style="font-weight: 600;")
-        i(data-lucide="truck", style="width: 14px; height: 14px; margin-right: 4px; vertical-align: -1px; color: var(--accent-gold);")
+      a.nav-link.nav-link-secondary(href="/track-order", class=(currentPath === '/track-order' ? 'active' : ''))
         | Tra Cứu Đơn
 
     // Header Actions (Smart Search, Wishlist, Cart, User)
@@ -359,6 +364,16 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
               a.tag-pill(href="/shop?search=titan") Dây chuyền titan
               a.tag-pill(href="/shop?search=mũ") Nón snapback
 
+      // Wishlist Button (per-account)
+      - const _wishlistInitCount = Array.isArray(initialWishlistIds) ? initialWishlistIds.length : 0
+      a.action-btn.wishlist-nav-btn(
+        href=(currentUser ? "/profile?tab=wishlist" : "/login?redirect=%2Fprofile%3Ftab%3Dwishlist"),
+        title="Sản phẩm yêu thích"
+      )
+        svg(viewBox="0 0 24 24", width="20", height="20", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
+          path(d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
+        span.badge-count.wishlist-count-badge(style=(_wishlistInitCount > 0 ? "" : "display: none;"))= _wishlistInitCount
+
       // Cart Button with Drawer Trigger
       a.action-btn.cart-btn(href="/cart", title="Giỏ hàng của bạn")
         i(data-lucide="shopping-bag", style="width: 21px; height: 21px;")
@@ -368,16 +383,20 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
       if currentUser
         .user-menu-wrapper
           button.action-btn.user-avatar-btn(type="button", title="Tài khoản cá nhân")
-            img(src=currentUser.avatar, alt=currentUser.name)
+            img(src=currentUser.avatar, alt=currentUser.name, referrerpolicy="no-referrer", onerror="this.onerror=null; this.src='/images/default-avatar.svg';")
           .user-dropdown
             .user-dropdown-header
               .user-avatar-mini
-                img(src=currentUser.avatar, alt=currentUser.name)
+                img(src=currentUser.avatar, alt=currentUser.name, referrerpolicy="no-referrer", onerror="this.onerror=null; this.src='/images/default-avatar.svg';")
               .user-meta
                 .user-name= currentUser.name
-                .user-role(style=(membershipTier && membershipTier.level !== 'vip' && currentUser.role !== 'admin' ? `color: ${membershipTier.color};` : ''))
+                .user-role(style=(membershipTier && membershipTier.level !== 'vip' && !['admin', 'manager', 'support'].includes(currentUser.role) ? `color: ${membershipTier.color};` : ''))
                   if currentUser.role === 'admin'
                     | 🛡️ Quản Trị Viên (Admin)
+                  else if currentUser.role === 'manager'
+                    | 🏪 Quản Lý Cửa Hàng
+                  else if currentUser.role === 'support'
+                    | 🎧 Chăm Sóc Khách Hàng
                   else if membershipTier
                     if membershipTier.level === 'vip'
                       | 👑 #{membershipTier.name}
@@ -391,20 +410,26 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
                     | 🌱 Thành Viên Mới
             
             .user-dropdown-body
-              if currentUser.role === 'admin'
-                a.dropdown-item.admin-link(href="/admin")
+              if currentUser.role !== 'user'
+                - const isSupport = (currentUser.role === 'support')
+                a.dropdown-item.admin-link(href=(isSupport ? "/admin/orders" : "/admin"))
                   i(data-lucide="layout-dashboard", style="width: 16px; height: 16px;")
-                  | Bảng Điều Khiển Admin
-                a.dropdown-item(href="/admin/products")
-                  i(data-lucide="package", style="width: 16px; height: 16px;")
-                  | Quản Lý Sản Phẩm
-                a.dropdown-item(href="/admin/orders")
-                  i(data-lucide="shopping-cart", style="width: 16px; height: 16px;")
-                  | Quản Lý Đơn Hàng
+                  = (isSupport ? "Hệ Thống CSKH & Đơn Hàng" : "Khu Vực Quản Trị Hệ Thống")
+                if currentUser.role === 'admin' || hasPermission('orders')
+                  a.dropdown-item(href="/admin/orders")
+                    i(data-lucide="shopping-cart", style="width: 16px; height: 16px;")
+                    | Quản Lý Đơn Hàng
+                if currentUser.role === 'admin' || hasPermission('products')
+                  a.dropdown-item(href="/admin/products")
+                    i(data-lucide="package", style="width: 16px; height: 16px;")
+                    | Quản Lý Sản Phẩm
               
               a.dropdown-item(href="/profile")
                 i(data-lucide="user", style="width: 16px; height: 16px;")
                 | Tài Khoản &amp; Đơn Hàng
+              a.dropdown-item(href="/profile?tab=wishlist")
+                i(data-lucide="heart", style="width: 16px; height: 16px;")
+                | Sản Phẩm Yêu Thích
               a.dropdown-item(href="/cart")
                 i(data-lucide="shopping-bag", style="width: 16px; height: 16px;")
                 | Xem Giỏ Hàng
@@ -463,10 +488,13 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
     .mobile-drawer-footer
       if currentUser
         .mobile-user-card
-          img(src=currentUser.avatar, alt=currentUser.name)
+          img(src=currentUser.avatar, alt=currentUser.name, referrerpolicy="no-referrer", onerror="this.onerror=null; this.src='/images/default-avatar.svg';")
           .mobile-user-info
             .name= currentUser.name
-            a(href="/profile") Quản lý tài khoản &rarr;
+            if currentUser.role !== 'user'
+              a(href=(currentUser.role === 'support' ? "/admin/orders" : "/admin"), style="color: var(--accent-gold); font-weight: 700;") 🛡️ Vào Trang Quản Trị &rarr;
+            else
+              a(href="/profile") Quản lý tài khoản &rarr;
         a.btn.btn-outline.btn-block(href="/logout", style="margin-top: 10px;") Đăng Xuất
       else
         a.btn.btn-primary.btn-block(href="/login", style="margin-bottom: 8px;") Đăng Nhập

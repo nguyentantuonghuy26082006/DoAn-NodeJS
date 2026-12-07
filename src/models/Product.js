@@ -11,12 +11,14 @@ const specSchema = new mongoose.Schema({
   dimensions: { type: String, default: 'Tiêu chuẩn' },
   lockType: { type: String, default: 'Khóa hợp kim chống gỉ' },
   origin: { type: String, default: 'Việt Nam' },
-  warranty: { type: String, default: '12 tháng chính hãng' }
+  warranty: { type: String, default: '24 tháng chính hãng' }
 }, { _id: false });
 
 const variantSchema = new mongoose.Schema({
   id: String,
   name: { type: String, required: true },
+  colorName: { type: String, default: '' },
+  size: { type: String, default: '' },
   color: { type: String, default: '' },
   price: { type: Number, required: true, min: 0 },
   originalPrice: { type: Number, default: 0 },
@@ -25,7 +27,19 @@ const variantSchema = new mongoose.Schema({
   image: String
 }, { _id: false });
 
+const sizeOptionSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  stock: { type: Number, default: 0, min: 0 },
+  price: { type: Number, default: null },
+  originalPrice: { type: Number, default: null },
+  sku: { type: String, default: '' }
+}, { _id: false });
+
 const productSchema = new mongoose.Schema({
+  id: {
+    type: String,
+    index: true
+  },
   name: {
     type: String,
     required: [true, 'Tên sản phẩm không được để trống'],
@@ -38,9 +52,17 @@ const productSchema = new mongoose.Schema({
     lowercase: true
   },
   category: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,
     ref: 'Category',
     required: [true, 'Sản phẩm phải thuộc một danh mục']
+  },
+  categorySlug: {
+    type: String,
+    default: ''
+  },
+  categoryName: {
+    type: String,
+    default: ''
   },
   price: {
     type: Number,
@@ -70,6 +92,23 @@ const productSchema = new mongoose.Schema({
     default: false
   },
   variants: [variantSchema],
+  hasSizes: {
+    type: Boolean,
+    default: false
+  },
+  sizeType: {
+    type: String,
+    default: 'custom'
+  },
+  sizeLabel: {
+    type: String,
+    default: 'Kích thước / Size'
+  },
+  sizeGuide: {
+    type: String,
+    default: ''
+  },
+  sizes: [sizeOptionSchema],
   colors: [colorSchema],
   images: [{
     type: String,
@@ -110,13 +149,22 @@ const productSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  deletedAt: {
+    type: Date,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now
   }
 });
 
-// Indexes for high performance search & filter
+// Compound indexes for searching & fast filtering
 productSchema.index({ name: 'text', description: 'text' });
 productSchema.index({ category: 1, price: 1, isSale: 1 });
 

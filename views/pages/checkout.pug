@@ -5,20 +5,38 @@ block content
     h1(style="font-size: 2rem; font-weight: 800; margin-bottom: 24px;") Thanh Toán Đơn Hàng
 
     if !currentUser
-      .checkout-guest-notice(style="background: linear-gradient(135deg, #FAF8F5 0%, #F5EFEB 100%); border: 1px solid #E8DFD8; border-left: 4px solid var(--accent-gold); border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,0.03);")
+      .checkout-guest-notice(style="background: #FAF8F5; border: 1px solid #E5E7EB; border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;")
         .notice-left(style="display: flex; align-items: center; gap: 14px;")
-          .notice-icon-box(style="width: 38px; height: 38px; border-radius: 50%; background: #FFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); flex-shrink: 0;")
-            i(data-lucide="sparkles", style="width: 18px; height: 18px; color: var(--accent-gold);")
+          .notice-icon-box(style="width: 36px; height: 36px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E5E7EB; display: flex; align-items: center; justify-content: center; flex-shrink: 0;")
+            i(data-lucide="sparkles", style="width: 17px; height: 17px; color: #0F172A;")
           div
-            div(style="font-size: 0.9375rem; color: var(--text-main); font-weight: 500;")
+            div(style="font-size: 0.9rem; color: #0F172A; font-weight: 500;")
               | Bạn đã có tài khoản? 
-              a(href="/login?redirect=/checkout", style="font-weight: 700; color: var(--accent-gold); text-decoration: underline;") Đăng nhập ngay
+              a(href="/login?redirect=/checkout", style="font-weight: 700; color: #0F172A; text-decoration: underline;") Đăng nhập ngay
               |  để tự động điền địa chỉ và nhận ưu đãi thành viên.
-            div(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 2px;")
+            div(style="font-size: 0.8rem; color: #64748B; margin-top: 2px;")
               | Hoặc bạn chỉ cần điền thông tin bên dưới để mua nhanh không cần tài khoản.
         a.btn.btn-sm.btn-outline(href="/login?redirect=/checkout", style="white-space: nowrap; font-size: 0.8125rem; font-weight: 600;")
           i(data-lucide="log-in", style="width: 14px; height: 14px;")
           | Đăng Nhập
+
+    - const cp = checkoutPolicy || { locked: false, codAllowed: true }
+    #checkout-lock-banner(style=`display: ${cp.locked ? 'block' : 'none'}; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);`)
+      div(style="display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;")
+        div(style="display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 240px;")
+          div(style="width: 40px; height: 40px; border-radius: 10px; background: #0F172A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;")
+            i(data-lucide="lock", style="width: 18px; height: 18px;")
+          div
+            div#checkout-lock-title(style="font-size: 0.95rem; font-weight: 700; color: #0F172A; letter-spacing: -0.01em;") Tạm ngưng tạo đơn hàng mới
+            div#checkout-lock-message(style="font-size: 0.84rem; color: #475569; line-height: 1.5; margin-top: 3px; max-width: 640px;")= cp.lockMessage || ''
+        #checkout-lock-timer-box(style=`display: ${(cp.lockUntil || cp.permanentLock) ? 'flex' : 'none'}; flex-direction: column; align-items: flex-end; gap: 2px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 16px; min-width: 158px;`)
+          span#checkout-lock-timer-label(style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B;")= cp.permanentLock ? 'TRẠNG THÁI' : 'MỞ LẠI SAU'
+          span#checkout-lock-countdown(data-lock-until=(cp.lockUntil || ''), style="font-variant-numeric: tabular-nums; font-size: 0.98rem; font-weight: 800; color: #0F172A;")= cp.permanentLock ? 'Liên hệ CSKH' : '--:--'
+      div(style="border-top: 1px solid #F1F5F9; margin-top: 14px; padding-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: #64748B;")
+        span Bạn vẫn có thể kiểm tra lịch sử đơn hàng hoặc hoàn tất thanh toán các đơn đang chờ trước đó.
+        div(style="display: flex; align-items: center; gap: 14px; font-weight: 600;")
+          a(href="/profile", style="color: #0F172A; text-decoration: none;") Đơn hàng của tôi &rarr;
+          a(href="/contact", style="color: #64748B; text-decoration: none;") Hỗ trợ
 
     .cart-layout
       //- Left: Checkout Shipping & Payment Form
@@ -37,13 +55,14 @@ block content
             )
 
           .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;")
+            - const prefillPhone = (currentUser && /^0[35789][0-9]{8}$/.test(String(currentUser.phone || '').trim())) ? String(currentUser.phone).trim() : ''
             .form-group
               label.form-label Số điện thoại liên hệ *
               input#customerPhone.form-control(
                 type="tel",
                 name="customerPhone",
                 placeholder="Ví dụ: 0987654321",
-                value=(currentUser ? currentUser.phone : ''),
+                value=prefillPhone,
                 maxlength="10",
                 pattern="^0[3|5|7|8|9][0-9]{8}$",
                 title="Vui lòng nhập đúng 10 chữ số điện thoại di động Việt Nam (Ví dụ: 0987654321)",
@@ -75,28 +94,157 @@ block content
 
           h2(style="font-size: 1.25rem; font-weight: 700; margin: 32px 0 20px;") 2. Phương Thức Thanh Toán
 
-          .payment-methods(style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 30px;")
-            label.checkbox-label(style="padding: 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); cursor: pointer;")
-              input(type="radio", name="paymentMethod", value="cod", checked)
-              div
-                strong Thanh toán khi nhận hàng (COD)
-                p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 2px;") Thanh toán tiền mặt trực tiếp cho nhân viên giao hàng khi nhận sản phẩm.
+          .payment-methods(style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 28px;")
+            //- 1. COD
+            - const codAllowedInit = !(checkoutPolicy && checkoutPolicy.codAllowed === false)
+            label#checkout-cod-card.payment-option-card.checkbox-label(data-method="cod", class=(codAllowedInit ? 'is-active' : ''), style=`padding: 16px 18px; cursor: ${codAllowedInit ? 'pointer' : 'not-allowed'}; align-items: flex-start; ${codAllowedInit ? '' : 'opacity: 0.6; background: #F8FAFC;'}`)
+              input#checkout-cod-radio(type="radio", name="paymentMethod", value="cod", checked=codAllowedInit, disabled=(!codAllowedInit), onchange="onPaymentMethodChange()")
+              div(style="flex: 1;")
+                div(style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;")
+                  strong Thanh toán khi nhận hàng (COD)
+                  span#checkout-cod-badge(style=`font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: ${codAllowedInit ? '#E2E8F0' : '#FEE2E2'}; color: ${codAllowedInit ? '#334155' : '#991B1B'};`)= codAllowedInit ? 'Tiền mặt' : 'Tạm khóa COD'
+                p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 3px;") Thanh toán tiền mặt trực tiếp cho nhân viên giao hàng khi nhận sản phẩm.
+                #checkout-cod-block-note(style=`display: ${codAllowedInit ? 'none' : 'block'}; margin-top: 6px; font-size: 0.78rem; color: #B91C1C; font-weight: 600;`)= (!codAllowedInit && checkoutPolicy && checkoutPolicy.codBlockReason) ? checkoutPolicy.codBlockReason : ''
 
-            label.checkbox-label(style="padding: 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); cursor: pointer;")
-              input(type="radio", name="paymentMethod", value="bank_transfer")
-              div
-                strong Chuyển khoản ngân hàng qua mã VietQR
-                p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 2px;") Quét mã QR thanh toán nhanh chóng qua mọi ứng dụng ngân hàng và ví điện tử.
+            //- 2. VietQR Techcombank (Live Dynamic QR on Checkout)
+            .payment-option-card(data-method="bank_transfer", class=(!codAllowedInit ? 'is-active' : ''))
+              label.checkbox-label(style="padding: 16px 18px; cursor: pointer; align-items: flex-start; margin: 0;")
+                input#checkout-vietqr-radio(type="radio", name="paymentMethod", value="bank_transfer", checked=(!codAllowedInit), onchange="onPaymentMethodChange()")
+                div(style="flex: 1;")
+                  div(style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;")
+                    strong Chuyển khoản ngân hàng qua mã VietQR
+                    span(style="font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: #FEE2E2; color: #BE123C;") Techcombank • Napas 247
+                  p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 3px;") Quét mã VietQR động tự động điền sẵn số tiền &amp; nội dung đơn hàng qua mọi App Ngân hàng.
 
-            label.checkbox-label(style="padding: 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); cursor: pointer;")
-              input(type="radio", name="paymentMethod", value="momo")
-              div
-                strong Ví Điện Tử MoMo
-                p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 2px;") Thanh toán bảo mật một chạm qua ứng dụng MoMo.
+              #vietqr-checkout-panel.payment-subpanel(style="display: none;")
+                .checkout-qr-card
+                  .checkout-qr-layout
+                    //- QR Image Frame
+                    .vietqr-frame-box
+                      .vietqr-frame-header
+                        span TECHCOMBANK
+                      img#checkout-vietqr-img(
+                        src="",
+                        alt="Mã VietQR Techcombank",
+                        style="width: 168px; height: 168px; margin: 0 auto; border-radius: 8px;",
+                        onerror="this.style.display='none'; document.getElementById('checkout-vietqr-fallback').style.display='block';"
+                      )
+                      #checkout-vietqr-fallback(style="display: none; padding: 18px 8px; background: #F8FAFC; border-radius: 8px; font-size: 0.75rem; color: #475569;")
+                        | Không tải được ảnh QR. Vui lòng chuyển khoản theo thông tin bên cạnh.
+                      .vietqr-frame-footer
+                        span(style="color: #DC2626;") VIETQR
+                        |  &bull; 
+                        span(style="color: #0284C7;") napas 247
 
-          button#place-order-btn.btn.btn-lg.btn-primary.btn-full(type="submit")
+                    //- Copyable Account Info
+                    div(style="display: flex; flex-direction: column; gap: 8px;")
+                      .bank-info-row
+                        div
+                          div(style="font-size: 0.7rem; color: var(--text-muted);") Ngân hàng thụ hưởng
+                          strong(style="color: #0F172A;")= (vietqrConfig && vietqrConfig.bankName) || 'Techcombank'
+                        span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FEF2F2; padding: 2px 8px; border-radius: 4px;") TCB
+
+                      .bank-info-row
+                        div
+                          div(style="font-size: 0.7rem; color: var(--text-muted);") Số tài khoản
+                          strong(style="font-family: monospace; font-size: 0.92rem; color: #0F172A;")= (vietqrConfig && vietqrConfig.accountNoDisplay) || '5978 6666 6666 66'
+                        button.bank-copy-btn(type="button", onclick=`copyCheckoutText('${(vietqrConfig && vietqrConfig.accountNo) || '59786666666666'}', 'Đã sao chép số tài khoản')`)
+                          i(data-lucide="copy", style="width: 12px; height: 12px;")
+                          | Sao chép
+
+                      .bank-info-row
+                        div
+                          div(style="font-size: 0.7rem; color: var(--text-muted);") Chủ tài khoản
+                          strong(style="color: #0F172A;")= (vietqrConfig && vietqrConfig.accountName) || 'NGUYEN TAN TUONG HUY'
+
+                      .bank-info-row(style="background: #FEF2F2; border-color: #FECACA;")
+                        div
+                          div(style="font-size: 0.7rem; color: #991B1B;") Số tiền thanh toán
+                          strong#checkout-vietqr-amount(style="color: #DC2626; font-size: 0.98rem;") 0đ
+                        button.bank-copy-btn(type="button", onclick="copyCheckoutAmount()")
+                          i(data-lucide="copy", style="width: 12px; height: 12px;")
+                          | Sao chép
+
+                      .bank-info-row(style="background: #FFFBEB; border-color: #FDE68A;")
+                        div
+                          div(style="font-size: 0.7rem; color: #92400E;") Nội dung chuyển khoản
+                          strong#checkout-vietqr-content(style="font-family: monospace; color: #B45309; font-size: 0.9rem;")= `ATELIER ${draftOrderCode}`
+                        button.bank-copy-btn(type="button", onclick=`copyCheckoutText('ATELIER ${draftOrderCode}', 'Đã sao chép nội dung chuyển khoản')`)
+                          i(data-lucide="copy", style="width: 12px; height: 12px;")
+                          | Sao chép
+
+                  div(style="display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 11px 13px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; font-size: 0.8rem; color: #1E40AF; line-height: 1.45;")
+                    i(data-lucide="shield-check", style="width: 17px; height: 17px; flex-shrink: 0; margin-top: 1px; color: #2563EB;")
+                    span Nhấn #[strong Đặt Hàng &amp; Mở Trang Quét Mã VietQR] để giữ sản phẩm trong 15 phút và mở màn hình đối soát tự động (hệ thống chỉ xác nhận khi nhận giao dịch thực tế).
+
+            //- 3. VNPAY / Thẻ ATM nội địa
+            if showVnpayOption !== false
+              .payment-option-card(data-method="vnpay")
+                label.checkbox-label(style="padding: 16px 18px; cursor: pointer; align-items: flex-start; margin: 0;")
+                  input(type="radio", name="paymentMethod", value="vnpay", onchange="onPaymentMethodChange()")
+                  div(style="flex: 1;")
+                    div(style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;")
+                      strong Cổng VNPAY / Thẻ ATM Nội Địa (Napas)
+                      span(style="font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: #EFF6FF; color: #1D4ED8;")= enableVnpayQr ? 'Thẻ ATM • VNPAY-QR' : 'Thẻ ATM Nội Địa'
+                    p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 3px;")= enableVnpayQr ? 'Thanh toán trực tuyến bằng thẻ ATM nội địa hoặc quét mã VNPAY-QR bảo mật HMAC-SHA512.' : 'Thanh toán trực tuyến bằng thẻ ATM / Tài khoản ngân hàng nội địa (Napas) bảo mật HMAC-SHA512.'
+
+                #vnpay-checkout-panel.payment-subpanel(style="display: none;")
+                  .checkout-qr-card
+                    if enableVnpayQr
+                      div(style="font-weight: 700; font-size: 0.84rem; color: #0F172A; margin-bottom: 10px;") Chọn hình thức thanh toán VNPAY:
+                      div(style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;")
+                        label(style="display: flex; align-items: center; gap: 8px; padding: 11px 12px; background: #EFF6FF; border: 1.5px solid #2563EB; border-radius: 8px; cursor: pointer; font-weight: 600;")
+                          input(type="radio", name="vnpayChannel", value="VNBANK", checked, onchange="updateVnpayChannelUI()")
+                          div
+                            div(style="font-size: 0.8125rem; color: #0F172A;") Thẻ ATM / NH Nội Địa
+                            div(style="font-size: 0.7rem; color: #64748B; font-weight: 400;") Nhập số thẻ Napas &amp; OTP
+                        label(style="display: flex; align-items: center; gap: 8px; padding: 11px 12px; background: #FFF; border: 1.5px solid #E2E8F0; border-radius: 8px; cursor: pointer; font-weight: 600;")
+                          input(type="radio", name="vnpayChannel", value="VNPAYQR", onchange="updateVnpayChannelUI()")
+                          div
+                            div(style="font-size: 0.8125rem; color: #0F172A;") Quét mã VNPAY-QR
+                            div(style="font-size: 0.7rem; color: #64748B; font-weight: 400;") Quét trên App Ngân hàng
+                    else
+                      input(type="hidden", name="vnpayChannel", value="VNBANK")
+
+                    //- Sub-view A: Bank selector for ATM Card
+                    #vnpay-atm-banks-box
+                      div(style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;") Chọn nhanh ngân hàng phát hành thẻ (hoặc chọn trực tiếp trên cổng VNPAY):
+                      .checkout-bank-grid
+                        button.checkout-bank-chip.is-selected(
+                          type="button",
+                          data-bank="VNBANK",
+                          onclick="pickCheckoutAtmBank('VNBANK')",
+                          style="color: #1D4ED8;"
+                        )
+                          | Thẻ ATM (VNBANK)
+                        each b, idx in (atmBanks || [])
+                          button.checkout-bank-chip(
+                            type="button",
+                            data-bank=b.code,
+                            onclick=`pickCheckoutAtmBank('${b.code}')`,
+                            style=`color: ${b.color};`
+                          )
+                            = b.shortName
+                      if !enableVnpayQr
+                        div(style="margin-top: 10px; font-size: 0.75rem; color: #64748B;") Cần quét mã QR trên App Ngân hàng? Vui lòng chọn mục #[strong Chuyển khoản VietQR Techcombank] ngay phía trên.
+
+                    if enableVnpayQr
+                      //- Sub-view B: Official VNPAY-QR Information (redirected to VNPAY Gateway)
+                      #vnpay-qr-preview-box(style="display: none;")
+                        div(style="padding: 14px 16px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; font-size: 0.8125rem; color: #1E3A8A; line-height: 1.55;")
+                          div(style="font-weight: 700; color: #0F172A; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;")
+                            i(data-lucide="qr-code", style="width: 16px; height: 16px; color: #1D4ED8;")
+                            | Thanh toán qua cổng chính thức VNPAY-QR
+                          div(style="margin-bottom: 6px;")
+                            | Số tiền thanh toán: 
+                            strong#checkout-vnpayqr-amount(style="color: #1D4ED8;") 0đ
+                          div(style="font-size: 0.77rem; color: #334155;") Sau khi bấm Đặt Hàng, bạn sẽ được chuyển hướng sang trang bảo mật của VNPAY để quét mã VNPAY-QR thật trên hơn 35 ứng dụng Mobile Banking. Giao dịch xác nhận tự động qua chữ ký HMAC-SHA512.
+
+          #checkout-guard-alert(style="display: none; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 0.84rem; color: #0F172A; line-height: 1.5;")
+
+          button#place-order-btn.btn.btn-lg.btn-primary.btn-full(type="submit", disabled=(cp.locked))
             i(data-lucide="check-circle", style="width: 20px; height: 20px;")
-            | Hoàn Tất Đặt Hàng Ngay
+            span#place-order-btn-text= cp.locked ? 'Quyền đặt hàng đang tạm khóa' : 'Hoàn Tất Đặt Hàng Ngay'
 
       //- Right: Sticky Order Review
       .checkout-summary-section
@@ -111,17 +259,76 @@ block content
           .summary-row
             span Phí vận chuyển:
             span#checkout-shipping(style="font-weight: 700; color: var(--accent-emerald);") Miễn phí
+          .summary-row#checkout-discount-row(style="display: none; color: var(--accent-coral);")
+            span Giảm giá voucher (<span id="checkout-voucher-name"></span>):
+            span#checkout-discount(style="font-weight: 700;") -0đ
           .summary-row.total
             span Tổng cộng:
             span#checkout-total(style="color: var(--accent-coral);") 0đ
 
+          //- Voucher application box on checkout
+          .checkout-voucher-box(style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-subtle);")
+            label.form-label(style="font-size: 0.8125rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;") Mã Ưu Đãi / Voucher:
+            .coupon-box(style="display: flex; gap: 8px;")
+              input#checkout-voucher-input.form-control(type="text", placeholder="Nhập mã (ví dụ: ATELIER100)", style="text-transform: uppercase; font-size: 0.875rem;")
+              button#checkout-voucher-btn.btn.btn-sm.btn-secondary(type="button", onclick="applyCheckoutVoucher()") Áp dụng
+            #checkout-voucher-badge(style="display: none; align-items: center; justify-content: space-between; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 7px 12px; margin-top: 8px; font-size: 0.8125rem; color: #065F46;")
+              span
+                i(data-lucide="tag", style="width: 14px; height: 14px; display: inline-block; vertical-align: middle; margin-right: 4px;")
+                strong#checkout-badge-code ATELIER100
+                | : -<span id="checkout-badge-discount">100.000</span>₫
+              button(type="button", onclick="removeCheckoutVoucher()", style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 0.75rem; text-decoration: underline; padding: 0;") Bỏ mã
+
+            #checkout-available-vouchers(style="display: none; margin-top: 12px;")
+              div(style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 5px;")
+                i(data-lucide="ticket", style="width: 13px; height: 13px; color: var(--accent-gold);")
+                | Mã Ưu Đãi Hiện Có (Bấm để chọn nhanh):
+              #checkout-vouchers-list(style="display: flex; flex-direction: column; gap: 6px; max-height: 165px; overflow-y: auto;")
+
   script.
+    const CURRENT_USER_EMAIL = '#{currentUser ? currentUser.email : ""}';
+    const DRAFT_ORDER_CODE = '#{draftOrderCode || "ORD-10001"}';
+    const VIETQR_BANK_BIN = '#{(vietqrConfig && vietqrConfig.bankBin) || "970407"}';
+    const VIETQR_ACC_NO = '#{(vietqrConfig && vietqrConfig.accountNo) || "59786666666666"}';
+    const VIETQR_ACC_NAME = '#{(vietqrConfig && vietqrConfig.accountName) || "NGUYEN TAN TUONG HUY"}';
+    let currentCheckoutTotal = 0;
+    let selectedAtmBankCode = 'VNBANK';
+    let isSubmittingOrder = false;
+    const CHECKOUT_IDEMPOTENCY_KEY = `${DRAFT_ORDER_CODE}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    function getCheckoutVoucherKey() {
+      return typeof getVoucherStorageKey === 'function' ? getVoucherStorageKey() : 'atelier_voucher_guest';
+    }
+
+    function getAppliedVoucher() {
+      try {
+        return JSON.parse(localStorage.getItem(getCheckoutVoucherKey()) || 'null');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setAppliedVoucher(voucher) {
+      const k = getCheckoutVoucherKey();
+      if (!voucher) {
+        localStorage.removeItem(k);
+      } else {
+        localStorage.setItem(k, JSON.stringify(voucher));
+      }
+    }
+
     function renderCheckoutSummary() {
       const cart = getCart();
       const list = document.getElementById('checkout-items-list');
       const subtotalEl = document.getElementById('checkout-subtotal');
       const shippingEl = document.getElementById('checkout-shipping');
+      const discountRow = document.getElementById('checkout-discount-row');
+      const discountEl = document.getElementById('checkout-discount');
+      const voucherNameEl = document.getElementById('checkout-voucher-name');
       const totalEl = document.getElementById('checkout-total');
+      const voucherBadge = document.getElementById('checkout-voucher-badge');
+      const badgeCode = document.getElementById('checkout-badge-code');
+      const badgeDiscount = document.getElementById('checkout-badge-discount');
 
       if (!cart || cart.length === 0) {
         window.location.href = '/cart';
@@ -140,10 +347,10 @@ block content
         const row = document.createElement('div');
         row.style.cssText = 'display: flex; align-items: center; gap: 12px; font-size: 0.875rem;';
         row.innerHTML = `
-          <img src="${item.image}" alt="${item.name}" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;">
+          <img src="${item.image || '/images/placeholder-accessory.svg'}" alt="${item.name}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;">
           <div style="flex: 1;">
             <div style="font-weight: 600; line-height: 1.3;">${item.name}</div>
-            <div style="color: var(--text-muted); font-size: 0.75rem;">Phân loại: ${item.color || 'Tiêu chuẩn'} x ${itemQty}</div>
+            <div style="color: var(--text-muted); font-size: 0.75rem;">Phân loại: ${item.color || 'Tiêu chuẩn'}${item.size ? ` • <strong>Size ${item.size}</strong>` : ''} x ${itemQty}</div>
           </div>
           <div style="font-weight: 700;">${new Intl.NumberFormat('vi-VN').format(itemTotal)}đ</div>
         `;
@@ -155,17 +362,205 @@ block content
       const shippingFee = subtotal >= 299000 ? 0 : 25000;
       shippingEl.textContent = shippingFee === 0 ? 'Miễn phí' : new Intl.NumberFormat('vi-VN').format(shippingFee) + 'đ';
 
-      const total = subtotal + shippingFee;
+      // Voucher verification & discount calculation
+      let appliedVoucher = getAppliedVoucher();
+      let discountAmount = 0;
+
+      if (appliedVoucher && appliedVoucher.code) {
+        if (appliedVoucher.minOrder && subtotal < appliedVoucher.minOrder) {
+          const reqMin = appliedVoucher.minOrder;
+          setAppliedVoucher(null);
+          appliedVoucher = null;
+          showToast(`Đơn hàng dưới ${new Intl.NumberFormat('vi-VN').format(reqMin)}₫, mã giảm giá đã tự động hủy.`, 'info');
+        } else {
+          if (appliedVoucher.type === 'percent' && Number(appliedVoucher.value) > 0) {
+            let calc = Math.round((subtotal * Number(appliedVoucher.value)) / 100);
+            if (Number(appliedVoucher.maxDiscount) > 0) {
+              calc = Math.min(calc, Number(appliedVoucher.maxDiscount));
+            }
+            appliedVoucher.discount = Math.min(subtotal, calc);
+            setAppliedVoucher(appliedVoucher);
+          } else if (appliedVoucher.type === 'fixed' && Number(appliedVoucher.value) > 0) {
+            appliedVoucher.discount = Math.min(subtotal, Number(appliedVoucher.value));
+            setAppliedVoucher(appliedVoucher);
+          } else if (appliedVoucher.code === 'ATELIER10') {
+            appliedVoucher.discount = Math.min(subtotal, Math.min(150000, Math.round(subtotal * 0.1)));
+            setAppliedVoucher(appliedVoucher);
+          }
+          discountAmount = appliedVoucher.discount || 0;
+        }
+      }
+
+      if (appliedVoucher && discountAmount > 0) {
+        discountRow.style.display = 'flex';
+        voucherNameEl.textContent = appliedVoucher.code;
+        discountEl.textContent = '-' + new Intl.NumberFormat('vi-VN').format(discountAmount) + 'đ';
+
+        if (voucherBadge) {
+          voucherBadge.style.display = 'flex';
+          badgeCode.textContent = appliedVoucher.code;
+          badgeDiscount.textContent = new Intl.NumberFormat('vi-VN').format(discountAmount);
+        }
+      } else {
+        discountRow.style.display = 'none';
+        if (voucherBadge) voucherBadge.style.display = 'none';
+      }
+
+      const total = Math.max(0, subtotal - discountAmount) + shippingFee;
+      currentCheckoutTotal = total;
       totalEl.textContent = new Intl.NumberFormat('vi-VN').format(total) + 'đ';
+
+      updateLiveCheckoutQR(total);
+
+      lucide.createIcons();
+    }
+
+    function updateLiveCheckoutQR(totalAmount) {
+      const amt = Math.max(0, Math.round(Number(totalAmount) || 0));
+      const formatted = new Intl.NumberFormat('vi-VN').format(amt) + 'đ';
+      const transferNote = `ATELIER ${DRAFT_ORDER_CODE}`;
+      const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(VIETQR_BANK_BIN)}-${encodeURIComponent(VIETQR_ACC_NO)}-qr_only.png?amount=${amt}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(VIETQR_ACC_NAME)}`;
+
+      const vqrImg = document.getElementById('checkout-vietqr-img');
+      const vqrFallback = document.getElementById('checkout-vietqr-fallback');
+      if (vqrImg) {
+        vqrImg.style.display = 'block';
+        if (vqrFallback) vqrFallback.style.display = 'none';
+        vqrImg.src = qrUrl;
+      }
+
+      const vqrAmtEl = document.getElementById('checkout-vietqr-amount');
+      if (vqrAmtEl) vqrAmtEl.textContent = formatted;
+
+      const vnpAmtEl = document.getElementById('checkout-vnpayqr-amount');
+      if (vnpAmtEl) vnpAmtEl.textContent = formatted;
+    }
+
+    function copyCheckoutText(text, msg) {
+      const done = () => showToast(msg || 'Đã sao chép!', 'success');
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    function copyCheckoutAmount() {
+      copyCheckoutText(String(currentCheckoutTotal || 0), 'Đã sao chép số tiền thanh toán');
+    }
+
+    async function verifyVoucherWithServer(code, email, showSuccessToast = true, strict = false, phone = '') {
+      const cart = getCart();
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const phoneInput = document.getElementById('customerPhone');
+      const phoneVal = phone || (phoneInput ? phoneInput.value.trim() : '');
+
+      try {
+        const res = await fetch('/api/orders/verify-voucher', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            subtotal,
+            email: email || CURRENT_USER_EMAIL || '',
+            phone: phoneVal,
+            strict
+          })
+        });
+
+        const data = await res.json();
+        if (data.success && data.valid) {
+          setAppliedVoucher({
+            code: data.code,
+            name: data.name,
+            type: data.type,
+            value: data.value,
+            maxDiscount: data.maxDiscount || 0,
+            discount: data.discount,
+            minOrder: data.minOrder,
+            targetAudience: data.targetAudience || 'all',
+            requiresEmail: !!data.requiresEmail
+          });
+          if (showSuccessToast) showToast(data.message, 'success');
+          renderCheckoutSummary();
+          return true;
+        } else {
+          setAppliedVoucher(null);
+          const inp = document.getElementById('checkout-voucher-input');
+          if (inp && inp.value.trim().toUpperCase() === String(code || '').trim().toUpperCase()) {
+            inp.value = '';
+          }
+          renderCheckoutSummary();
+          loadCheckoutAvailableVouchers();
+          showToast(data.message || 'Mã ưu đãi không hợp lệ', 'error');
+          return false;
+        }
+      } catch (err) {
+        showToast('Lỗi kiểm tra mã giảm giá với máy chủ', 'error');
+        return false;
+      }
+    }
+
+    async function applyCheckoutVoucher() {
+      const input = document.getElementById('checkout-voucher-input');
+      const code = input.value.trim().toUpperCase();
+      const emailInput = document.getElementById('customerEmail');
+      const email = emailInput ? emailInput.value.trim() : '';
+
+      if (!code) {
+        showToast('Vui lòng nhập mã giảm giá', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('checkout-voucher-btn');
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      await verifyVoucherWithServer(code, email, true);
+
+      btn.disabled = false;
+      btn.textContent = 'Áp dụng';
+    }
+
+    function removeCheckoutVoucher() {
+      setAppliedVoucher(null);
+      const input = document.getElementById('checkout-voucher-input');
+      if (input) input.value = '';
+      showToast('Đã hủy áp dụng mã giảm giá', 'info');
+      renderCheckoutSummary();
     }
 
     async function submitOrder(e) {
       e.preventDefault();
+      if (isSubmittingOrder) return;
+
       const cart = getCart();
       if (!cart || cart.length === 0) {
         showToast('Giỏ hàng trống!', 'error');
         return;
       }
+
+      const submitBtn = document.getElementById('place-order-btn');
+      const submitBtnText = document.getElementById('place-order-btn-text');
+      const prevBtnText = submitBtnText ? submitBtnText.textContent : 'Hoàn Tất Đặt Hàng Ngay';
+      const unlockSubmit = () => {
+        isSubmittingOrder = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitBtnText) submitBtnText.textContent = prevBtnText;
+      };
+
+      isSubmittingOrder = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitBtnText) submitBtnText.textContent = 'Đang kiểm tra & tạo đơn...';
 
       const form = document.getElementById('checkout-form');
       const formData = new FormData(form);
@@ -173,6 +568,7 @@ block content
       const rawPhone = (formData.get('customerPhone') || '').trim();
       const phoneRegex = /^0(3|5|7|8|9)[0-9]{8}$/;
       if (!phoneRegex.test(rawPhone)) {
+        unlockSubmit();
         showToast('Số điện thoại không hợp lệ! Vui lòng chỉ nhập đúng 10 chữ số di động (Ví dụ: 0987654321), không chứa chữ hoặc ký tự khác.', 'error');
         const phoneInput = document.getElementById('customerPhone');
         phoneInput.focus();
@@ -180,52 +576,415 @@ block content
         return;
       }
 
-      const submitBtn = document.getElementById('place-order-btn');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Đang xử lý đơn hàng...';
+      const rawAddress = (formData.get('shippingAddress') || '').trim();
+      if (rawAddress.length < 5) {
+        unlockSubmit();
+        const addrMsg = 'Địa chỉ nhận hàng quá ngắn! Vui lòng nhập tối thiểu 5 ký tự (số nhà, đường, quận/huyện).';
+        const gBox = document.getElementById('checkout-guard-alert');
+        if (gBox) {
+          gBox.innerHTML = `<div style="font-weight:600;color:#0F172A;">${addrMsg}</div>`;
+          gBox.style.display = 'block';
+        }
+        showToast(addrMsg, 'error');
+        const addrInput = document.getElementById('shippingAddress');
+        if (addrInput) {
+          addrInput.focus();
+          addrInput.style.borderColor = 'var(--accent-coral)';
+        }
+        return;
+      }
+
+      const customerEmail = (formData.get('customerEmail') || '').trim();
+      const appliedVoucher = getAppliedVoucher();
+
+      // Kiểm tra nghiệp vụ Voucher trước khi gửi đơn hàng
+      if (appliedVoucher && appliedVoucher.code) {
+        if ((appliedVoucher.targetAudience === 'subscriber' || appliedVoucher.requiresEmail || appliedVoucher.code === 'ATELIER100') && !customerEmail) {
+          unlockSubmit();
+          showToast(`Voucher ${appliedVoucher.code} yêu cầu bạn phải nhập Địa chỉ email để xác thực quyền lợi!`, 'error');
+          const emailInput = document.getElementById('customerEmail');
+          emailInput.focus();
+          emailInput.style.borderColor = 'var(--accent-coral)';
+          return;
+        }
+
+        // Xác thực lại toàn bộ điều kiện với server (strict = true) lần cuối trước khi đặt hàng
+        const isStillValid = await verifyVoucherWithServer(appliedVoucher.code, customerEmail, false, true, rawPhone);
+        if (!isStillValid) {
+          unlockSubmit();
+          loadCheckoutAvailableVouchers();
+          return;
+        }
+      }
+
+      const selectedMethod = formData.get('paymentMethod') || 'cod';
+      const selectedChannel = formData.get('vnpayChannel') || 'VNBANK';
+      const resolvedVnpayBank = selectedChannel === 'VNPAYQR' ? 'VNPAYQR' : (selectedAtmBankCode || 'VNBANK');
+
+      if (submitBtnText) submitBtnText.textContent = 'Đang tạo đơn & chuyển cổng thanh toán...';
 
       const payload = {
         customerName: formData.get('customerName'),
         customerPhone: formData.get('customerPhone'),
-        customerEmail: formData.get('customerEmail'),
+        customerEmail: customerEmail,
         shippingAddress: formData.get('shippingAddress'),
-        paymentMethod: formData.get('paymentMethod'),
+        paymentMethod: selectedMethod,
+        vnpayBankCode: selectedMethod === 'vnpay' ? resolvedVnpayBank : '',
+        reservedOrderCode: DRAFT_ORDER_CODE,
+        idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY,
         note: formData.get('note'),
+        voucherCode: appliedVoucher ? appliedVoucher.code : '',
         items: cart.map(item => ({
           productId: item.id,
           productName: item.name,
           price: item.price,
           quantity: item.quantity,
           color: item.color,
+          size: item.size || '',
+          variantId: item.variantId || '',
           image: item.image
         }))
       };
 
+      const guardBox = document.getElementById('checkout-guard-alert');
+      if (guardBox) {
+        guardBox.style.display = 'none';
+        guardBox.innerHTML = '';
+      }
+
       try {
         const res = await fetch('/api/orders', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': CHECKOUT_IDEMPOTENCY_KEY
+          },
           body: JSON.stringify(payload)
         });
 
         const data = await res.json();
         if (data.success) {
-          // Clear cart
-          localStorage.removeItem('atelier_cart');
-          updateCartBadge();
-          window.location.href = `/order-success?orderCode=${data.data.orderCode}`;
+          // Clear scoped cart and voucher once order is persisted on server
+          if (typeof clearCart === 'function') {
+            await clearCart();
+          } else {
+            localStorage.removeItem('atelier_cart');
+            localStorage.removeItem('atelier_cart_guest');
+            localStorage.removeItem('atelier_applied_voucher');
+            updateCartBadge();
+          }
+          const targetUrl = (data.paymentAction && data.paymentAction.redirectUrl)
+            ? data.paymentAction.redirectUrl
+            : `/order-success?orderCode=${data.data.orderCode}`;
+          window.location.href = targetUrl;
         } else {
+          if (res.status === 403 && data.codBlocked) {
+            applyCheckoutPolicyUI({ codAllowed: false, codBlockReason: data.message, locked: false });
+            if (guardBox) {
+              guardBox.innerHTML = `<div style="font-weight:700;margin-bottom:2px;">Phương thức COD tạm bị giới hạn</div><div>${data.message}</div>`;
+              guardBox.style.display = 'block';
+              guardBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          } else if (guardBox && (res.status === 409 || res.status === 429 || res.status === 403)) {
+            let linksHtml = '';
+            if (Array.isArray(data.pendingOrders) && data.pendingOrders.length > 0) {
+              const fmt = n => new Intl.NumberFormat('vi-VN').format(n || 0) + 'đ';
+              linksHtml = '<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">' +
+                data.pendingOrders.map(po => `
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; background: #FFF; border: 1px solid #E2E8F0; border-radius: 8px; flex-wrap: wrap;">
+                    <span><strong>${po.orderCode}</strong> • ${fmt(po.totalAmount)}</span>
+                    <a href="${po.paymentUrl}" style="font-weight: 700; color: #0F172A; text-decoration: underline;">Tiếp tục thanh toán / Hủy đơn &rarr;</a>
+                  </div>
+                `).join('') +
+                '</div>';
+            }
+            guardBox.innerHTML = `<div style="font-weight:600;color:#0F172A;">${data.message}</div>${linksHtml}`;
+            guardBox.style.display = 'block';
+            guardBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (data.lockUntil || res.status === 403) {
+              applyCheckoutPolicyUI({ locked: true, lockMessage: data.message, lockUntil: data.lockUntil || null, permanentLock: Boolean(data.permanent), codAllowed: true });
+            }
+          } else if (guardBox && data.message) {
+            guardBox.innerHTML = `<div style="font-weight:600;color:#0F172A;">${data.message}</div>`;
+            guardBox.style.display = 'block';
+            guardBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
           showToast(data.message || 'Lỗi khi đặt hàng', 'error');
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Hoàn Tất Đặt Hàng Ngay';
+          unlockSubmit();
+          if (data.lockUntil || res.status === 403) {
+            const btn = document.getElementById('place-order-btn');
+            if (btn && !data.codBlocked) btn.disabled = true;
+          }
         }
       } catch (err) {
         showToast('Có lỗi kết nối máy chủ. Vui lòng thử lại!', 'error');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Hoàn Tất Đặt Hàng Ngay';
+        unlockSubmit();
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function pickCheckoutAtmBank(bankCode) {
+      selectedAtmBankCode = bankCode;
+      document.querySelectorAll('.checkout-bank-chip').forEach(btn => {
+        btn.classList.toggle('is-selected', btn.getAttribute('data-bank') === bankCode);
+      });
+    }
+
+    function updateVnpayChannelUI() {
+      const radios = document.querySelectorAll('input[name="vnpayChannel"]');
+      let activeChannel = 'VNBANK';
+      radios.forEach(r => {
+        const lbl = r.closest('label');
+        if (r.checked) activeChannel = r.value;
+        if (lbl) {
+          lbl.style.borderColor = r.checked ? '#2563EB' : '#E2E8F0';
+          lbl.style.background = r.checked ? '#EFF6FF' : '#FFFFFF';
+        }
+      });
+
+      const atmBox = document.getElementById('vnpay-atm-banks-box');
+      const qrBox = document.getElementById('vnpay-qr-preview-box');
+      if (atmBox) atmBox.style.display = activeChannel === 'VNBANK' ? 'block' : 'none';
+      if (qrBox) qrBox.style.display = activeChannel === 'VNPAYQR' ? 'block' : 'none';
+    }
+
+    function onPaymentMethodChange() {
+      const checked = document.querySelector('input[name="paymentMethod"]:checked');
+      const method = checked ? checked.value : 'cod';
+
+      document.querySelectorAll('.payment-option-card').forEach(card => {
+        card.classList.toggle('is-active', card.getAttribute('data-method') === method);
+      });
+
+      const vietqrPanel = document.getElementById('vietqr-checkout-panel');
+      const vnpayPanel = document.getElementById('vnpay-checkout-panel');
+      if (vietqrPanel) vietqrPanel.style.display = method === 'bank_transfer' ? 'block' : 'none';
+      if (vnpayPanel) vnpayPanel.style.display = method === 'vnpay' ? 'block' : 'none';
+
+      const btnText = document.getElementById('place-order-btn-text');
+      if (btnText) {
+        if (method === 'bank_transfer') btnText.textContent = 'Đặt Hàng & Mở Trang Quét Mã VietQR';
+        else if (method === 'vnpay') btnText.textContent = 'Đặt Hàng & Thanh Toán Qua VNPAY';
+        else btnText.textContent = 'Hoàn Tất Đặt Hàng Ngay';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function loadCheckoutAvailableVouchers() {
+      try {
+        const emailVal = (document.getElementById('customerEmail')?.value || '').trim();
+        const phoneVal = (document.getElementById('customerPhone')?.value || '').trim();
+        const qs = new URLSearchParams();
+        if (emailVal) qs.set('email', emailVal);
+        if (phoneVal) qs.set('phone', phoneVal);
+        const query = qs.toString() ? `?${qs.toString()}` : '';
+
+        const res = await fetch(`/api/vouchers/available${query}`, { cache: 'no-store' });
+        const result = await res.json();
+        const box = document.getElementById('checkout-available-vouchers');
+        const list = document.getElementById('checkout-vouchers-list');
+        if (!box || !list) return;
+
+        if (!result.success || !Array.isArray(result.data) || result.data.length === 0) {
+          list.innerHTML = '';
+          box.style.display = 'none';
+          return;
+        }
+
+        const fmt = n => new Intl.NumberFormat('vi-VN').format(n);
+        list.innerHTML = result.data.map(v => {
+          const valLabel = v.type === 'percent'
+            ? `Giảm ${v.value}%${v.maxDiscount > 0 ? ` (tối đa ${fmt(v.maxDiscount)}₫)` : ''}`
+            : `Giảm ${fmt(v.value)}₫`;
+          const minLabel = v.minOrderValue > 0 ? `Đơn từ ${fmt(v.minOrderValue)}₫` : 'Mọi đơn hàng';
+          const limitLabel = v.perUserLimit > 0
+            ? (v.perUserLimit === 1 ? '1 lượt/khách' : `Còn ${v.remainingUserUses}/${v.perUserLimit} lượt`)
+            : '';
+          const audTag = v.targetAudience === 'subscriber'
+            ? '<span style="background:#FEF3C7;color:#92400E;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">VIP Mail</span>'
+            : (v.targetAudience === 'logged_in'
+              ? '<span style="background:#EEF2FF;color:#4338CA;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">Thành viên</span>'
+              : '');
+          const limitTag = limitLabel
+            ? `<span style="background:#F1F5F9;color:#475569;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:600;">${limitLabel}</span>`
+            : '';
+          const actionText = v.requiresLogin ? 'Cần đăng nhập' : 'Áp dụng';
+
+          return `
+            <div onclick="pickCheckoutVoucher('${v.code}', ${Boolean(v.requiresLogin)})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#0F172A';this.style.background='#F1F5F9';" onmouseout="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-family:monospace;font-size:0.8rem;color:#0F172A;">${v.code}</strong>
+                  ${audTag}
+                  ${limitTag}
+                </div>
+                <div style="font-size:0.72rem;color:#475569;">${valLabel} &bull; ${minLabel}</div>
+              </div>
+              <span style="font-size:0.72rem;font-weight:700;color:${v.requiresLogin ? '#64748B' : '#2563EB'};white-space:nowrap;">${actionText}</span>
+            </div>
+          `;
+        }).join('');
+
+        box.style.display = 'block';
+        if (window.lucide) lucide.createIcons();
+      } catch (e) {}
+    }
+
+    function pickCheckoutVoucher(code, requiresLogin = false) {
+      if (requiresLogin) {
+        window.location.href = '/login?redirect=/checkout';
+        return;
+      }
+      const input = document.getElementById('checkout-voucher-input');
+      if (input) {
+        input.value = code;
+        applyCheckoutVoucher();
+      }
+    }
+
+    function syncCheckoutVoucherState() {
       renderCheckoutSummary();
+      loadCheckoutAvailableVouchers();
+      const appliedVoucher = getAppliedVoucher();
+      if (appliedVoucher && appliedVoucher.code) {
+        const email = (document.getElementById('customerEmail')?.value || '').trim();
+        const phone = (document.getElementById('customerPhone')?.value || '').trim();
+        verifyVoucherWithServer(appliedVoucher.code, email, false, false, phone);
+      }
+    }
+
+    let lockCountdownTimer = null;
+
+    function applyCheckoutPolicyUI(policy) {
+      if (!policy) return;
+      const lockBanner = document.getElementById('checkout-lock-banner');
+      const lockMsgEl = document.getElementById('checkout-lock-message');
+      const guardBox = document.getElementById('checkout-guard-alert');
+      const timerBox = document.getElementById('checkout-lock-timer-box');
+      const timerLabel = document.getElementById('checkout-lock-timer-label');
+      const cdEl = document.getElementById('checkout-lock-countdown');
+      const placeBtn = document.getElementById('place-order-btn');
+      const placeBtnText = document.getElementById('place-order-btn-text');
+
+      if (lockBanner) {
+        lockBanner.style.display = policy.locked ? 'block' : 'none';
+        if (lockMsgEl) lockMsgEl.textContent = policy.lockMessage || '';
+      }
+      if (!policy.locked && policy.codAllowed !== false && guardBox) {
+        guardBox.style.display = 'none';
+        guardBox.innerHTML = '';
+      }
+      if (placeBtn && !isSubmittingOrder) {
+        placeBtn.disabled = Boolean(policy.locked);
+        if (placeBtnText && policy.locked) {
+          placeBtnText.textContent = 'Quyền đặt hàng đang tạm khóa';
+        } else if (placeBtnText && !policy.locked) {
+          onPaymentMethodChange();
+        }
+      }
+
+      const codCard = document.getElementById('checkout-cod-card');
+      const codRadio = document.getElementById('checkout-cod-radio');
+      const codBadge = document.getElementById('checkout-cod-badge');
+      const codNote = document.getElementById('checkout-cod-block-note');
+      const vietqrRadio = document.getElementById('checkout-vietqr-radio');
+
+      if (codCard && codRadio) {
+        const allowCod = policy.codAllowed !== false;
+        codRadio.disabled = !allowCod;
+        codCard.style.cursor = allowCod ? 'pointer' : 'not-allowed';
+        codCard.style.opacity = allowCod ? '1' : '0.6';
+        codCard.style.background = allowCod ? '' : '#F8FAFC';
+        if (codBadge) {
+          codBadge.textContent = allowCod ? 'Tiền mặt' : 'Tạm khóa COD';
+          codBadge.style.background = allowCod ? '#E2E8F0' : '#F1F5F9';
+          codBadge.style.color = allowCod ? '#334155' : '#475569';
+        }
+        if (codNote) {
+          codNote.style.display = allowCod ? 'none' : 'block';
+          codNote.textContent = allowCod ? '' : (policy.codBlockReason || '');
+        }
+        if (!allowCod && codRadio.checked && vietqrRadio) {
+          vietqrRadio.checked = true;
+          onPaymentMethodChange();
+        }
+      }
+
+      if (lockCountdownTimer) clearInterval(lockCountdownTimer);
+      if (timerBox && cdEl) {
+        if (policy.locked && policy.lockUntil) {
+          timerBox.style.display = 'flex';
+          if (timerLabel) timerLabel.textContent = 'MỞ LẠI SAU';
+          const targetMs = Date.parse(policy.lockUntil);
+          const tick = () => {
+            const rem = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+            const h = Math.floor(rem / 3600);
+            const m = Math.floor((rem % 3600) / 60);
+            const s = rem % 60;
+            cdEl.textContent = h > 0
+              ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+              : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            if (rem === 0 && lockCountdownTimer) {
+              clearInterval(lockCountdownTimer);
+              refreshCheckoutPolicy();
+            }
+          };
+          tick();
+          lockCountdownTimer = setInterval(tick, 1000);
+        } else if (policy.locked && policy.permanentLock) {
+          timerBox.style.display = 'flex';
+          if (timerLabel) timerLabel.textContent = 'TRẠNG THÁI';
+          cdEl.textContent = 'Liên hệ CSKH';
+        } else {
+          timerBox.style.display = 'none';
+        }
+      }
+    }
+
+    async function refreshCheckoutPolicy() {
+      try {
+        const phone = (document.getElementById('customerPhone')?.value || '').trim();
+        const qs = phone ? `?phone=${encodeURIComponent(phone)}` : '';
+        const res = await fetch(`/api/orders/checkout-policy${qs}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (json.success && json.data) {
+          applyCheckoutPolicyUI(json.data);
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof refreshCartFromServer === 'function') await refreshCartFromServer();
+      syncCheckoutVoucherState();
+      onPaymentMethodChange();
+      updateVnpayChannelUI();
+      refreshCheckoutPolicy();
+
+      const emailInput = document.getElementById('customerEmail');
+      const phoneInput = document.getElementById('customerPhone');
+      const onIdentityBlur = () => {
+        loadCheckoutAvailableVouchers();
+        refreshCheckoutPolicy();
+        const email = emailInput ? emailInput.value.trim() : '';
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const appliedVoucher = getAppliedVoucher();
+        if (appliedVoucher && appliedVoucher.code && (email || phone)) {
+          verifyVoucherWithServer(appliedVoucher.code, email, false, false, phone);
+        }
+      };
+
+      if (emailInput) emailInput.addEventListener('blur', onIdentityBlur);
+      if (phoneInput) {
+        phoneInput.addEventListener('blur', onIdentityBlur);
+        phoneInput.addEventListener('input', () => {
+          const digits = phoneInput.value.replace(/[^0-9]/g, '');
+          if (digits.length === 10) refreshCheckoutPolicy();
+        });
+      }
+    });
+
+    window.addEventListener('pageshow', async (e) => {
+      if (e.persisted) {
+        if (typeof refreshCartFromServer === 'function') await refreshCartFromServer();
+        syncCheckoutVoucherState();
+      }
     });

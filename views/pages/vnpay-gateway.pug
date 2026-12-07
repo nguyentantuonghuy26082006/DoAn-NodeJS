@@ -1,0 +1,501 @@
+extends ../layouts/main
+
+block content
+  .container(style="padding: 32px 20px 80px; max-width: 1020px;")
+    //- Top Security Header
+    div(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-left: 4px solid #1D4ED8; border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;")
+      div(style="display: flex; align-items: center; gap: 10px;")
+        i(data-lucide="shield-check", style="width: 22px; height: 22px; color: #1D4ED8; flex-shrink: 0;")
+        div(style="font-size: 0.84rem; color: #0F172A;")
+          strong Cổng Thanh Toán Trực Tuyến VNPAY &bull; NAPAS 247
+          div(style="font-size: 0.78rem; color: #475569;") Phiên giao dịch được ký xác thực bảo mật chuẩn HMAC-SHA512 &amp; xác minh 2 lớp OTP qua Email chính chủ.
+      span(style="font-size: 0.72rem; font-weight: 800; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 4px 11px; border-radius: 99px;") BẢO MẬT 2 LỚP
+
+    .vnpay-gateway-grid
+      //- Left: Transaction Summary
+      div(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-sm);")
+        div(style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);")
+          div(style="padding: 6px 10px; border-radius: 8px; background: #0F172A; color: #FFF; font-weight: 900; font-size: 0.85rem; letter-spacing: 0.5px;") VNPAY
+          div
+            div(style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;") ĐƠN VỊ CHẤP NHẬN THANH TOÁN
+            strong(style="font-size: 0.95rem; color: var(--text-main);") ATELIER ACCESSORIES
+
+        div(style="display: flex; flex-direction: column; gap: 12px; font-size: 0.875rem;")
+          div
+            div(style="font-size: 0.75rem; color: var(--text-muted);") Số tiền thanh toán
+            strong(style="font-size: 1.65rem; font-weight: 800; color: #1D4ED8;")= new Intl.NumberFormat('vi-VN').format(order.totalAmount) + ' VND'
+          div(style="border-top: 1px dashed var(--border-subtle); padding-top: 10px;")
+            div(style="font-size: 0.75rem; color: var(--text-muted);") Mã giao dịch (TxnRef)
+            strong(style="font-family: monospace; color: var(--text-main);")= gatewayQuery.vnp_TxnRef || order.orderCode
+          div
+            div(style="font-size: 0.75rem; color: var(--text-muted);") Nội dung thanh toán
+            div(style="font-weight: 600; color: var(--text-main);")= gatewayQuery.vnp_OrderInfo || `Thanh toan don hang ${order.orderCode}`
+          div(style="border-top: 1px dashed var(--border-subtle); padding-top: 10px;")
+            div(style="font-size: 0.75rem; color: var(--text-muted);") Khách hàng
+            div(style="font-weight: 600; color: var(--text-main);")= order.customerName
+          div(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;")
+            span(style="font-size: 0.78rem; color: #92400E; font-weight: 600;") Thời gian giữ đơn:
+            strong#vnpCountdown(style="font-family: monospace; color: #B45309; font-size: 0.95rem;") --:--
+
+      //- Right: Payment Methods (ATM Card + Real NAPAS QR)
+      div(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 26px; box-shadow: var(--shadow-sm);")
+        //- Channel Tabs
+        div(style="display: flex; gap: 8px; background: #F1F5F9; padding: 4px; border-radius: 10px; margin-bottom: 20px;")
+          button#tabBtnVnbank.btn.btn-sm(type="button", onclick="setGatewayChannel('VNBANK')", style="flex: 1; background: #FFFFFF; color: #0F172A; font-weight: 700; border-radius: 7px; padding: 9px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);")
+            i(data-lucide="credit-card", style="width: 15px; height: 15px;")
+            |  Thẻ ATM / Tài khoản NH
+          button#tabBtnVnpayQr.btn.btn-sm(type="button", onclick="setGatewayChannel('VNPAYQR')", style="flex: 1; background: transparent; color: #64748B; font-weight: 700; border-radius: 7px; padding: 9px 12px;")
+            i(data-lucide="qr-code", style="width: 15px; height: 15px;")
+            |  Quét mã QR Ngân hàng
+
+        //- CHANNEL 1: DOMESTIC ATM CARD + REAL EMAIL OTP VERIFICATION
+        #panelVnbank
+          div(style="margin-bottom: 16px;")
+            div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;")
+              label.form-label(style="margin: 0; font-size: 0.84rem;") 1. Chọn ngân hàng phát hành thẻ ATM nội địa
+              span#selectedBankBinBadge(style="font-size: 0.73rem; font-weight: 700; color: #1D4ED8; background: #EFF6FF; padding: 3px 9px; border-radius: 99px; font-family: monospace;")
+            div#bankSelectorGrid(style="display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px;")
+              each b in banks
+                button.bank-chip-btn(
+                  type="button",
+                  data-bank=b.code,
+                  data-bin=b.bin,
+                  data-name=b.shortName,
+                  onclick=`selectAtmBank('${b.code}')`,
+                  style=`padding: 8px 6px; border-radius: 8px; border: 1.5px solid ${b.code === defaultBankCode ? '#1D4ED8' : '#E2E8F0'}; background: ${b.code === defaultBankCode ? '#EFF6FF' : '#FFFFFF'}; font-size: 0.75rem; font-weight: 700; color: ${b.color}; cursor: pointer; text-align: center; transition: all 0.15s;`
+                )
+                  = b.shortName
+
+          form#atmCardForm(onsubmit="handleAtmSubmit(event)")
+            .form-group
+              label.form-label(for="cardNumber") Số thẻ ATM nội địa (in trên mặt trước thẻ, 16–19 chữ số) *
+              input#cardNumber.form-control(
+                type="text",
+                placeholder="Nhập đúng số thẻ bắt đầu bằng đầu BIN ngân hàng...",
+                maxlength="24",
+                autocomplete="off",
+                oninput="formatCardNumberInput(this); resetOtpChallengeIfEdited();",
+                required
+              )
+            div(style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px;")
+              .form-group
+                label.form-label(for="cardHolder") Tên chủ thẻ (In hoa không dấu) *
+                input#cardHolder.form-control(
+                  type="text",
+                  placeholder="VD: NGUYEN VAN AN",
+                  style="text-transform: uppercase;",
+                  autocomplete="off",
+                  oninput="resetOtpChallengeIfEdited();",
+                  required
+                )
+              .form-group
+                label.form-label(for="issueDate") Ngày phát hành (MM/YY) *
+                input#issueDate.form-control(
+                  type="text",
+                  placeholder="MM/YY",
+                  maxlength="5",
+                  autocomplete="off",
+                  oninput="formatIssueDate(this); resetOtpChallengeIfEdited();",
+                  required
+                )
+
+            .form-group
+              label.form-label(for="otpEmail") Email nhận mã OTP xác thực giao dịch *
+              input#otpEmail.form-control(
+                type="email",
+                value=defaultOtpEmail,
+                readonly=isOtpEmailLocked,
+                style=isOtpEmailLocked ? 'background: #F1F5F9; color: #334155; cursor: not-allowed;' : '',
+                placeholder="Nhập email để nhận mã OTP 6 số...",
+                oninput="resetOtpChallengeIfEdited();",
+                required
+              )
+              if isOtpEmailLocked
+                div(style="font-size: 0.73rem; color: #0369A1; margin-top: 4px;") Email nhận OTP đã được khóa cố định theo email tài khoản / đơn hàng để chống giả mạo chủ thẻ (hiệu lực 90 giây).
+              else
+                div(style="font-size: 0.73rem; color: var(--text-muted); margin-top: 4px;") Mã OTP 6 chữ số có hiệu lực 90 giây sẽ được gửi trực tiếp về hộp thư này để xác minh chính chủ.
+
+            //- Step 2: Real Email OTP Verification Box
+            #otpVerifyBox(style="display: none; background: #F0F9FF; border: 1.5px solid #7DD3FC; border-radius: 10px; padding: 15px; margin-bottom: 16px;")
+              div(style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;")
+                strong(style="font-size: 0.84rem; color: #0369A1; display: flex; align-items: center; gap: 6px;")
+                  i(data-lucide="mail-check", style="width: 16px; height: 16px;")
+                  span#otpSentTargetLabel Đã gửi mã OTP tới email của bạn
+                span#otpTtlBadge(style="font-family: monospace; font-size: 0.78rem; font-weight: 800; color: #0C4A6E; background: #E0F2FE; padding: 2px 8px; border-radius: 99px;") 90s
+
+              #otpRiskWarningBox(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 0.77rem; padding: 8px 10px; border-radius: 7px; margin-bottom: 10px; line-height: 1.4;")
+
+              div(style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;")
+                input#cardOtp.form-control(type="text", maxlength="6", autocomplete="one-time-code", placeholder="Nhập mã OTP 6 số trong email...", style="font-family: monospace; letter-spacing: 3px; font-weight: 800; font-size: 1rem; flex: 1;")
+                button#resendOtpBtn.btn.btn-sm.btn-outline(type="button", onclick="requestCardOtp()", style="white-space: nowrap; font-size: 0.75rem;") Gửi lại OTP
+
+              div#otpAttemptsHint(style="font-size: 0.74rem; color: #0369A1;") Kiểm tra hộp thư đến (hoặc mục Spam). Nhập sai quá 3 lần phiên giao dịch sẽ tự động khóa.
+
+            button#atmPaySubmitBtn.btn.btn-lg.btn-primary.btn-full(type="submit", style="background: #1D4ED8; border-color: #1D4ED8;")
+              i(data-lucide="lock", style="width: 17px; height: 17px;")
+              span#atmPayBtnText Kiểm Tra Thẻ &amp; Gửi Mã OTP Qua Email
+
+        //- CHANNEL 2: REAL NAPAS 247 TECHCOMBANK VIETQR (NO SELF-CONFIRM CHEAT BUTTON)
+        #panelVnpayQr(style="display: none;")
+          style.
+            @keyframes gatewayPulseDot {
+              0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+              70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+              100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+            }
+
+          .vietqr-split-grid
+            .vietqr-frame-box(style="padding: 16px 14px 12px;")
+              .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;") TECHCOMBANK
+              img#gatewayQrImage(
+                src=vietqr.qrImageUrl,
+                alt=`Mã VietQR Techcombank đơn ${order.orderCode}`,
+                style="width: 100%; max-width: 205px; margin: 0 auto; border-radius: 8px;",
+                onerror="this.style.display='none'; document.getElementById('gatewayQrFallback').style.display='block';"
+              )
+              #gatewayQrFallback(style="display: none; padding: 20px 10px; background: #F8FAFC; border-radius: 8px; color: #475569; font-size: 0.78rem;")
+                | Không tải được ảnh QR. Vui lòng chuyển khoản thủ công theo thông tin bên cạnh.
+              .vietqr-frame-footer(style="margin-top: 10px; font-size: 0.78rem;")
+                span(style="color: #DC2626;") VIETQR
+                |  &bull; 
+                span(style="color: #0284C7;") napas 247
+
+            div(style="display: flex; flex-direction: column; gap: 9px; font-size: 0.85rem;")
+              div(style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                div
+                  div(style="font-size: 0.7rem; color: var(--text-muted);") Ngân hàng thụ hưởng
+                  strong(style="color: #0F172A;")= vietqr.bankName
+                span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FEF2F2; padding: 2px 7px; border-radius: 4px;")= vietqr.bankId
+
+              div(style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                div
+                  div(style="font-size: 0.7rem; color: var(--text-muted);") Số tài khoản
+                  strong(style="font-family: monospace; font-size: 0.96rem; color: #0F172A;")= vietqr.accountNoDisplay
+                button.btn.btn-sm.btn-outline(type="button", onclick=`copyGatewayText('${vietqr.accountNo}', 'Đã sao chép số tài khoản')`, style="padding: 4px 9px; font-size: 0.72rem;") Sao chép
+
+              div(style="padding: 9px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                div(style="font-size: 0.7rem; color: var(--text-muted);") Chủ tài khoản
+                strong(style="color: #0F172A;")= vietqr.accountName
+
+              div(style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #FEF2F2; border-radius: 8px; border: 1px solid #FECACA;")
+                div
+                  div(style="font-size: 0.7rem; color: #991B1B;") Số tiền chính xác
+                  strong(style="font-size: 1rem; color: #DC2626;")= new Intl.NumberFormat('vi-VN').format(vietqr.amount) + 'đ'
+                button.btn.btn-sm.btn-outline(type="button", onclick=`copyGatewayText('${vietqr.amount}', 'Đã sao chép số tiền')`, style="padding: 4px 9px; font-size: 0.72rem; border-color: #FCA5A5; color: #991B1B;") Sao chép
+
+              div(style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #FFFBEB; border-radius: 8px; border: 1px solid #FDE68A;")
+                div
+                  div(style="font-size: 0.7rem; color: #92400E;") Nội dung chuyển khoản
+                  strong(style="font-family: monospace; font-size: 0.9rem; color: #B45309;")= vietqr.transferContent
+                button.btn.btn-sm.btn-outline(type="button", onclick=`copyGatewayText('${vietqr.transferContent}', 'Đã sao chép nội dung chuyển khoản')`, style="padding: 4px 9px; font-size: 0.72rem; border-color: #FCD34D; color: #92400E;") Sao chép
+
+          div(style="margin-top: 16px; padding: 13px 15px; border-radius: 10px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 0.82rem; display: flex; align-items: flex-start; gap: 11px;")
+            span(style="width: 10px; height: 10px; border-radius: 50%; background: #10B981; flex-shrink: 0; margin-top: 4px; animation: gatewayPulseDot 1.8s infinite;")
+            div
+              strong Hệ thống đang tự động kiểm tra đối soát giao dịch ngân hàng (mỗi 3 giây)...
+              div(style="font-size: 0.76rem; color: #047857; margin-top: 2px; line-height: 1.45;")
+                | Mở ứng dụng ngân hàng bất kỳ, quét mã QR trên và chuyển đúng nội dung 
+                strong= vietqr.transferContent
+                | . Trang sẽ tự động chuyển sang hoàn tất ngay khi giao dịch được xác nhận.
+
+          #gatewayDeclareBanner(style=`margin-top: 10px; padding: 10px 14px; border-radius: 8px; font-size: 0.8rem; display: ${order.transferDeclaredAt ? 'flex' : 'none'}; align-items: center; gap: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF;`)
+            i(data-lucide="bell-ring", style="width: 16px; height: 16px; color: #2563EB; flex-shrink: 0;")
+            span Đã gửi thông báo kiểm tra giao dịch chuyển khoản tới Quản trị viên.
+
+          div(style="margin-top: 14px;")
+            button#gatewayDeclareBtn.btn.btn-outline.btn-full(type="button", onclick="declareGatewayQrTransfer()", disabled=Boolean(order.transferDeclaredAt), style="border-color: #CBD5E1; color: #475569; font-size: 0.82rem;")
+              i(data-lucide="help-circle", style="width: 15px; height: 15px;")
+              span= order.transferDeclaredAt ? 'Đã Báo Admin Kiểm Tra' : 'Đã chuyển khoản nhưng chưa tự duyệt? Báo Admin kiểm tra'
+
+        //- Footer Action
+        div(style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-subtle); display: flex; justify-content: flex-end; align-items: center;")
+          button.btn.btn-sm.btn-outline(type="button", onclick="submitCardAction('cancel')", style="font-size: 0.78rem; color: #DC2626; border-color: #FECACA;")
+            i(data-lucide="arrow-left", style="width: 14px; height: 14px;")
+            | Hủy giao dịch &amp; Quay lại
+
+  script.
+    const ORDER_CODE = '#{order.orderCode}';
+    const EXPIRES_AT_ISO = '#{paymentExpiresAtIso || ""}';
+    const GATEWAY_QUERY = !{JSON.stringify(gatewayQuery)};
+    const BANKS_META = !{JSON.stringify(banks || [])};
+    let currentChannel = '#{initialChannel}';
+    let selectedBankCode = '#{defaultBankCode}';
+    let otpStepActive = false;
+    let otpExpiresAtMs = 0;
+
+    function updateSelectedBankBadge() {
+      const bank = BANKS_META.find(b => b.code === selectedBankCode);
+      const badge = document.getElementById('selectedBankBinBadge');
+      const cardInp = document.getElementById('cardNumber');
+      if (badge && bank) {
+        badge.textContent = `Đầu BIN ${bank.shortName}: ${bank.bin}`;
+      }
+      if (cardInp && bank) {
+        cardInp.placeholder = `Nhập số thẻ ${bank.shortName} (bắt đầu bằng ${bank.bin}...)`;
+      }
+    }
+
+    function setGatewayChannel(channel) {
+      currentChannel = channel;
+      const isCard = channel === 'VNBANK';
+      document.getElementById('panelVnbank').style.display = isCard ? 'block' : 'none';
+      document.getElementById('panelVnpayQr').style.display = isCard ? 'none' : 'block';
+
+      const btnCard = document.getElementById('tabBtnVnbank');
+      const btnQr = document.getElementById('tabBtnVnpayQr');
+      btnCard.style.background = isCard ? '#FFFFFF' : 'transparent';
+      btnCard.style.color = isCard ? '#0F172A' : '#64748B';
+      btnCard.style.boxShadow = isCard ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
+
+      btnQr.style.background = !isCard ? '#FFFFFF' : 'transparent';
+      btnQr.style.color = !isCard ? '#0F172A' : '#64748B';
+      btnQr.style.boxShadow = !isCard ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
+    }
+
+    function selectAtmBank(code) {
+      selectedBankCode = code;
+      document.querySelectorAll('.bank-chip-btn').forEach(btn => {
+        const active = btn.getAttribute('data-bank') === code;
+        btn.style.borderColor = active ? '#1D4ED8' : '#E2E8F0';
+        btn.style.background = active ? '#EFF6FF' : '#FFFFFF';
+      });
+      updateSelectedBankBadge();
+      resetOtpChallengeIfEdited();
+    }
+
+    function resetOtpChallengeIfEdited() {
+      if (!otpStepActive) return;
+      otpStepActive = false;
+      otpExpiresAtMs = 0;
+      const otpBox = document.getElementById('otpVerifyBox');
+      const btnText = document.getElementById('atmPayBtnText');
+      const otpInp = document.getElementById('cardOtp');
+      if (otpBox) otpBox.style.display = 'none';
+      if (otpInp) otpInp.value = '';
+      if (btnText) btnText.textContent = 'Kiểm Tra Thẻ & Gửi Mã OTP Qua Email';
+    }
+
+    function formatCardNumberInput(inp) {
+      const digits = inp.value.replace(/\D/g, '').slice(0, 19);
+      inp.value = digits.replace(/(.{4})/g, '$1 ').trim();
+    }
+
+    function formatIssueDate(inp) {
+      let digits = inp.value.replace(/\D/g, '').slice(0, 4);
+      if (digits.length >= 3) {
+        digits = digits.slice(0, 2) + '/' + digits.slice(2);
+      }
+      inp.value = digits;
+    }
+
+    function copyGatewayText(text, msg) {
+      const done = () => showToast(msg || 'Đã sao chép!', 'success');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          done();
+        });
+      }
+    }
+
+    async function requestCardOtp() {
+      const cardNumber = document.getElementById('cardNumber').value.replace(/\s+/g, '');
+      const cardHolder = document.getElementById('cardHolder').value.trim().toUpperCase();
+      const issueDate = document.getElementById('issueDate').value.trim();
+      const otpEmail = (document.getElementById('otpEmail')?.value || '').trim();
+
+      const btn = document.getElementById('atmPaySubmitBtn');
+      const btnText = document.getElementById('atmPayBtnText');
+      const resendBtn = document.getElementById('resendOtpBtn');
+      if (btn) btn.disabled = true;
+      if (resendBtn) resendBtn.disabled = true;
+      if (btnText) btnText.textContent = 'Đang kiểm tra thẻ & gửi mã OTP tới Email...';
+
+      try {
+        const res = await fetch('/api/payment/vnpay/request-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gatewayQuery: GATEWAY_QUERY,
+            bankCode: selectedBankCode,
+            cardNumber,
+            cardHolder,
+            issueDate,
+            otpEmail
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showToast(data.message || 'Thông tin thẻ không hợp lệ!', 'error');
+          if (btnText) btnText.textContent = otpStepActive ? 'Xác Nhận Mã OTP & Thanh Toán' : 'Kiểm Tra Thẻ & Gửi Mã OTP Qua Email';
+          return;
+        }
+
+        const info = data.data || {};
+        otpStepActive = true;
+        otpExpiresAtMs = Date.now() + (Number(info.expiresInSeconds || 90) * 1000);
+        document.getElementById('otpVerifyBox').style.display = 'block';
+        document.getElementById('otpSentTargetLabel').textContent = `Đã gửi OTP tới email ${info.maskedEmail || ''}`;
+        document.getElementById('otpAttemptsHint').textContent = `Mã tham chiếu ${info.otpRef || ''} • Hiệu lực 90 giây • Sai quá ${info.maxAttempts || 3} lần sẽ khóa phiên.`;
+        if (btnText) btnText.textContent = 'Xác Nhận Mã OTP & Thanh Toán';
+
+        const riskBox = document.getElementById('otpRiskWarningBox');
+        if (riskBox) {
+          if (info.riskWarning) {
+            riskBox.style.display = 'block';
+            riskBox.textContent = info.riskWarning;
+          } else {
+            riskBox.style.display = 'none';
+          }
+        }
+
+        const otpInp = document.getElementById('cardOtp');
+        if (otpInp) {
+          otpInp.value = '';
+          otpInp.focus();
+        }
+        showToast(data.message, 'success');
+      } catch (e) {
+        showToast('Lỗi kết nối máy chủ xác thực', 'error');
+        if (btnText) btnText.textContent = otpStepActive ? 'Xác Nhận Mã OTP & Thanh Toán' : 'Kiểm Tra Thẻ & Gửi Mã OTP Qua Email';
+      } finally {
+        if (btn) btn.disabled = false;
+        if (resendBtn) resendBtn.disabled = false;
+      }
+    }
+
+    async function handleAtmSubmit(e) {
+      e.preventDefault();
+      if (!otpStepActive) {
+        await requestCardOtp();
+        return;
+      }
+      const otpVal = (document.getElementById('cardOtp')?.value || '').trim();
+      if (!/^[0-9]{6}$/.test(otpVal)) {
+        showToast('Vui lòng nhập đủ 6 chữ số OTP nhận trong Email.', 'error');
+        return;
+      }
+      await submitCardAction('pay');
+    }
+
+    async function submitCardAction(action) {
+      const btn = document.getElementById('atmPaySubmitBtn');
+      if (btn && action === 'pay') btn.disabled = true;
+
+      const body = {
+        gatewayQuery: GATEWAY_QUERY,
+        action,
+        channel: currentChannel,
+        bankCode: selectedBankCode,
+        cardNumber: document.getElementById('cardNumber')?.value || '',
+        cardHolder: document.getElementById('cardHolder')?.value || '',
+        issueDate: document.getElementById('issueDate')?.value || '',
+        otp: document.getElementById('cardOtp')?.value || ''
+      };
+
+      try {
+        const res = await fetch('/api/payment/vnpay/confirm-card', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.redirectUrl) {
+          if (!res.ok) showToast(data.message || 'Phiên xác thực thất bại!', 'error');
+          setTimeout(() => { window.location.href = data.redirectUrl; }, res.ok ? 0 : 900);
+        } else {
+          showToast(data.message || 'Không thể xử lý giao dịch', 'error');
+          if (btn) btn.disabled = false;
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ thanh toán', 'error');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function declareGatewayQrTransfer() {
+      const btn = document.getElementById('gatewayDeclareBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/payment/vietqr/declare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ORDER_CODE })
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (data.alreadyPaid) {
+            window.location.href = `/order-success?orderCode=${encodeURIComponent(ORDER_CODE)}&payment=paid`;
+            return;
+          }
+          const b = document.getElementById('gatewayDeclareBanner');
+          if (b) b.style.display = 'flex';
+          if (btn && btn.querySelector('span')) btn.querySelector('span').textContent = 'Đã Báo Admin Kiểm Tra';
+          showToast(data.message, 'success');
+        } else {
+          showToast(data.message || 'Không thể gửi yêu cầu', 'error');
+          if (btn) btn.disabled = false;
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setGatewayChannel(currentChannel);
+      updateSelectedBankBadge();
+
+      const el = document.getElementById('vnpCountdown');
+      const expMs = EXPIRES_AT_ISO ? Date.parse(EXPIRES_AT_ISO) : (Date.now() + 15 * 60 * 1000);
+      let gatewayExpiredHandled = false;
+      const tick = () => {
+        const left = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+        const m = String(Math.floor(left / 60)).padStart(2, '0');
+        const s = String(left % 60).padStart(2, '0');
+        if (el) el.textContent = `${m}:${s}`;
+
+        const otpBadge = document.getElementById('otpTtlBadge');
+        if (otpBadge && otpStepActive && otpExpiresAtMs > 0) {
+          const otpLeft = Math.max(0, Math.floor((otpExpiresAtMs - Date.now()) / 1000));
+          otpBadge.textContent = otpLeft > 0 ? `${otpLeft}s` : 'Hết hạn';
+        }
+
+        if (left === 0 && !gatewayExpiredHandled) {
+          gatewayExpiredHandled = true;
+          ['atmPaySubmitBtn', 'resendOtpBtn', 'gatewayDeclareBtn'].forEach(btnId => {
+            const b = document.getElementById(btnId);
+            if (b) b.disabled = true;
+          });
+          showToast('Phiên thanh toán đã hết hạn (quá 15 phút). Hệ thống đang chuyển về trang đơn hàng...', 'error');
+          setTimeout(() => {
+            window.location.href = `/payment/${encodeURIComponent(ORDER_CODE)}?status=failed&code=11&message=${encodeURIComponent('Đã hết hạn chờ thanh toán. Vui lòng thực hiện lại giao dịch.')}`;
+          }, 1200);
+        }
+      };
+      tick();
+      setInterval(tick, 1000);
+
+      // Live auto-reconciliation poll (every 3 seconds)
+      setInterval(async () => {
+        try {
+          const res = await fetch(`/api/payment/status/${encodeURIComponent(ORDER_CODE)}`, { cache: 'no-store' });
+          const json = await res.json();
+          if (json.success && json.data) {
+            if (json.data.paymentStatus === 'paid') {
+              window.location.href = `/order-success?orderCode=${encodeURIComponent(ORDER_CODE)}&payment=vnpay_success`;
+            } else if (json.data.orderStatus === 'cancelled') {
+              window.location.href = `/payment/${encodeURIComponent(ORDER_CODE)}`;
+            }
+          }
+        } catch (e) {}
+      }, 3000);
+
+      if (window.lucide) lucide.createIcons();
+    });
+

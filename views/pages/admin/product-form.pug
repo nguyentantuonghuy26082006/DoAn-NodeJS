@@ -24,6 +24,9 @@ block content
 
         .header-actions-group
           if isEdit && product
+            a.btn.btn-sm.btn-secondary(href=`/admin/inventory?productId=${encodeURIComponent(product.id)}`, style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 0.8125rem; font-weight: 700; color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A;")
+              i(data-lucide="history", style="width: 14px; height: 14px;")
+              | Xem Lịch Sử Kho
             a.btn.btn-sm.btn-secondary(href=`/product/${product.slug}`, target="_blank", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; font-size: 0.8125rem; font-weight: 600;")
               i(data-lucide="external-link", style="width: 14px; height: 14px;")
               | Xem Trên Web
@@ -116,7 +119,7 @@ block content
                   span(style="font-size: 0.78rem; font-weight: 700; color: #0F172A; width: 68px; flex-shrink: 0;") Gạch đầu 3:
                   input#hl3.form-control(
                     type="text",
-                    placeholder="Ví dụ: Bảo hành chính hãng 24 tháng, đổi trả 7 ngày",
+                    placeholder="Ví dụ: Bảo hành chính hãng 24 tháng, đổi trả 30 ngày",
                     value=(product && product.highlights && product.highlights[2] ? product.highlights[2] : (isEdit ? '' : 'Bảo hành chính hãng 24 tháng')),
                     style="flex: 1; height: 38px; font-size: 0.84rem; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 6px;"
                   )
@@ -209,14 +212,14 @@ block content
                     span(style="color: #EF4444;") *
                   .money-input-wrap(style="position: relative;")
                     input#price.form-control(
-                      type="number",
+                      type="text",
+                      inputmode="numeric",
                       name="price",
-                      min="0",
-                      step="1000",
-                      value=(product ? product.price : ''),
-                      placeholder="VD: 350000",
+                      value=(product && product.price ? product.price.toLocaleString('vi-VN') : ''),
+                      placeholder="VD: 350.000",
                       style="width: 100%; height: 44px; font-size: 1rem; font-weight: 800; color: #047857; padding-left: 12px; padding-right: 42px; border: 2px solid #10B981; border-radius: 6px;",
-                      oninput="updatePricingHelper()"
+                      oninput="handleCurrencyInput(this); updatePricingHelper();",
+                      onkeydown="handleCurrencyKeydown(event)"
                     )
                     span(style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 800; color: #047857; font-size: 0.8125rem; pointer-events: none;") đ
                   #livePriceWords(style="font-size: 0.72rem; color: #047857; font-weight: 700; margin-top: 5px;")
@@ -228,14 +231,14 @@ block content
                     | Giá gốc niêm yết (VNĐ)
                   .money-input-wrap(style="position: relative;")
                     input#originalPrice.form-control(
-                      type="number",
+                      type="text",
+                      inputmode="numeric",
                       name="originalPrice",
-                      min="0",
-                      step="1000",
-                      value=(product && product.originalPrice && product.originalPrice > product.price ? product.originalPrice : (product ? product.price : '')),
-                      placeholder="VD: 450000",
+                      value=(product && product.originalPrice && product.originalPrice > product.price ? product.originalPrice.toLocaleString('vi-VN') : (product && product.price ? product.price.toLocaleString('vi-VN') : '')),
+                      placeholder="VD: 450.000",
                       style="width: 100%; height: 44px; font-size: 0.92rem; font-weight: 600; color: #475569; padding-left: 12px; padding-right: 42px; border: 1.5px solid #CBD5E1; border-radius: 6px;",
-                      oninput="updatePricingHelper()"
+                      oninput="handleCurrencyInput(this); updatePricingHelper();",
+                      onkeydown="handleCurrencyKeydown(event)"
                     )
                     span(style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #94A3B8; font-size: 0.8125rem; pointer-events: none;") đ
                   #liveDiscountStatus(style="font-size: 0.72rem; color: #64748B; margin-top: 5px;")
@@ -256,38 +259,152 @@ block content
                       style="width: 100%; height: 44px; font-size: 1rem; font-weight: 800; color: #0F172A; padding-left: 12px; padding-right: 52px; border: 1.5px solid #CBD5E1; border-radius: 6px;"
                     )
                     span(style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #64748B; font-size: 0.8125rem; pointer-events: none;") Chiếc
-                  div(style="font-size: 0.72rem; color: #64748B; margin-top: 5px;")
+                  #singleStockHint(style="font-size: 0.72rem; color: #64748B; margin-top: 5px;")
                     | Tự động trừ khi có khách mua
 
-              #pricingAlertBox(style="display: none; padding: 10px 14px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; font-size: 0.78rem; color: #065F46; align-items: center; gap: 8px;")
+              #pricingAlertBox(style="display: none; padding: 10px 14px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; font-size: 0.78rem; color: #065F46; align-items: center; gap: 8px; margin-bottom: 14px;")
                 i(data-lucide="tag", style="width: 15px; height: 15px; color: #059669; flex-shrink: 0;")
                 span#pricingAlertText Khách hàng sẽ thấy giá gạch ngang giảm giá.
 
+            //- KHỐI CẤU HÌNH KÍCH THƯỚC / SIZE (Dùng được cả khi có hoặc không có Biến thể màu)
+            #sizeConfigPanel.variant-toggle-box(style="background: #FFFDF7; border: 1.5px solid #FDE68A; border-radius: 8px; padding: 14px 16px; margin-top: 14px; margin-bottom: 16px;")
+              label(style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; margin: 0;")
+                input#hasSizesToggle(
+                  type="checkbox",
+                  checked=(product && product.hasSizes),
+                  onchange="toggleSizesSection(this.checked)",
+                  style="width: 20px; height: 20px; accent-color: #D97706; margin-top: 2px; cursor: pointer;"
+                )
+                div
+                  strong(style="font-size: 0.875rem; color: #0F172A; display: flex; align-items: center; gap: 6px;")
+                    i(data-lucide="ruler", style="width: 16px; height: 16px; color: #D97706;")
+                    | Sản phẩm có nhiều Kích thước / Size (Áo S–XXL, Nhẫn 6–11, Vòng tay 16–20cm, Thắt lưng...)
+                  p(style="font-size: 0.75rem; color: #64748B; margin: 4px 0 0; line-height: 1.45;")
+                    | Bật mục này để khách chọn đúng size khi mua, quản lý tồn kho riêng theo từng size (hoặc tổ hợp Màu &times; Size) và hiển thị bảng hướng dẫn chọn size tự động.
+
+              #sizeConfigBody(style=(product && product.hasSizes ? "display: block; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #FCD34D;" : "display: none; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #FCD34D;"))
+                input#sizeTypeInput(type="hidden", value=(product && product.sizeType ? product.sizeType : 'custom'))
+
+                //- Preset quick-select bar
+                div(style="margin-bottom: 12px;")
+                  div(style="font-size: 0.75rem; font-weight: 700; color: #92400E; margin-bottom: 6px;")
+                    | Chọn nhanh bộ Size chuẩn theo dòng sản phẩm:
+                  div(style="display: flex; flex-wrap: wrap; gap: 6px;")
+                    each preset in ((sizeCatalog && sizeCatalog.presets) || [])
+                      button.btn.btn-sm.size-preset-btn(
+                        type="button",
+                        data-preset-key=preset.key,
+                        onclick=`applySizePreset('${preset.key}')`,
+                        style="padding: 5px 10px; font-size: 0.75rem; font-weight: 700; background: #FFFFFF; color: #334155; border: 1.5px solid #E2E8F0; border-radius: 6px; cursor: pointer;"
+                      )= preset.label
+
+                //- Label + Add Custom Size
+                div(style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; margin-bottom: 12px;")
+                  div
+                    label(for="sizeLabelInput", style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 4px;")
+                      | Tên nhãn hiển thị cho khách
+                    input#sizeLabelInput.form-control(
+                      type="text",
+                      value=(product && product.sizeLabel ? product.sizeLabel : 'Kích thước / Size'),
+                      placeholder="VD: Size nhẫn, Size áo, Chu vi vòng...",
+                      style="height: 36px; font-size: 0.8125rem; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding: 0 10px;"
+                    )
+                  div
+                    label(for="newSizeInput", style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 4px;")
+                      | Thêm Size tùy chỉnh
+                    div(style="display: flex; gap: 6px;")
+                      input#newSizeInput.form-control(
+                        type="text",
+                        placeholder="VD: L, XL, 7, 18cm, 105cm...",
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); addCustomSizeFromInput(); }",
+                        style="height: 36px; font-size: 0.8125rem; border: 1px solid #CBD5E1; border-radius: 6px; flex: 1; padding: 0 10px;"
+                      )
+                      button.btn.btn-sm(
+                        type="button",
+                        onclick="addCustomSizeFromInput()",
+                        style="height: 36px; padding: 0 12px; font-size: 0.78rem; font-weight: 700; background: #0F172A; color: #FFF; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap;"
+                      ) + Thêm Size
+
+                //- Chips list
+                div(style="margin-bottom: 12px;")
+                  div(style="font-size: 0.72rem; font-weight: 700; color: #64748B; margin-bottom: 6px;") Danh sách Size đang bật:
+                  #sizeChipsContainer(style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px;")
+
+                //- Size-only Stock & Optional Price Table (shown when hasSizes && !hasVariants)
+                #sizeOnlySection(style=(product && product.hasSizes && !product.hasVariants ? "display: block; margin-top: 12px;" : "display: none; margin-top: 12px;"))
+                  div(style="font-size: 0.75rem; font-weight: 700; color: #1E293B; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;")
+                    span Bảng Tồn kho &amp; Giá bán riêng theo từng Size (Nhập trực tiếp cho từng dòng):
+                    span#sizeOnlySummaryText(style="color: #047857;") 0 size • Tổng kho: 0
+                  div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-size: 0.75rem;")
+                    strong(style="color: #334155;") Điền nhanh tất cả Size:
+                    input#bulkSizeStock.form-control(type="number", min="0", placeholder="Tồn kho (VD: 20)", style="width: 130px; height: 32px; font-size: 0.78rem; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 5px;")
+                    input#bulkSizePrice.form-control(type="text", inputmode="numeric", placeholder="Giá bán riêng (tùy chọn)", oninput="handleCurrencyInput(this)", onkeydown="handleCurrencyKeydown(event)", style="width: 165px; height: 32px; font-size: 0.78rem; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 5px;")
+                    button.btn.btn-sm(type="button", onclick="applyBulkToSizeOnly()", style="height: 32px; padding: 0 12px; font-size: 0.75rem; font-weight: 700; background: #0F172A; color: #FFF; border: none; border-radius: 5px; cursor: pointer;") Áp dụng cho tất cả Size
+                  div(style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden;")
+                    table#sizeOnlyTable(style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8rem;")
+                      thead(style="background: #1E293B; color: #FFFFFF;")
+                        tr
+                          th(style="padding: 8px 10px; width: 22%;") Tên Size *
+                          th(style="padding: 8px 10px; width: 20%; text-align: center;") Tồn Kho (còn lại) *
+                          th(style="padding: 8px 10px; width: 26%;") Giá Bán Riêng (VNĐ)
+                          th(style="padding: 8px 10px; width: 24%;") Giá Gốc Riêng
+                          th(style="padding: 8px 6px; width: 8%; text-align: center;") Xóa
+                      tbody#sizeOnlyTableBody
+
+                //- Custom Size Guide Note (collapsible so size table stays cleanly above the fold)
+                details(open=(Boolean(product && product.sizeGuide)), style="margin-top: 12px; background: #FFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 12px;")
+                  summary(style="font-size: 0.75rem; font-weight: 700; color: #475569; cursor: pointer; user-select: none;")
+                    | Ghi chú hướng dẫn đo Size riêng (tùy chọn &mdash; bấm để mở/thu gọn)
+                  div(style="margin-top: 8px;")
+                    textarea#sizeGuideInput.form-control(
+                      rows="2",
+                      placeholder="Để trống sẽ tự hiển thị bảng đo chuẩn theo loại Size đã chọn (Nhẫn / Vòng tay / Áo / Thắt lưng / Dây chuyền)...",
+                      style="width: 100%; font-size: 0.8rem; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px;"
+                    )= product && product.sizeGuide ? product.sizeGuide : ''
+
             //- KHỐI 2: BẢNG BIẾN THỂ MÀU SẮC & GIÁ RIÊNG (Hiển thị khi BẬT biến thể)
             #variantPricingSection(style=(product && product.hasVariants ? "display: block;" : "display: none;"))
-              .variant-instructions(style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.78rem; color: #1E40AF; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;")
-                div(style="display: flex; align-items: center; gap: 8px;")
-                  i(data-lucide="info", style="width: 16px; height: 16px; color: #2563EB; flex-shrink: 0;")
-                  span Mỗi dòng tương ứng với 1 màu sắc. Bấm vào ô <strong>"Ảnh Riêng Màu"</strong> để chọn nhanh ảnh đã tải ở Mục 2 hoặc tải ảnh mới từ máy tính.
-                span(style="font-size: 0.75rem; color: #2563EB; font-weight: 700; background: #DBEAFE; padding: 2px 8px; border-radius: 4px;") Khách chọn màu nào → Hiện đúng giá &amp; ảnh đó
+              #variantSizeMatrixBanner(style=(product && product.hasVariants && product.hasSizes ? "display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.8rem; color: #92400E;" : "display: none; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.8rem; color: #92400E;"))
+                div
+                  strong Đang bật Màu &times; Size: 
+                  span Nhập <strong>Giá bán</strong> và <strong>Tồn kho</strong> cho từng size ở bảng bên dưới (hoặc tắt nhiều màu nếu sản phẩm chỉ phân theo size).
+                div(style="display: flex; gap: 6px; flex-wrap: wrap;")
+                  button.btn.btn-sm(
+                    type="button",
+                    onclick="toggleVariantSection(false)",
+                    style="padding: 6px 10px; font-size: 0.75rem; font-weight: 700; background: #FFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer;"
+                  ) Chỉ dùng bảng Size (tắt nhiều Màu)
+                  button.btn.btn-sm(
+                    type="button",
+                    onclick="generateColorSizeMatrix()",
+                    style="padding: 6px 12px; font-size: 0.78rem; font-weight: 800; background: #D97706; color: #FFF; border: none; border-radius: 6px; cursor: pointer;"
+                  ) ⚡ Tạo đủ dòng Màu &times; Size
+
+              #variantBulkFillBar(style=(product && product.hasVariants && product.hasSizes ? "display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.75rem;" : "display: none; align-items: center; gap: 8px; flex-wrap: wrap; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.75rem;"))
+                strong(style="color: #334155;") Điền nhanh tất cả dòng:
+                input#bulkVarPrice.form-control(type="text", inputmode="numeric", placeholder="Giá bán (VD: 250.000)", oninput="handleCurrencyInput(this)", onkeydown="handleCurrencyKeydown(event)", style="width: 155px; height: 32px; font-size: 0.78rem; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 5px;")
+                input#bulkVarOrig.form-control(type="text", inputmode="numeric", placeholder="Giá gốc (tùy chọn)", oninput="handleCurrencyInput(this)", onkeydown="handleCurrencyKeydown(event)", style="width: 150px; height: 32px; font-size: 0.78rem; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 5px;")
+                input#bulkVarStock.form-control(type="number", min="0", placeholder="Tồn kho (VD: 15)", style="width: 125px; height: 32px; font-size: 0.78rem; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 5px;")
+                button.btn.btn-sm(type="button", onclick="applyBulkToVariants()", style="height: 32px; padding: 0 12px; font-size: 0.75rem; font-weight: 700; background: #0F172A; color: #FFF; border: none; border-radius: 5px; cursor: pointer;") Áp dụng tất cả dòng
 
               .variant-table-wrap(style="background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 8px; overflow: hidden; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);")
                 table#variantsTable(style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8125rem;")
                   thead(style="background: #0F172A; color: #FFFFFF;")
                     tr
-                      th(style="padding: 10px 14px; font-weight: 700; width: 23%;") Tên Màu Sắc / Phiên Bản *
-                      th(style="padding: 10px 8px; font-weight: 700; width: 11%; text-align: center;") Mã Màu
-                      th(style="padding: 10px 8px; font-weight: 700; width: 14%; text-align: center;") Ảnh Riêng Màu
-                      th(style="padding: 10px 12px; font-weight: 700; width: 19%;") Giá Bán (VNĐ) *
-                      th(style="padding: 10px 12px; font-weight: 700; width: 16%;") Giá Gốc (VNĐ)
-                      th(style="padding: 10px 10px; font-weight: 700; width: 11%; text-align: center;") Tồn Kho *
+                      th(style="padding: 10px 14px; font-weight: 700; width: 20%;") Tên Màu Sắc *
+                      th.variant-size-col(style=(product && product.hasSizes ? "padding: 10px 10px; font-weight: 700; width: 12%;" : "display: none; padding: 10px 10px; font-weight: 700; width: 12%;")) Size *
+                      th(style="padding: 10px 8px; font-weight: 700; width: 10%; text-align: center;") Mã Màu
+                      th(style="padding: 10px 8px; font-weight: 700; width: 13%; text-align: center;") Ảnh Riêng Màu
+                      th(style="padding: 10px 12px; font-weight: 700; width: 18%;") Giá Bán (VNĐ) *
+                      th(style="padding: 10px 12px; font-weight: 700; width: 15%;") Giá Gốc (VNĐ)
+                      th(style="padding: 10px 10px; font-weight: 700; width: 10%; text-align: center;") Tồn Kho *
                       th(style="padding: 10px 6px; font-weight: 700; width: 6%; text-align: center;") Xóa
                   tbody#variantsTableBody
                     //- JS render rows here
                 
                 .variant-table-empty#variantEmptyMsg(style="display: none; padding: 24px; text-align: center; color: #64748B; font-size: 0.84rem;")
                   i(data-lucide="info", style="width: 24px; height: 24px; color: #94A3B8; margin-bottom: 6px; display: inline-block;")
-                  div Chưa có màu sắc nào. Vui lòng bấm nút "+ Thêm Màu Sắc / Phiên Bản Mới" hoặc chọn từ ảnh Mục 2 bên dưới.
+                  div Chưa có phân loại nào. Bấm "+ Thêm Phân Loại Mới" bên dưới để tạo dòng đầu tiên.
 
               //- Actions & Real-time Variant Summary
               div(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 6px;")
@@ -295,10 +412,11 @@ block content
                   button.btn.btn-sm(
                     type="button",
                     onclick="addVariantRow()",
-                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1.5px solid #BFDBFE; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+                    title="Thêm dòng phân loại mới",
+                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 0.8125rem; font-weight: 700; background: #2563EB; color: #FFFFFF; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);"
                   )
-                    i(data-lucide="plus-circle", style="width: 15px; height: 15px;")
-                    | + Thêm Màu Sắc / Phiên Bản Mới
+                    i(data-lucide="plus-circle", style="width: 15px; height: 15px; color: #FFFFFF;")
+                    | + Thêm Phân Loại Mới
 
                   button.btn.btn-sm(
                     type="button",
@@ -306,7 +424,7 @@ block content
                     style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 700; background: #F0FDF4; color: #166534; border: 1.5px solid #BBF7D0; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
                   )
                     i(data-lucide="images", style="width: 15px; height: 15px; color: #16A34A;")
-                    | 🖼️ Thêm Nhanh Từ Ảnh Mục 2
+                    | 🖼️ Chọn Ảnh Cụ Thể Ở Mục 2 Để Tạo Màu
 
                 #variantSummaryBox(style="display: flex; align-items: center; gap: 14px; background: #F1F5F9; padding: 8px 14px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; color: #0F172A;")
                   span#sumVariantCount 0 màu sắc
@@ -358,7 +476,7 @@ block content
                 input#specWarranty.form-control(
                   type="text",
                   value=(product && product.specs ? product.specs.warranty : '24 tháng'),
-                  placeholder="Ví dụ: 12 tháng / 24 tháng / Đổi mới 7 ngày",
+                  placeholder="Ví dụ: 24 tháng chính hãng / 12 tháng",
                   style="height: 40px; font-size: 0.84rem; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 6px;"
                 )
 
@@ -448,11 +566,13 @@ block content
                   strong(style="font-size: 0.8125rem; color: #1E293B;") ⭐ Sản phẩm Nổi Bật
                   div(style="font-size: 0.6875rem; color: #64748B;") Hiển thị tại Trang chủ &amp; Banner gợi ý
 
+              - let _initMaxDisc = 0
+              - if (product) { if (product.hasVariants && Array.isArray(product.variants) && product.variants.length) { _initMaxDisc = Math.max(...product.variants.map(v => (v && v.originalPrice > v.price && v.price > 0) ? Math.max(1, Math.floor(((v.originalPrice - v.price) / v.originalPrice) * 100 + 1e-9)) : 0), 0); } else if (product.originalPrice > product.price && product.price > 0) { _initMaxDisc = Math.max(1, Math.floor(((product.originalPrice - product.price) / product.originalPrice) * 100 + 1e-9)); } }
               label.badge-toggle-box(style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;")
-                input#isSale(type="checkbox", checked=(product ? product.isSale : false), style="width: 16px; height: 16px; cursor: pointer; accent-color: #DC2626;")
+                input#isSale(type="checkbox", checked=(product && product.isSale && _initMaxDisc >= 15), onchange="handleManualSaleToggle(this)", style="width: 16px; height: 16px; cursor: pointer; accent-color: #DC2626;")
                 div
                   strong(style="font-size: 0.8125rem; color: #DC2626;") 🔥 Flash Sale Giảm Giá
-                  div(style="font-size: 0.6875rem; color: #64748B;") Gắn nhãn màu đỏ khuyến mãi
+                  div(style="font-size: 0.6875rem; color: #64748B;") Tự động bật khi giảm từ 15% trở lên (1%–14% là giảm giá thường; có thể tắt tay nếu muốn)
 
           //- Card C: Thao tác chính
           .admin-card(style="padding: 22px; border: 1px solid var(--border-subtle); margin: 0; background: #FFFFFF; border-radius: var(--radius-md); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);")
@@ -558,8 +678,73 @@ block content
       }
     }
 
+    // === CHUẨN TIỀN TỆ & TỰ ĐỘNG ĐỊNH DẠNG PHÂN CÁCH HÀNG NGHÌN (120.000 VNĐ) ===
+    function parseRawNumber(val) {
+      if (val === null || val === undefined) return 0;
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      const clean = String(val).replace(/\D/g, '');
+      return clean ? parseInt(clean, 10) : 0;
+    }
+
+    function formatNumberWithDots(val) {
+      if (val === null || val === undefined || val === '') return '';
+      const num = parseRawNumber(val);
+      if (num === 0 && (val === '' || val === 0)) {
+        return val === 0 ? '0' : '';
+      }
+      return num > 0 ? num.toLocaleString('vi-VN') : '';
+    }
+
+    function formatVND(num) {
+      return (Number(num) || 0).toLocaleString('vi-VN') + ' VNĐ';
+    }
+
+    function handleCurrencyInput(input) {
+      const val = input.value;
+      const cursor = input.selectionStart;
+      const digitsBefore = val.slice(0, cursor).replace(/\D/g, '').length;
+      const raw = val.replace(/\D/g, '');
+
+      if (!raw) {
+        input.value = '';
+        return;
+      }
+
+      const num = parseInt(raw, 10);
+      const formatted = num.toLocaleString('vi-VN');
+      input.value = formatted;
+
+      let newCursor = formatted.length;
+      let seenDigits = 0;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) seenDigits++;
+        if (seenDigits >= digitsBefore) {
+          newCursor = i + 1;
+          break;
+        }
+      }
+      if (digitsBefore === 0) newCursor = 0;
+      input.setSelectionRange(newCursor, newCursor);
+    }
+
+    function handleCurrencyKeydown(e) {
+      if (e.key === 'Backspace') {
+        const input = e.target;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        if (start === end && start > 0 && input.value[start - 1] === '.') {
+          e.preventDefault();
+          const val = input.value;
+          input.value = val.slice(0, start - 2) + val.slice(start);
+          input.setSelectionRange(start - 2, start - 2);
+          input.dispatchEvent(new Event('input'));
+        }
+      }
+    }
+
     // 2. Gallery Images State & Management (Supports 1, 2, 3, 4, 5, 6... unlimited photos)
     let galleryImages = !{JSON.stringify(product && product.images ? product.images : [])};
+    let newlyAddedGalleryImages = []; // Tracks photos added in this session to auto-link to variants in FIFO order
 
     // Helper: Find which variant is using this image
     function getVariantUsingImage(imgUrl) {
@@ -569,7 +754,7 @@ block content
         const imgInput = r.querySelector('.var-image');
         if (imgInput && imgInput.value === imgUrl) {
           const name = r.querySelector('.var-name')?.value.trim();
-          const price = Number(r.querySelector('.var-price')?.value) || 0;
+          const price = parseRawNumber(r.querySelector('.var-price')?.value);
           return {
             rowId: r.dataset.id,
             name: name || 'Phân loại',
@@ -577,6 +762,60 @@ block content
           };
         }
       }
+      return null;
+    }
+
+    // Auto-assign freshly added image to any existing variant row that has no image
+    function tryAutoAssignImageToEmptyVariant(imgUrl) {
+      if (!imgUrl) return false;
+      const rows = document.querySelectorAll('#variantsTableBody tr');
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const imgInput = row.querySelector('.var-image');
+        if (imgInput && (!imgInput.value || imgInput.value.trim() === '')) {
+          imgInput.value = imgUrl;
+          const preview = row.querySelector('.var-img-preview');
+          const emptyBox = row.querySelector('.var-img-empty');
+          if (preview) {
+            preview.src = imgUrl;
+            preview.style.display = 'block';
+          }
+          if (emptyBox) {
+            emptyBox.style.display = 'none';
+          }
+          const nameInput = row.querySelector('.var-name');
+          const varName = nameInput ? nameInput.value.trim() : `Màu ${i + 1}`;
+          showToast(`Đã tự động lấy ảnh vừa thêm ở Mục 2 gán vào phân loại "${varName}"!`, 'success');
+          scheduleGalleryRender();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Find the exact next available image from Section 2 for a newly created variant
+    function getNextAvailableGalleryImage() {
+      const existingRows = document.querySelectorAll('#variantsTableBody tr');
+      const assignedImages = Array.from(existingRows)
+        .map(r => r.querySelector('.var-image')?.value)
+        .filter(Boolean);
+
+      // 1. Prioritize images newly added in this session in FIFO order
+      for (let i = 0; i < newlyAddedGalleryImages.length; i++) {
+        const cand = newlyAddedGalleryImages[i];
+        if (galleryImages.includes(cand) && !assignedImages.includes(cand)) {
+          return cand;
+        }
+      }
+
+      // 2. Look for any unassigned image in galleryImages from index 0 to end
+      for (let i = 0; i < galleryImages.length; i++) {
+        const cand = galleryImages[i];
+        if (!assignedImages.includes(cand)) {
+          return cand;
+        }
+      }
+
       return null;
     }
 
@@ -684,6 +923,10 @@ block content
       if (index < 0 || index >= galleryImages.length) return;
       const [removedUrl] = galleryImages.splice(index, 1);
 
+      // Xóa khỏi danh sách chờ gán ảnh mới nếu có
+      const qIdx = newlyAddedGalleryImages.indexOf(removedUrl);
+      if (qIdx >= 0) newlyAddedGalleryImages.splice(qIdx, 1);
+
       // Auto clear this image from any variant in Section 3 that was using it
       const rows = document.querySelectorAll('#variantsTableBody tr');
       rows.forEach(r => {
@@ -704,9 +947,14 @@ block content
     function promptGalleryImageUrl() {
       const url = prompt('Nhập đường dẫn (URL) hình ảnh bạn muốn thêm vào sản phẩm:');
       if (url && url.trim()) {
-        galleryImages.push(url.trim());
+        const cleanUrl = url.trim();
+        galleryImages.push(cleanUrl);
+        newlyAddedGalleryImages.push(cleanUrl);
         renderGalleryGrid();
-        showToast('Đã thêm ảnh vào bộ sưu tập sản phẩm!', 'success');
+        const autoAssigned = tryAutoAssignImageToEmptyVariant(cleanUrl);
+        if (!autoAssigned) {
+          showToast('Đã thêm ảnh vào bộ sưu tập sản phẩm! Bấm "+ Thêm Màu Sắc" bên dưới sẽ tự động lấy ảnh này.', 'success');
+        }
       }
     }
 
@@ -715,6 +963,7 @@ block content
       const files = Array.from(input.files);
       showToast(`Đang tải lên ${files.length} ảnh...`, 'info');
 
+      let uploadedCount = 0;
       for (let i = 0; i < files.length; i++) {
         const formData = new FormData();
         formData.append('image', files[i]);
@@ -726,6 +975,10 @@ block content
           const data = await res.json();
           if (data.success && data.imageUrl) {
             galleryImages.push(data.imageUrl);
+            newlyAddedGalleryImages.push(data.imageUrl);
+            uploadedCount++;
+            // Tự động gán cho phân loại màu nào đang bị trống ảnh (nếu có)
+            tryAutoAssignImageToEmptyVariant(data.imageUrl);
           }
         } catch (err) {
           console.error(err);
@@ -734,7 +987,9 @@ block content
 
       input.value = '';
       renderGalleryGrid();
-      showToast('Đã tải lên toàn bộ ảnh thành công! Bạn có thể bấm "+ Đặt giá riêng" ngay trên từng ảnh.', 'success');
+      if (uploadedCount > 0) {
+        showToast(`Đã tải lên thành công ${uploadedCount} ảnh! Bấm "+ Thêm Màu Sắc / Phiên Bản Mới" bên dưới sẽ tự động lấy các ảnh này.`, 'success');
+      }
     }
 
     // 3. Jump and Focus Variant Row from Image Card
@@ -758,8 +1013,8 @@ block content
 
       toggleVariantSection(true);
 
-      const singlePrice = Number(document.getElementById('price').value) || 0;
-      const singleOrig = Number(document.getElementById('originalPrice').value) || singlePrice;
+      const singlePrice = parseRawNumber(document.getElementById('price').value);
+      const singleOrig = parseRawNumber(document.getElementById('originalPrice').value) || singlePrice;
       const singleStock = Number(document.getElementById('stock').value) || 20;
 
       const defaultColors = ['#1E293B', '#78350F', '#1E3A8A', '#047857', '#991B1B', '#581C87'];
@@ -800,9 +1055,14 @@ block content
       showToast(`Đã tạo phân loại mới từ ảnh #${index + 1}! Hãy đặt tên màu và giá bán riêng.`, 'success');
     }
 
-    // 5. Initial Data for Variants (from server)
+    // 5. Initial Data for Variants & Sizes (from server)
     const initialVariants = !{JSON.stringify(product && product.variants ? product.variants : [])};
     const initialHasVariants = #{product && product.hasVariants ? true : false};
+    const initialHasSizes = #{product && product.hasSizes ? true : false};
+    const initialSizes = !{JSON.stringify(product && product.sizes ? product.sizes : [])};
+    const initialSizeType = !{JSON.stringify(product && product.sizeType ? product.sizeType : 'custom')};
+    const SIZE_PRESETS_DATA = !{JSON.stringify((sizeCatalog && sizeCatalog.presets) || [])};
+    let sizeStateList = [];
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -814,14 +1074,75 @@ block content
         .replace(/>/g, '&gt;');
     }
 
-    // 6. Live Money & Discount Helper Text (For Single Price Mode)
+    // 6. Live Money & Discount Helper Text + Smart 15% Flash Sale Auto-Sync
+    const FLASH_SALE_MIN_DISCOUNT = 15;
+    let userManuallyToggledSale = #{(isEdit && product && (((product.originalPrice > product.price && product.price > 0) ? Math.max(1, Math.floor(((product.originalPrice - product.price) / product.originalPrice) * 100 + 1e-9)) : 0) >= 15 || (product.hasVariants && Array.isArray(product.variants) && product.variants.some(v => v && v.originalPrice > v.price && v.price > 0 && Math.floor(((v.originalPrice - v.price) / v.originalPrice) * 100 + 1e-9) >= 15))) && !product.isSale) ? 'true' : 'false'};
+
     function formatVND(num) {
       return new Intl.NumberFormat('vi-VN').format(num) + ' VNĐ';
     }
 
+    function calcExactDiscountPercent(priceVal, origVal) {
+      const p = Number(priceVal) || 0;
+      const o = Number(origVal) || 0;
+      if (!(o > p && p > 0)) return 0;
+      return Math.max(1, Math.floor(((o - p) / o) * 100 + 1e-9));
+    }
+
+    function getCurrentMaxDiscountPercent() {
+      const hasVariants = document.getElementById('hasVariantsToggle')?.checked;
+      if (hasVariants) {
+        const rows = document.querySelectorAll('#variantsTableBody tr');
+        let maxPct = 0;
+        for (const r of rows) {
+          const p = parseRawNumber(r.querySelector('.var-price')?.value);
+          const o = parseRawNumber(r.querySelector('.var-original-price')?.value);
+          const pct = calcExactDiscountPercent(p, o);
+          if (pct > maxPct) maxPct = pct;
+        }
+        return maxPct;
+      }
+      const priceVal = parseRawNumber(document.getElementById('price')?.value);
+      const origVal = parseRawNumber(document.getElementById('originalPrice')?.value);
+      return calcExactDiscountPercent(priceVal, origVal);
+    }
+
+    function syncSaleToggleWithDiscount(maxDiscountPercent) {
+      const saleCb = document.getElementById('isSale');
+      if (!saleCb) return;
+      if (Number(maxDiscountPercent) < FLASH_SALE_MIN_DISCOUNT) {
+        saleCb.checked = false;
+        userManuallyToggledSale = false;
+      } else if (!userManuallyToggledSale) {
+        saleCb.checked = true;
+      }
+    }
+
+    function handleManualSaleToggle(checkbox) {
+      if (!checkbox) return;
+      if (checkbox.checked) {
+        const curPct = getCurrentMaxDiscountPercent();
+        if (curPct < FLASH_SALE_MIN_DISCOUNT) {
+          checkbox.checked = false;
+          const warnMsg = curPct > 0
+            ? `Flash Sale yêu cầu giảm tối thiểu ${FLASH_SALE_MIN_DISCOUNT}% (hiện tại đang giảm ${curPct}%). Mức dưới ${FLASH_SALE_MIN_DISCOUNT}% sẽ hiển thị là Giảm giá thường!`
+            : `Để bật Flash Sale, vui lòng nhập Giá gốc cao hơn Giá bán ít nhất ${FLASH_SALE_MIN_DISCOUNT}%!`;
+          showToast(warnMsg, 'warning');
+          if (!document.getElementById('hasVariantsToggle')?.checked) {
+            document.getElementById('originalPrice')?.focus();
+          }
+          return;
+        }
+      }
+      userManuallyToggledSale = true;
+      if (!document.getElementById('hasVariantsToggle')?.checked) {
+        updatePricingHelper();
+      }
+    }
+
     function updatePricingHelper() {
-      const priceVal = Number(document.getElementById('price').value) || 0;
-      const origVal = Number(document.getElementById('originalPrice').value) || 0;
+      const priceVal = parseRawNumber(document.getElementById('price').value);
+      const origVal = parseRawNumber(document.getElementById('originalPrice').value);
 
       const wordsEl = document.getElementById('livePriceWords');
       const discountEl = document.getElementById('liveDiscountStatus');
@@ -834,11 +1155,29 @@ block content
         wordsEl.textContent = '(Giá khách trả khi đặt hàng)';
       }
 
-      if (origVal > priceVal && priceVal > 0) {
+      const percent = calcExactDiscountPercent(priceVal, origVal);
+      syncSaleToggleWithDiscount(percent);
+      const isFlashSale = Boolean(document.getElementById('isSale')?.checked);
+
+      if (percent > 0) {
         const diff = origVal - priceVal;
-        const percent = Math.round((diff / origVal) * 100);
         discountEl.textContent = `→ Giá gốc: ${formatVND(origVal)} (Giảm ${percent}%)`;
-        alertText.innerHTML = `Đang kích hoạt giảm giá: Khách hàng tiết kiệm được <strong>${formatVND(diff)}</strong> (Giảm <strong>${percent}%</strong>)`;
+        if (percent >= FLASH_SALE_MIN_DISCOUNT && isFlashSale) {
+          alertBox.style.background = '#ECFDF5';
+          alertBox.style.borderColor = '#A7F3D0';
+          alertBox.style.color = '#065F46';
+          alertText.innerHTML = `Đang kích hoạt <strong>🔥 Flash Sale</strong>: Khách tiết kiệm <strong>${formatVND(diff)}</strong> (Giảm <strong>${percent}%</strong> &ge; ${FLASH_SALE_MIN_DISCOUNT}%) &bull; Có thể tắt tay ở cột phải nếu chỉ giảm giá thường.`;
+        } else if (percent >= FLASH_SALE_MIN_DISCOUNT) {
+          alertBox.style.background = '#F8FAFC';
+          alertBox.style.borderColor = '#CBD5E1';
+          alertBox.style.color = '#334155';
+          alertText.innerHTML = `Đang áp dụng giảm giá thường: Khách tiết kiệm <strong>${formatVND(diff)}</strong> (Giảm <strong>${percent}%</strong>) &bull; Đã tắt thủ công khỏi mục Flash Sale đếm ngược.`;
+        } else {
+          alertBox.style.background = '#FFFBEB';
+          alertBox.style.borderColor = '#FDE68A';
+          alertBox.style.color = '#92400E';
+          alertText.innerHTML = `Đang áp dụng giảm giá thường: Tiết kiệm <strong>${formatVND(diff)}</strong> (Giảm <strong>${percent}%</strong>) &bull; Chưa đạt ngưỡng tối thiểu <strong>${FLASH_SALE_MIN_DISCOUNT}%</strong> để vào 🔥 Flash Sale (vẫn hiện giá gạch ngang &amp; nhãn -${percent}% ngoài shop).`;
+        }
         alertBox.style.display = 'flex';
       } else {
         discountEl.textContent = origVal > 0 ? `→ Giá gốc: ${formatVND(origVal)}` : '(Để trống nếu không áp dụng giảm giá)';
@@ -861,14 +1200,16 @@ block content
         const tbody = document.getElementById('variantsTableBody');
         if (tbody && tbody.children.length === 0) {
           const curName = document.getElementById('name').value.trim();
-          const curPrice = Number(document.getElementById('price').value) || 0;
-          const curOrig = Number(document.getElementById('originalPrice').value) || curPrice;
+          const curPrice = parseRawNumber(document.getElementById('price').value);
+          const curOrig = parseRawNumber(document.getElementById('originalPrice').value) || curPrice;
           const curStock = Number(document.getElementById('stock').value) || 30;
+          const defSize = sizeStateList.length > 0 ? sizeStateList[0].name : '';
 
           // If we have gallery images, automatically prefill from gallery images!
           if (galleryImages.length >= 2) {
             addVariantRow({
-              name: curName ? `${curName} - Màu 1` : 'Màu Đen Onyx',
+              colorName: curName ? `${curName} - Màu 1` : 'Màu Đen Onyx',
+              size: defSize,
               color: '#1E293B',
               image: galleryImages[0] || '',
               price: curPrice || 100000,
@@ -876,7 +1217,8 @@ block content
               stock: curStock || 30
             });
             addVariantRow({
-              name: curName ? `${curName} - Màu 2` : 'Màu Nâu Espresso',
+              colorName: curName ? `${curName} - Màu 2` : 'Màu Nâu Espresso',
+              size: defSize,
               color: '#78350F',
               image: galleryImages[1] || '',
               price: curPrice ? Math.round(curPrice * 1.2 / 1000) * 1000 : 120000,
@@ -885,7 +1227,8 @@ block content
             });
           } else {
             addVariantRow({
-              name: curName ? `${curName} - Đen` : 'Màu Đen Onyx',
+              colorName: curName ? `${curName} - Đen` : 'Màu Đen Onyx',
+              size: defSize,
               color: '#1E293B',
               image: galleryImages[0] || '',
               price: curPrice || 100000,
@@ -893,7 +1236,8 @@ block content
               stock: curStock || 30
             });
             addVariantRow({
-              name: curName ? `${curName} - Xanh` : 'Màu Xanh Navy',
+              colorName: curName ? `${curName} - Xanh` : 'Màu Xanh Navy',
+              size: defSize,
               color: '#1E3A8A',
               price: curPrice ? Math.round(curPrice * 1.2 / 1000) * 1000 : 120000,
               originalPrice: curOrig ? Math.round(curOrig * 1.2 / 1000) * 1000 : 140000,
@@ -906,6 +1250,314 @@ block content
         if (singleSec) singleSec.style.display = 'block';
         if (varSec) varSec.style.display = 'none';
         updatePricingHelper();
+      }
+      refreshSizeModeVisibility();
+    }
+
+    // 7B. Size Management UI State & Actions
+    function renderSizeChipsAndTable() {
+      const chipsWrap = document.getElementById('sizeChipsContainer');
+      const tbody = document.getElementById('sizeOnlyTableBody');
+      if (chipsWrap) {
+        if (sizeStateList.length === 0) {
+          chipsWrap.innerHTML = '<span style="font-size: 0.75rem; color: #94A3B8; font-style: italic;">Chưa có size nào. Bấm một bộ size gợi ý ở trên hoặc nhập size để thêm.</span>';
+        } else {
+          chipsWrap.innerHTML = sizeStateList.map((sz, idx) => `
+            <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #FFF; border: 1.5px solid #F59E0B; border-radius: 99px; font-size: 0.78rem; font-weight: 700; color: #0F172A;">
+              <span>${escapeHtml(sz.name)}</span>
+              <button type="button" onclick="removeSizeOption(${idx})" title="Xóa size ${escapeHtml(sz.name)}" style="border: none; background: transparent; color: #DC2626; cursor: pointer; font-weight: 900; padding: 0 2px; line-height: 1;">&times;</button>
+            </span>
+          `).join('');
+        }
+      }
+
+      if (tbody) {
+        tbody.innerHTML = '';
+        sizeStateList.forEach((sz, idx) => {
+          const tr = document.createElement('tr');
+          tr.style.borderBottom = '1px solid #E2E8F0';
+          tr.innerHTML = `
+            <td style="padding: 8px 10px;">
+              <input type="text" class="form-control size-opt-name" value="${escapeHtml(sz.name)}" onchange="updateSizeOptionField(${idx}, 'name', this.value)" style="height: 34px; font-size: 0.8rem; font-weight: 700; border: 1px solid #CBD5E1; border-radius: 5px; width: 100%; padding: 0 8px;">
+            </td>
+            <td style="padding: 8px 10px; text-align: center;">
+              <input type="number" min="0" class="form-control size-opt-stock" value="${Number(sz.stock) || 0}" oninput="updateSizeOptionField(${idx}, 'stock', this.value)" style="height: 34px; font-size: 0.82rem; font-weight: 800; border: 1px solid #CBD5E1; border-radius: 5px; width: 100%; text-align: center;">
+            </td>
+            <td style="padding: 8px 10px;">
+              <input type="text" inputmode="numeric" class="form-control size-opt-price" placeholder="Mặc định = giá chung" value="${sz.price ? formatNumberWithDots(sz.price) : ''}" oninput="handleCurrencyInput(this); updateSizeOptionField(${idx}, 'price', this.value)" onkeydown="handleCurrencyKeydown(event)" style="height: 34px; font-size: 0.8rem; font-weight: 700; color: #047857; border: 1px solid #CBD5E1; border-radius: 5px; width: 100%; padding: 0 8px;">
+            </td>
+            <td style="padding: 8px 10px;">
+              <input type="text" inputmode="numeric" class="form-control size-opt-orig" placeholder="Không bắt buộc" value="${sz.originalPrice ? formatNumberWithDots(sz.originalPrice) : ''}" oninput="handleCurrencyInput(this); updateSizeOptionField(${idx}, 'originalPrice', this.value)" onkeydown="handleCurrencyKeydown(event)" style="height: 34px; font-size: 0.8rem; color: #64748B; border: 1px solid #CBD5E1; border-radius: 5px; width: 100%; padding: 0 8px;">
+            </td>
+            <td style="padding: 8px 6px; text-align: center;">
+              <button type="button" onclick="removeSizeOption(${idx})" style="width: 28px; height: 28px; border-radius: 5px; border: 1px solid #FCA5A5; background: #FEF2F2; color: #DC2626; cursor: pointer;">&times;</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+      recalculateSizeOnlySummary();
+    }
+
+    function updateSizeOptionField(idx, field, val) {
+      if (!sizeStateList[idx]) return;
+      if (field === 'name') {
+        sizeStateList[idx].name = String(val || '').trim();
+      } else if (field === 'stock') {
+        sizeStateList[idx].stock = Math.max(0, parseInt(val, 10) || 0);
+      } else if (field === 'price') {
+        const num = parseRawNumber(val);
+        sizeStateList[idx].price = num > 0 ? num : null;
+      } else if (field === 'originalPrice') {
+        const num = parseRawNumber(val);
+        sizeStateList[idx].originalPrice = num > 0 ? num : null;
+      }
+      recalculateSizeOnlySummary();
+    }
+
+    function recalculateSizeOnlySummary() {
+      const hasSizes = Boolean(document.getElementById('hasSizesToggle')?.checked);
+      const hasVariants = Boolean(document.getElementById('hasVariantsToggle')?.checked);
+      const stockInput = document.getElementById('stock');
+      const hintEl = document.getElementById('singleStockHint');
+      const sumEl = document.getElementById('sizeOnlySummaryText');
+
+      const totalStock = sizeStateList.reduce((s, x) => s + Math.max(0, Number(x.stock) || 0), 0);
+      if (sumEl) {
+        sumEl.textContent = `${sizeStateList.length} size • Tổng kho: ${totalStock} chiếc`;
+      }
+      if (!hasVariants && hasSizes && stockInput) {
+        stockInput.value = totalStock;
+        stockInput.readOnly = true;
+        stockInput.style.background = '#F8FAFC';
+        if (hintEl) hintEl.textContent = 'Tự động cộng từ tồn kho từng Size bên dưới';
+      } else if (stockInput) {
+        stockInput.readOnly = false;
+        stockInput.style.background = '#FFFFFF';
+        if (hintEl) hintEl.textContent = 'Tự động trừ khi có khách mua';
+      }
+    }
+
+    function refreshSizeModeVisibility() {
+      const hasSizes = Boolean(document.getElementById('hasSizesToggle')?.checked);
+      const hasVariants = Boolean(document.getElementById('hasVariantsToggle')?.checked);
+      const sizeBody = document.getElementById('sizeConfigBody');
+      const sizeOnlySec = document.getElementById('sizeOnlySection');
+      const matrixBanner = document.getElementById('variantSizeMatrixBanner');
+      const bulkBar = document.getElementById('variantBulkFillBar');
+
+      if (sizeBody) sizeBody.style.display = hasSizes ? 'block' : 'none';
+      if (sizeOnlySec) sizeOnlySec.style.display = (hasSizes && !hasVariants) ? 'block' : 'none';
+      if (matrixBanner) matrixBanner.style.display = (hasSizes && hasVariants) ? 'flex' : 'none';
+      if (bulkBar) bulkBar.style.display = (hasSizes && hasVariants) ? 'flex' : 'none';
+
+      document.querySelectorAll('#variantsTable .variant-size-col').forEach(el => {
+        el.style.display = hasSizes ? '' : 'none';
+      });
+      recalculateSizeOnlySummary();
+    }
+
+    function maybeAutoExpandVariantsWithSizes() {
+      const hasVariants = Boolean(document.getElementById('hasVariantsToggle')?.checked);
+      const hasSizes = Boolean(document.getElementById('hasSizesToggle')?.checked);
+      if (!hasVariants || !hasSizes || !sizeStateList || sizeStateList.length === 0) return;
+      const rows = Array.from(document.querySelectorAll('#variantsTableBody tr'));
+      if (rows.length === 0) {
+        generateColorSizeMatrix({ silent: false });
+        return;
+      }
+      const existingSizes = new Set(rows.map(r => (r.querySelector('.var-size')?.value || '').trim().toLowerCase()).filter(Boolean));
+      const missingOrSingle = rows.some(r => !(r.querySelector('.var-size')?.value || '').trim()) || existingSizes.size <= 1;
+      if (missingOrSingle) {
+        generateColorSizeMatrix({ silent: false });
+      }
+    }
+
+    function toggleSizesSection(checked) {
+      const toggle = document.getElementById('hasSizesToggle');
+      if (toggle) toggle.checked = Boolean(checked);
+      if (checked && sizeStateList.length === 0) {
+        applySizePreset('ring', { silent: true, skipExpand: true });
+      }
+      refreshSizeModeVisibility();
+      renderSizeChipsAndTable();
+      if (checked) maybeAutoExpandVariantsWithSizes();
+    }
+
+    function applySizePreset(presetKey, { silent = false, skipExpand = false } = {}) {
+      const preset = SIZE_PRESETS_DATA.find(p => p.key === presetKey);
+      if (!preset) return;
+      document.getElementById('sizeTypeInput').value = preset.key;
+      const labelInp = document.getElementById('sizeLabelInput');
+      if (labelInp) labelInp.value = preset.defaultSizeLabel;
+
+      const stockDefault = Math.max(5, Math.floor((Number(document.getElementById('stock')?.value) || 25) / preset.sizes.length) || 10);
+      const existingByKey = new Map(sizeStateList.map(s => [String(s.name || '').toLowerCase().trim(), s]));
+      sizeStateList = preset.sizes.map(sz => {
+        const old = existingByKey.get(sz.toLowerCase());
+        return old || { name: sz, stock: stockDefault, price: null, originalPrice: null };
+      });
+
+      document.querySelectorAll('.size-preset-btn').forEach(b => {
+        const active = b.dataset.presetKey === presetKey;
+        b.style.borderColor = active ? '#D97706' : '#E2E8F0';
+        b.style.background = active ? '#FEF3C7' : '#FFFFFF';
+        b.style.color = active ? '#92400E' : '#334155';
+      });
+
+      renderSizeChipsAndTable();
+      if (!skipExpand) maybeAutoExpandVariantsWithSizes();
+      if (!silent) showToast(`Đã áp dụng bộ "${preset.label}"!`, 'success');
+    }
+
+    function applyBulkToSizeOnly() {
+      if (!sizeStateList || sizeStateList.length === 0) return;
+      const sInp = document.getElementById('bulkSizeStock');
+      const pInp = document.getElementById('bulkSizePrice');
+      const hasStock = sInp && sInp.value.trim() !== '';
+      const hasPrice = pInp && pInp.value.trim() !== '';
+      if (!hasStock && !hasPrice) {
+        showToast('Nhập Tồn kho hoặc Giá bán trước khi bấm Áp dụng!', 'warning');
+        return;
+      }
+      const stockVal = hasStock ? Math.max(0, parseInt(sInp.value, 10) || 0) : null;
+      const priceVal = hasPrice ? parseRawNumber(pInp.value) : null;
+      sizeStateList.forEach(sz => {
+        if (stockVal !== null) sz.stock = stockVal;
+        if (priceVal !== null && priceVal > 0) sz.price = priceVal;
+      });
+      renderSizeChipsAndTable();
+      showToast('Đã điền nhanh cho tất cả các Size!', 'success');
+    }
+
+    function applyBulkToVariants() {
+      const rows = document.querySelectorAll('#variantsTableBody tr');
+      if (!rows || rows.length === 0) return;
+      const pVal = parseRawNumber(document.getElementById('bulkVarPrice')?.value);
+      const oVal = parseRawNumber(document.getElementById('bulkVarOrig')?.value);
+      const sRaw = document.getElementById('bulkVarStock')?.value;
+      const hasS = sRaw !== undefined && sRaw !== null && sRaw.trim() !== '';
+      if (!(pVal > 0) && !(oVal > 0) && !hasS) {
+        showToast('Nhập ít nhất một giá trị (Giá bán / Giá gốc / Tồn kho) để áp dụng!', 'warning');
+        return;
+      }
+      rows.forEach(r => {
+        if (pVal > 0) {
+          const inp = r.querySelector('.var-price');
+          if (inp) inp.value = formatNumberWithDots(pVal);
+        }
+        if (oVal > 0) {
+          const inp = r.querySelector('.var-original-price');
+          if (inp) inp.value = formatNumberWithDots(oVal);
+        }
+        if (hasS) {
+          const inp = r.querySelector('.var-stock');
+          if (inp) inp.value = Math.max(0, parseInt(sRaw, 10) || 0);
+        }
+      });
+      recalculateVariantSummary();
+      showToast(`Đã áp dụng cho ${rows.length} dòng phân loại!`, 'success');
+    }
+
+    function addCustomSizeFromInput() {
+      const inp = document.getElementById('newSizeInput');
+      if (!inp) return;
+      const raw = inp.value.trim();
+      if (!raw) return;
+      const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+      let added = 0;
+      parts.forEach(szName => {
+        if (!sizeStateList.some(s => String(s.name || '').toLowerCase() === szName.toLowerCase())) {
+          sizeStateList.push({ name: szName, stock: 10, price: null, originalPrice: null });
+          added++;
+        }
+      });
+      inp.value = '';
+      if (added > 0) {
+        renderSizeChipsAndTable();
+      } else {
+        showToast('Size này đã có trong danh sách!', 'info');
+      }
+    }
+
+    function removeSizeOption(idx) {
+      if (idx >= 0 && idx < sizeStateList.length) {
+        sizeStateList.splice(idx, 1);
+        renderSizeChipsAndTable();
+      }
+    }
+
+    function generateColorSizeMatrix(opts = {}) {
+      if (!sizeStateList || sizeStateList.length === 0) {
+        showToast('Vui lòng chọn hoặc thêm ít nhất 1 Size ở khung Kích thước trước!', 'warning');
+        return;
+      }
+      const tbody = document.getElementById('variantsTableBody');
+      const existingRows = Array.from(tbody ? tbody.querySelectorAll('tr') : []);
+
+      // Extract unique colors & existing (color|size) records to preserve prices/stocks/images
+      const uniqueColors = [];
+      const seenColors = new Set();
+      const existingComboMap = new Map();
+
+      existingRows.forEach(r => {
+        const cName = r.querySelector('.var-name')?.value.trim() || 'Màu Tiêu Chuẩn';
+        const sVal = r.querySelector('.var-size')?.value.trim() || '';
+        const cHex = r.querySelector('.var-color')?.value || '#1E293B';
+        const cImg = r.querySelector('.var-image')?.value || '';
+        const vPrice = parseRawNumber(r.querySelector('.var-price')?.value);
+        const vOrig = parseRawNumber(r.querySelector('.var-original-price')?.value);
+        const vStock = Number(r.querySelector('.var-stock')?.value || 0);
+
+        const cKey = cName.toLowerCase();
+        if (!seenColors.has(cKey)) {
+          seenColors.add(cKey);
+          uniqueColors.push({ colorName: cName, color: cHex, image: cImg, basePrice: vPrice, baseOrig: vOrig, baseStock: vStock });
+        }
+        existingComboMap.set(`${cKey}::${sVal.toLowerCase()}`, {
+          id: r.dataset.id,
+          colorName: cName,
+          size: sVal,
+          color: cHex,
+          image: cImg,
+          price: vPrice,
+          originalPrice: vOrig,
+          stock: vStock
+        });
+      });
+
+      if (uniqueColors.length === 0) {
+        uniqueColors.push({
+          colorName: 'Màu Đen Onyx',
+          color: '#1E293B',
+          image: galleryImages[0] || '',
+          basePrice: parseRawNumber(document.getElementById('price')?.value) || 299000,
+          baseOrig: parseRawNumber(document.getElementById('originalPrice')?.value) || 399000,
+          baseStock: 10
+        });
+      }
+
+      if (tbody) tbody.innerHTML = '';
+      uniqueColors.forEach(colObj => {
+        sizeStateList.forEach(szObj => {
+          const comboKey = `${colObj.colorName.toLowerCase()}::${szObj.name.toLowerCase()}`;
+          const prev = existingComboMap.get(comboKey);
+          addVariantRow({
+            id: prev ? prev.id : undefined,
+            colorName: colObj.colorName,
+            size: szObj.name,
+            color: (prev && prev.color) || colObj.color,
+            image: (prev && prev.image) || colObj.image,
+            price: (prev && prev.price) || colObj.basePrice || 299000,
+            originalPrice: (prev && prev.originalPrice) || colObj.baseOrig || colObj.basePrice || 299000,
+            stock: prev ? prev.stock : (Number(szObj.stock) || colObj.baseStock || 10)
+          }, { skipScroll: true });
+        });
+      });
+      refreshSizeModeVisibility();
+      recalculateVariantSummary();
+      if (!opts.silent) {
+        showToast(`Đã tạo bảng ${uniqueColors.length} màu \u00d7 ${sizeStateList.length} size (${uniqueColors.length * sizeStateList.length} phiên bản)!`, 'success');
       }
     }
 
@@ -1105,18 +1757,47 @@ block content
     });
 
     // 9. Add Variant Table Row
-    function addVariantRow(data = {}) {
+    function addVariantRow(data = {}, opts = {}) {
       const tbody = document.getElementById('variantsTableBody');
       const emptyMsg = document.getElementById('variantEmptyMsg');
       if (emptyMsg) emptyMsg.style.display = 'none';
 
+      // Đảm bảo khối phân loại đang được bật hiển thị
+      const hasVariantsToggle = document.getElementById('hasVariantsToggle');
+      if (hasVariantsToggle && !hasVariantsToggle.checked) {
+        toggleVariantSection(true);
+      }
+
+      const defaultColors = ['#1E293B', '#78350F', '#1E3A8A', '#047857', '#991B1B', '#581C87', '#0F766E', '#C2410C'];
+      const curRows = tbody.querySelectorAll('tr');
+      const curCount = curRows.length;
+
       const rowId = data.id || ('var_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4));
-      const name = data.name || '';
-      const color = data.color || '#1E293B';
-      const image = data.image || '';
-      const price = data.price !== undefined ? data.price : '';
-      const originalPrice = data.originalPrice !== undefined ? data.originalPrice : '';
-      const stock = data.stock !== undefined ? data.stock : 20;
+      const sizeVal = data.size !== undefined ? String(data.size || '') : (sizeStateList.length > 0 ? sizeStateList[0].name : '');
+      const derivedColorName = data.colorName || (sizeVal && data.name ? String(data.name).split('/')[0].trim() : data.name);
+      const name = derivedColorName !== undefined && derivedColorName !== '' ? derivedColorName : (curCount === 0 ? 'Màu Cơ Bản' : `Màu Thứ ${curCount + 1}`);
+      const color = data.color || defaultColors[curCount % defaultColors.length];
+      const hasSizesChecked = Boolean(document.getElementById('hasSizesToggle')?.checked);
+
+      // Kế thừa giá bán và tồn kho từ mục chung nếu chưa điền
+      const singlePrice = parseRawNumber(document.getElementById('price')?.value);
+      const singleOrig = parseRawNumber(document.getElementById('originalPrice')?.value) || singlePrice;
+      const singleStock = Number(document.getElementById('stock')?.value) || 25;
+
+      const price = (data.price !== undefined && data.price !== '') ? parseRawNumber(data.price) : (singlePrice || 350000);
+      const originalPrice = (data.originalPrice !== undefined && data.originalPrice !== '') ? parseRawNumber(data.originalPrice) : (singleOrig || (price ? Math.round(price * 1.2 / 1000) * 1000 : 450000));
+      const stock = (data.stock !== undefined && data.stock !== '') ? Number(data.stock) : (singleStock || 25);
+
+      // Tự động gán hình ảnh từ Mục 2 (Ưu tiên ảnh vừa mới thêm)
+      let image = data.image || '';
+      let autoAssigned = false;
+      if (!image && galleryImages && galleryImages.length > 0) {
+        const autoImg = getNextAvailableGalleryImage();
+        if (autoImg) {
+          image = autoImg;
+          autoAssigned = true;
+        }
+      }
 
       const tr = document.createElement('tr');
       tr.dataset.id = rowId;
@@ -1125,7 +1806,10 @@ block content
 
       tr.innerHTML = `
         <td style="padding: 10px 12px;">
-          <input type="text" class="form-control var-name" placeholder="VD: Màu Đen Onyx, Xanh Navy..." value="${escapeHtml(name)}" required style="height: 38px; font-size: 0.84rem; font-weight: 700; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding: 0 10px;" oninput="scheduleGalleryRender(); recalculateVariantSummary();">
+          <input type="text" class="form-control var-name" placeholder="VD: Đen Onyx, Bạc Sáng..." value="${escapeHtml(name)}" required style="height: 38px; font-size: 0.84rem; font-weight: 700; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding: 0 10px;" oninput="scheduleGalleryRender(); recalculateVariantSummary();">
+        </td>
+        <td class="variant-size-col" style="${hasSizesChecked ? 'padding: 10px 8px;' : 'display: none; padding: 10px 8px;'}">
+          <input type="text" class="form-control var-size" placeholder="VD: L, 7, 18cm" value="${escapeHtml(sizeVal)}" style="height: 38px; font-size: 0.84rem; font-weight: 700; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding: 0 8px; text-align: center;" oninput="recalculateVariantSummary();">
         </td>
         <td style="padding: 10px 6px; text-align: center;">
           <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: center;">
@@ -1161,13 +1845,13 @@ block content
         </td>
         <td style="padding: 10px 10px;">
           <div style="position: relative;">
-            <input type="number" min="0" step="1000" class="form-control var-price" placeholder="VD: 350000" value="${price}" required style="height: 38px; font-size: 0.875rem; font-weight: 800; color: #047857; border: 1.5px solid #10B981; border-radius: 6px; width: 100%; padding-left: 10px; padding-right: 28px;" oninput="scheduleGalleryRender(); recalculateVariantSummary();">
+            <input type="text" inputmode="numeric" class="form-control var-price" placeholder="VD: 350.000" value="${formatNumberWithDots(price)}" required style="height: 38px; font-size: 0.875rem; font-weight: 800; color: #047857; border: 1.5px solid #10B981; border-radius: 6px; width: 100%; padding-left: 10px; padding-right: 28px;" oninput="handleCurrencyInput(this); scheduleGalleryRender(); recalculateVariantSummary();" onkeydown="handleCurrencyKeydown(event)">
             <span style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; font-weight: 700; color: #047857; pointer-events: none;">đ</span>
           </div>
         </td>
         <td style="padding: 10px 10px;">
           <div style="position: relative;">
-            <input type="number" min="0" step="1000" class="form-control var-original-price" placeholder="VD: 420000" value="${originalPrice}" style="height: 38px; font-size: 0.8125rem; font-weight: 600; color: #64748B; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding-left: 10px; padding-right: 28px;" oninput="recalculateVariantSummary()">
+            <input type="text" inputmode="numeric" class="form-control var-original-price" placeholder="VD: 420.000" value="${formatNumberWithDots(originalPrice)}" style="height: 38px; font-size: 0.8125rem; font-weight: 600; color: #64748B; border: 1px solid #CBD5E1; border-radius: 6px; width: 100%; padding-left: 10px; padding-right: 28px;" oninput="handleCurrencyInput(this); recalculateVariantSummary();" onkeydown="handleCurrencyKeydown(event)">
             <span style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; font-weight: 600; color: #94A3B8; pointer-events: none;">đ</span>
           </div>
         </td>
@@ -1185,6 +1869,24 @@ block content
       if (window.lucide) window.lucide.createIcons();
       scheduleGalleryRender();
       recalculateVariantSummary();
+
+      if (!opts.skipScroll) {
+        if (autoAssigned) {
+          const imgIndex = galleryImages.indexOf(image);
+          const imgLabel = imgIndex === 0 ? 'Ảnh chính' : `Ảnh phụ #${imgIndex + 1}`;
+          showToast(`Đã tự động lấy ${imgLabel} vừa thêm ở Mục 2 gán vào "${name}"!`, 'success');
+        } else if (!data.image && galleryImages && galleryImages.length > 0 && curCount > 0) {
+          showToast('Đã thêm phân loại mới. Toàn bộ ảnh Mục 2 đã được gán, bạn có thể tải thêm ảnh ở Mục 2 hoặc bấm "Chọn ảnh"!', 'info');
+        }
+
+        // Cuộn êm đến dòng mới tạo và chớp sáng để nhận biết
+        setTimeout(() => {
+          tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          tr.style.transition = 'background-color 0.4s';
+          tr.style.backgroundColor = '#FEF3C7';
+          setTimeout(() => { tr.style.backgroundColor = '#FFFFFF'; }, 1500);
+        }, 100);
+      }
     }
 
     // 10. Remove Variant Row
@@ -1236,6 +1938,7 @@ block content
         if (countEl) countEl.textContent = '0 màu sắc';
         if (priceEl) priceEl.textContent = 'Giá: 0 đ';
         if (stockEl) stockEl.textContent = 'Tổng kho: 0 chiếc';
+        syncSaleToggleWithDiscount(0);
         return;
       }
 
@@ -1243,22 +1946,29 @@ block content
       let maxP = 0;
       let totalStock = 0;
       let validPrices = 0;
+      let maxVariantPct = 0;
 
       rows.forEach(r => {
         const pInput = r.querySelector('.var-price');
+        const oInput = r.querySelector('.var-original-price');
         const sInput = r.querySelector('.var-stock');
-        const pVal = Number(pInput ? pInput.value : 0);
+        const pVal = parseRawNumber(pInput ? pInput.value : 0);
+        const oVal = parseRawNumber(oInput ? oInput.value : 0);
         const sVal = Number(sInput ? sInput.value : 0);
 
         if (pVal > 0) {
           if (pVal < minP) minP = pVal;
           if (pVal > maxP) maxP = pVal;
           validPrices++;
+          const vPct = calcExactDiscountPercent(pVal, oVal);
+          if (vPct > maxVariantPct) maxVariantPct = vPct;
         }
         if (sVal > 0) {
           totalStock += sVal;
         }
       });
+
+      syncSaleToggleWithDiscount(maxVariantPct);
 
       if (countEl) countEl.textContent = `${rows.length} màu sắc / phân loại`;
       if (priceEl) {
@@ -1282,6 +1992,10 @@ block content
       const description = document.getElementById('description').value.trim();
       const isHidden = document.getElementById('isHiddenVal').value === 'true';
       const hasVariants = document.getElementById('hasVariantsToggle').checked;
+      const hasSizes = Boolean(document.getElementById('hasSizesToggle')?.checked);
+      const sizeType = document.getElementById('sizeTypeInput')?.value || 'custom';
+      const sizeLabel = (document.getElementById('sizeLabelInput')?.value || '').trim() || 'Kích thước / Size';
+      const sizeGuide = (document.getElementById('sizeGuideInput')?.value || '').trim();
 
       // Check basic required fields
       if (!name) {
@@ -1302,6 +2016,7 @@ block content
       let originalPrice = 0;
       let stock = 0;
       let variants = [];
+      let sizes = [];
 
       // Validate pricing according to mode
       if (hasVariants) {
@@ -1311,40 +2026,55 @@ block content
           return;
         }
 
+        const sizeSeenInVars = [];
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
           const nameInput = row.querySelector('.var-name');
+          const sizeInput = row.querySelector('.var-size');
           const colorInput = row.querySelector('.var-color');
           const imgInput = row.querySelector('.var-image');
           const priceInput = row.querySelector('.var-price');
           const origInput = row.querySelector('.var-original-price');
           const stockInput = row.querySelector('.var-stock');
 
-          const vName = nameInput.value.trim();
+          const vColorName = nameInput.value.trim();
+          const vSize = hasSizes && sizeInput ? sizeInput.value.trim() : '';
+          const vName = (hasSizes && vSize) ? `${vColorName} / ${vSize}` : vColorName;
           const vColor = colorInput ? colorInput.value : '#000000';
           const vImage = imgInput ? imgInput.value.trim() : '';
-          const vPrice = Number(priceInput.value);
-          const vOrig = Number(origInput.value) || vPrice;
+          const vPrice = parseRawNumber(priceInput.value);
+          const vOrig = parseRawNumber(origInput.value) || vPrice;
           const vStock = Number(stockInput.value);
 
-          if (!vName) {
-            showToast(`Vui lòng nhập tên cho phân loại thứ ${i + 1}!`, 'warning');
+          if (!vColorName) {
+            showToast(`Vui lòng nhập tên màu cho phân loại thứ ${i + 1}!`, 'warning');
             nameInput.focus();
             return;
           }
-          if (isNaN(vPrice) || vPrice < 0 || priceInput.value === '') {
-            showToast(`Vui lòng nhập giá bán hợp lệ cho màu "${vName}"!`, 'warning');
+          if (hasSizes && !vSize) {
+            showToast(`Vui lòng nhập Size cho dòng "${vColorName}"!`, 'warning');
+            if (sizeInput) sizeInput.focus();
+            return;
+          }
+          if (vPrice <= 0 || !priceInput.value.trim()) {
+            showToast(`Vui lòng nhập giá bán hợp lệ cho "${vName}"!`, 'warning');
             priceInput.focus();
             return;
           }
           if (isNaN(vStock) || vStock < 0 || stockInput.value === '') {
-            showToast(`Vui lòng nhập số lượng kho cho màu "${vName}"!`, 'warning');
+            showToast(`Vui lòng nhập số lượng kho cho "${vName}"!`, 'warning');
             stockInput.focus();
             return;
           }
 
+          if (hasSizes && vSize && !sizeSeenInVars.includes(vSize)) {
+            sizeSeenInVars.push(vSize);
+          }
+
           variants.push({
             id: row.dataset.id || ('var_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+            colorName: vColorName,
+            size: vSize,
             name: vName,
             color: vColor,
             image: vImage,
@@ -1354,22 +2084,42 @@ block content
           });
         }
 
-        price = Math.min(...variants.map(v => v.price));
-        originalPrice = Math.max(...variants.map(v => v.originalPrice || v.price));
+        if (hasSizes) {
+          const orderedFromChips = sizeStateList.map(s => s.name).filter(Boolean);
+          const allOrder = [...orderedFromChips, ...sizeSeenInVars.filter(x => !orderedFromChips.includes(x))];
+          sizes = allOrder.map(sName => ({ name: sName, stock: 0 }));
+        }
+
+        const cheapestVariant = variants.reduce((best, cur) => (cur.price < best.price ? cur : best), variants[0]);
+        price = cheapestVariant.price;
+        originalPrice = cheapestVariant.originalPrice || cheapestVariant.price;
         stock = variants.reduce((sum, v) => sum + v.stock, 0);
       } else {
-        price = Number(document.getElementById('price').value);
+        price = parseRawNumber(document.getElementById('price').value);
         stock = Number(document.getElementById('stock').value);
-        originalPrice = Number(document.getElementById('originalPrice').value) || price;
+        originalPrice = parseRawNumber(document.getElementById('originalPrice').value) || price;
 
-        if (isNaN(price) || price < 0 || document.getElementById('price').value === '') {
+        if (price <= 0 || !document.getElementById('price').value.trim()) {
           showToast('Vui lòng nhập Giá bán hợp lệ cho sản phẩm!', 'warning');
           document.getElementById('price').focus();
           document.getElementById('price').scrollIntoView({ behavior: 'smooth', block: 'center' });
           return;
         }
 
-        if (isNaN(stock) || stock < 0 || document.getElementById('stock').value === '') {
+        if (hasSizes) {
+          const validSizes = sizeStateList.filter(s => String(s.name || '').trim() !== '');
+          if (validSizes.length === 0) {
+            showToast('Vui lòng thêm ít nhất 1 Size trong phần Kích thước!', 'warning');
+            return;
+          }
+          sizes = validSizes.map(s => ({
+            name: String(s.name).trim(),
+            stock: Math.max(0, Number(s.stock) || 0),
+            price: Number(s.price) > 0 ? Number(s.price) : null,
+            originalPrice: Number(s.originalPrice) > 0 ? Number(s.originalPrice) : null
+          }));
+          stock = sizes.reduce((sum, s) => sum + s.stock, 0);
+        } else if (isNaN(stock) || stock < 0 || document.getElementById('stock').value === '') {
           showToast('Vui lòng nhập Số lượng tồn kho trong kho!', 'warning');
           document.getElementById('stock').focus();
           document.getElementById('stock').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1399,11 +2149,10 @@ block content
         return;
       }
 
-      // Calculate discount %
-      let discount = 0;
-      if (originalPrice > price && originalPrice > 0) {
-        discount = Math.round(((originalPrice - price) / originalPrice) * 100);
-      }
+      // Calculate exact discount % consistent with FLASH_SALE_MIN_DISCOUNT (15%)
+      let discount = calcExactDiscountPercent(price, originalPrice);
+      const effectiveMaxDisc = hasVariants ? getCurrentMaxDiscountPercent() : discount;
+      const effectiveIsSale = Boolean(document.getElementById('isSale').checked) && effectiveMaxDisc >= FLASH_SALE_MIN_DISCOUNT;
 
       // Highlights
       const highlights = [];
@@ -1425,6 +2174,11 @@ block content
         category,
         hasVariants,
         variants,
+        hasSizes,
+        sizeType,
+        sizeLabel,
+        sizeGuide,
+        sizes,
         price,
         originalPrice,
         discount,
@@ -1434,7 +2188,7 @@ block content
         highlights,
         specs,
         isFeatured: document.getElementById('isFeatured').checked,
-        isSale: document.getElementById('isSale').checked,
+        isSale: effectiveIsSale,
         isHidden
       };
 
@@ -1477,12 +2231,45 @@ block content
       // 1. Render Multi-Image Gallery
       renderGalleryGrid();
 
-      // 2. Render Variants or Pricing
+      // 2. Hydrate Sizes state
+      if (initialHasSizes) {
+        if (Array.isArray(initialSizes) && initialSizes.length > 0) {
+          sizeStateList = initialSizes.map(s => ({
+            name: typeof s === 'string' ? s : (s.name || ''),
+            stock: typeof s === 'object' ? (Number(s.stock) || 0) : 0,
+            price: typeof s === 'object' && s.price ? Number(s.price) : null,
+            originalPrice: typeof s === 'object' && s.originalPrice ? Number(s.originalPrice) : null
+          })).filter(s => s.name);
+        } else if (Array.isArray(initialVariants) && initialVariants.length > 0) {
+          const uniqSizes = [];
+          initialVariants.forEach(v => {
+            if (v && v.size && !uniqSizes.includes(v.size)) uniqSizes.push(v.size);
+          });
+          sizeStateList = uniqSizes.map(n => ({ name: n, stock: 0, price: null, originalPrice: null }));
+        }
+        if (initialSizeType) {
+          const tInp = document.getElementById('sizeTypeInput');
+          if (tInp) tInp.value = initialSizeType;
+          document.querySelectorAll('.size-preset-btn').forEach(b => {
+            const active = b.dataset.presetKey === initialSizeType;
+            b.style.borderColor = active ? '#D97706' : '#E2E8F0';
+            b.style.background = active ? '#FEF3C7' : '#FFFFFF';
+            b.style.color = active ? '#92400E' : '#334155';
+          });
+        }
+      }
+
+      // 3. Render Variants or Pricing
       if (initialHasVariants && initialVariants && initialVariants.length > 0) {
-        initialVariants.forEach(v => addVariantRow(v));
+        initialVariants.forEach(v => addVariantRow(v, { skipScroll: true }));
         toggleVariantSection(true);
       } else {
         updatePricingHelper();
+      }
+
+      refreshSizeModeVisibility();
+      if (initialHasSizes) {
+        renderSizeChipsAndTable();
       }
 
       if (window.lucide) {

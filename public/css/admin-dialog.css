@@ -1,0 +1,314 @@
+/* ==========================================================================
+   ATELIER ADMIN DIALOG SYSTEM - Clean, Modern, Legible Modal Alerts
+   ========================================================================== */
+
+.admin-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s;
+}
+
+.admin-dialog-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.admin-dialog-card {
+  width: 100%;
+  max-width: 440px;
+  background: #FFFFFF;
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+  transform: scale(0.92) translateY(8px);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-dialog-overlay.active .admin-dialog-card {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+
+/* Header & Icon */
+.admin-dialog-header {
+  padding: 24px 24px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+}
+
+.admin-dialog-icon-wrap {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  position: relative;
+  transition: transform 0.2s ease;
+}
+
+.admin-dialog-icon-wrap::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  opacity: 0.25;
+  z-index: -1;
+  animation: dialogPulse 2s infinite ease-in-out;
+}
+
+@keyframes dialogPulse {
+  0%, 100% { transform: scale(1); opacity: 0.25; }
+  50% { transform: scale(1.1); opacity: 0.08; }
+}
+
+/* Icon Variants */
+.admin-dialog-icon-wrap.type-danger {
+  background: #FEE2E2;
+  color: #DC2626;
+  border: 2px solid #FECACA;
+}
+.admin-dialog-icon-wrap.type-danger::after {
+  background: #EF4444;
+}
+
+.admin-dialog-icon-wrap.type-warning {
+  background: #FEF3C7;
+  color: #D97706;
+  border: 2px solid #FDE68A;
+}
+.admin-dialog-icon-wrap.type-warning::after {
+  background: #F59E0B;
+}
+
+.admin-dialog-icon-wrap.type-info {
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 2px solid #BFDBFE;
+}
+.admin-dialog-icon-wrap.type-info::after {
+  background: #3B82F6;
+}
+
+.admin-dialog-icon-wrap.type-success {
+  background: #ECFDF5;
+  color: #059669;
+  border: 2px solid #A7F3D0;
+}
+.admin-dialog-icon-wrap.type-success::after {
+  background: #10B981;
+}
+
+.admin-dialog-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 6px 0;
+  line-height: 1.35;
+}
+
+.admin-dialog-subtitle {
+  font-size: 0.8125rem;
+  color: #64748B;
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Content Body */
+.admin-dialog-body {
+  padding: 8px 24px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Highlight Box (Item summary & Badges) */
+.admin-dialog-highlight-box {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-dialog-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-dialog-item-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #94A3B8;
+}
+
+.admin-dialog-item-name {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-dialog-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.admin-dialog-badge.badge-danger {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+
+.admin-dialog-badge.badge-warning {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.admin-dialog-badge.badge-info {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border: 1px solid #BFDBFE;
+}
+
+.admin-dialog-badge.badge-purple {
+  background: #FAF5FF;
+  color: #7E22CE;
+  border: 1px solid #E9D5FF;
+}
+
+/* Explanation message */
+.admin-dialog-desc {
+  font-size: 0.84rem;
+  color: #334155;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Tips / Solution Box */
+.admin-dialog-tips-box {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.78rem;
+  color: #92400E;
+  line-height: 1.45;
+}
+
+.admin-dialog-tips-box i {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Footer & Buttons */
+.admin-dialog-footer {
+  padding: 14px 24px 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFFFF;
+}
+
+.admin-dialog-btn {
+  height: 42px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.18s ease;
+  flex: 1;
+  border: none;
+  outline: none;
+}
+
+.admin-dialog-btn:active {
+  transform: scale(0.98);
+}
+
+.admin-dialog-btn-cancel {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.admin-dialog-btn-cancel:hover {
+  background: #E2E8F0;
+  color: #1E293B;
+}
+
+.admin-dialog-btn-danger {
+  background: #DC2626;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+}
+
+.admin-dialog-btn-danger:hover {
+  background: #B91C1C;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.35);
+}
+
+.admin-dialog-btn-warning {
+  background: #D97706;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);
+}
+
+.admin-dialog-btn-warning:hover {
+  background: #B45309;
+}
+
+.admin-dialog-btn-primary {
+  background: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+}
+
+.admin-dialog-btn-primary:hover {
+  background: #1E293B;
+  transform: translateY(-1px);
+}
+

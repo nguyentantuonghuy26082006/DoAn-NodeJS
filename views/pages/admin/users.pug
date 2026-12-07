@@ -14,54 +14,60 @@ block content
           .breadcrumb-trail
             span Atelier System
             span.breadcrumb-separator /
-            span.current Quản lý người dùng
+            span.current Quản lý khách hàng
           h1(style="font-size: 1.625rem; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
-            i(data-lucide="users", style="width: 26px; height: 26px; color: #D97706;")
-            | Quản Lý Người Dùng &amp; Phân Quyền (RBAC)
+            i(data-lucide="users", style="width: 26px; height: 26px; color: #2563EB;")
+            | Quản Lý Khách Hàng (Customer CRM)
           p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;")
-            | Kiểm soát tài khoản khách hàng, quản trị viên, hình thức xác thực Google SSO / Mật khẩu, trạng thái hoạt động và lịch sử đơn hàng.
+            | Hồ sơ khách hàng, cấp bậc hội viên Atelier Club, lịch sử chi tiêu và tình trạng tài khoản mua sắm.
         
-        .header-actions-group
+        .header-actions-group(style="display: flex; gap: 10px; align-items: center;")
+          a.btn.btn-sm(
+            href="/admin/roles",
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; font-size: 0.8125rem; font-weight: 700; background: #EEF2FF; color: #4338CA; border: 1.5px solid #C7D2FE; border-radius: var(--radius-sm); text-decoration: none; transition: all 0.2s;"
+          )
+            i(data-lucide="shield-check", style="width: 16px; height: 16px; color: #4338CA;")
+            | 🛡️ Nhân Sự &amp; Phân Quyền (RBAC) &rarr;
           button.btn.btn-sm(
             type="button",
             onclick="openAddUserModal()",
             style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 20px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: var(--radius-sm); border: none; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2); transition: background 0.2s;"
           )
             i(data-lucide="user-plus", style="width: 16px; height: 16px; color: var(--accent-gold);")
-            | + Thêm Người Dùng Mới
+            | + Thêm Khách Hàng Mới
 
-      //- 2. Quick Stat Metric Cards (5 Cards)
+      //- 2. Quick Stat Metric Cards (5 Customer-Centric Cards)
       .kpi-grid-premium(style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 22px; gap: 14px;")
         
-        //- Card 1: Tổng người dùng
+        //- Card 1: Tổng khách hàng
         .kpi-card-premium(style="--card-accent: #2563EB; --icon-bg: #EFF6FF; --icon-color: #1D4ED8; padding: 16px 18px;")
           .kpi-header-row(style="margin-bottom: 8px;")
             .kpi-icon-wrap(style="width: 38px; height: 38px;")
               i(data-lucide="users", style="width: 18px; height: 18px;")
-            span.kpi-trend-pill.trend-neutral(style="font-size: 0.7rem; padding: 2px 8px;") Hệ thống
-          .kpi-title-sub(style="font-size: 0.72rem;") Tổng Số Tài Khoản
-          .kpi-main-number#statTotalUsers(style="font-size: 1.5rem; color: #1E293B;")= stats ? `${stats.total} Người` : `${users.length} Người`
-          .kpi-footnote(style="font-size: 0.7rem;") Đã đăng ký &amp; lưu trữ
+            span.kpi-trend-pill.trend-up(style="font-size: 0.7rem; padding: 2px 8px;") CRM
+          .kpi-title-sub(style="font-size: 0.72rem;") Tổng Khách Hàng
+          .kpi-main-number#statTotalUsers(style="font-size: 1.5rem; color: #1E293B;")= stats ? `${stats.total} Khách hàng` : `${users.length} Khách hàng`
+          .kpi-footnote(style="font-size: 0.7rem;") Đăng ký tài khoản mua sắm
 
-        //- Card 2: Khách hàng (User)
-        .kpi-card-premium(style="--card-accent: #059669; --icon-bg: #ECFDF5; --icon-color: #047857; padding: 16px 18px;")
-          .kpi-header-row(style="margin-bottom: 8px;")
-            .kpi-icon-wrap(style="width: 38px; height: 38px;")
-              i(data-lucide="user-check", style="width: 18px; height: 18px;")
-            span.kpi-trend-pill.trend-up(style="font-size: 0.7rem; padding: 2px 8px;") Khách hàng
-          .kpi-title-sub(style="font-size: 0.72rem;") Khách Hàng Mua Sắm
-          .kpi-main-number#statCustomers(style="font-size: 1.5rem; color: #047857;")= stats ? `${stats.customers} Tài khoản` : '0 Tài khoản'
-          .kpi-footnote(style="font-size: 0.7rem;") Vai trò Khách hàng (User)
-
-        //- Card 3: Quản trị viên (Admin)
+        //- Card 2: Hội viên thân thiết
         .kpi-card-premium(style="--card-accent: #D97706; --icon-bg: #FEF3C7; --icon-color: #B45309; padding: 16px 18px;")
           .kpi-header-row(style="margin-bottom: 8px;")
             .kpi-icon-wrap(style="width: 38px; height: 38px;")
-              i(data-lucide="shield", style="width: 18px; height: 18px;")
-            span.kpi-trend-pill.trend-warning(style="font-size: 0.7rem; padding: 2px 8px;") Quản trị
-          .kpi-title-sub(style="font-size: 0.72rem;") Quản Trị Viên (Admin)
-          .kpi-main-number#statAdmins(style="font-size: 1.5rem; color: #B45309;")= stats ? `${stats.admins} Tài khoản` : '1 Tài khoản'
-          .kpi-footnote(style="font-size: 0.7rem;") Toàn quyền kiểm soát hệ thống
+              i(data-lucide="award", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-warning(style="font-size: 0.7rem; padding: 2px 8px;") Atelier Club
+          .kpi-title-sub(style="font-size: 0.72rem;") Hội Viên Thân Thiết
+          .kpi-main-number#statLoyalCustomers(style="font-size: 1.5rem; color: #B45309;")= stats ? `${stats.loyalCount || 0} Hội viên` : '0 Hội viên'
+          .kpi-footnote(style="font-size: 0.7rem;") VIP: #{stats ? (stats.vipCount || 0) : 0} • Vàng: #{stats ? (stats.goldCount || 0) : 0} • Bạc: #{stats ? (stats.silverCount || 0) : 0}
+
+        //- Card 3: Đơn hàng hoàn tất
+        .kpi-card-premium(style="--card-accent: #059669; --icon-bg: #ECFDF5; --icon-color: #047857; padding: 16px 18px;")
+          .kpi-header-row(style="margin-bottom: 8px;")
+            .kpi-icon-wrap(style="width: 38px; height: 38px;")
+              i(data-lucide="shopping-bag", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-up(style="font-size: 0.7rem; padding: 2px 8px;") Giao dịch
+          .kpi-title-sub(style="font-size: 0.72rem;") Đơn Hàng Ghi Nhận
+          .kpi-main-number#statTotalOrders(style="font-size: 1.5rem; color: #047857;")= stats ? `${stats.totalOrders || 0} Đơn` : '0 Đơn'
+          .kpi-footnote(style="font-size: 0.7rem;") Đã phát sinh trên toàn website
 
         //- Card 4: Google SSO
         .kpi-card-premium(style="--card-accent: #EA4335; --icon-bg: #FEF2F2; --icon-color: #DC2626; padding: 16px 18px;")
@@ -69,8 +75,8 @@ block content
             .kpi-icon-wrap(style="width: 38px; height: 38px; background: #FEF2F2; color: #DC2626;")
               i(data-lucide="globe", style="width: 18px; height: 18px;")
             span.kpi-trend-pill.trend-neutral(style="font-size: 0.7rem; padding: 2px 8px; background: #FEF2F2; color: #DC2626;") Google OAuth
-          .kpi-title-sub(style="font-size: 0.72rem;") Đăng Nhập Bằng Google
-          .kpi-main-number#statGoogleUsers(style="font-size: 1.5rem; color: #DC2626;")= stats ? `${stats.googleUsers} Tài khoản` : '0 Tài khoản'
+          .kpi-title-sub(style="font-size: 0.72rem;") Đăng Nhập Google
+          .kpi-main-number#statGoogleUsers(style="font-size: 1.5rem; color: #DC2626;")= stats ? `${stats.googleUsers} Khách hàng` : '0 Khách hàng'
           .kpi-footnote(style="font-size: 0.7rem;") Đã liên kết Google Account
 
         //- Card 5: Tài khoản bị khóa
@@ -79,20 +85,36 @@ block content
             .kpi-icon-wrap(style="width: 38px; height: 38px; background: #FEE2E2; color: #991B1B;")
               i(data-lucide="lock", style="width: 18px; height: 18px;")
             span.kpi-trend-pill.trend-warning(style="font-size: 0.7rem; padding: 2px 8px; background: #FEE2E2; color: #991B1B;") Tạm khóa
-          .kpi-title-sub(style="font-size: 0.72rem;") Tài Khoản Bị Khóa
-          .kpi-main-number#statLockedUsers(style="font-size: 1.5rem; color: #991B1B;")= stats ? `${stats.lockedUsers} Tài khoản` : '0 Tài khoản'
-          .kpi-footnote(style="font-size: 0.7rem;") Không thể đăng nhập hệ thống
+          .kpi-title-sub(style="font-size: 0.72rem;") Tài Khoản Tạm Khóa
+          .kpi-main-number#statLockedUsers(style="font-size: 1.5rem; color: #991B1B;")= stats ? `${stats.locked} Khách hàng` : '0 Khách hàng'
+          .kpi-footnote(style="font-size: 0.7rem;") Ngưng quyền đặt hàng
 
       //- 3. Filter & Search Toolbar
       .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); margin-bottom: 18px;")
         .toolbar-inner(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;")
           
+          //- Segmented Tabs (Khách Hàng / Kiểm Soát Đặt Hàng / Thùng Rác)
+          - const restrictionAlerts = (abuseSummary && abuseSummary.alerts) ? abuseSummary.alerts : []
+          .segmented-tabs(style="display: flex; background: #F1F5F9; padding: 3px; border-radius: 8px; gap: 2px; flex-wrap: wrap;")
+            button.tab-btn.active#tabBtnActiveUsers(type="button", onclick="setUserTab('active')", style="border: none; background: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06);")
+              | Khách Hàng (
+              span#tabActiveUsersCount= users.length
+              | )
+            button.tab-btn#tabBtnRestrictions(type="button", onclick="setUserTab('restrictions')", style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #B45309; display: inline-flex; align-items: center; gap: 5px;")
+              i(data-lucide="shield-alert", style="width: 13px; height: 13px;")
+              span Kiểm soát đặt hàng (#[span#tabRestrictionsCount= restrictionAlerts.length])
+            button.tab-btn#tabBtnTrashUsers(type="button", onclick="setUserTab('trash')", style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #DC2626;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              span#tabTrashUsersLabel Thùng rác (
+                span#tabTrashUsersCount= trashUsers ? trashUsers.length : 0
+              | )
+
           //- Ô tìm kiếm thời gian thực
           .search-wrap(style="position: relative; flex: 1; min-width: 260px; max-width: 380px;")
             i(data-lucide="search", style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: #94A3B8; pointer-events: none;")
             input#userSearchInput.form-control(
               type="text",
-              placeholder="Tìm theo tên, email, số điện thoại...",
+              placeholder="Tìm theo tên khách, email, số điện thoại...",
               value=query && query.search ? query.search : "",
               oninput="filterUsers()",
               style="width: 100%; height: 38px; padding-left: 38px; padding-right: 32px; font-size: 0.84rem; border: 1.5px solid #CBD5E1; border-radius: 6px;"
@@ -105,17 +127,19 @@ block content
             )
               i(data-lucide="x-circle", style="width: 16px; height: 16px;")
 
-          //- Bộ lọc Dropdown - Luôn xếp ngang một hàng thẳng đẹp mắt
-          .filters-group(style="display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; flex-shrink: 0;")
+          //- Bộ lọc Dropdown CRM
+          #usersCrmFilters.filters-group(style="display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; flex-shrink: 0;")
             
-            //- Lọc Vai trò
-            select#filterRole.form-control(
+            //- Lọc Cấp bậc hội viên
+            select#filterTier.form-control(
               onchange="filterUsers()",
-              style="width: 140px; height: 38px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; cursor: pointer; background: #FFFFFF; flex: none;"
+              style="width: 165px; height: 38px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; cursor: pointer; background: #FFFFFF; flex: none;"
             )
-              option(value="all", selected=(!query || !query.role || query.role === 'all')) Tất cả vai trò
-              option(value="admin", selected=(query && query.role === 'admin')) Admin
-              option(value="user", selected=(query && query.role === 'user')) Khách hàng
+              option(value="all", selected=(!query || !query.tier || query.tier === 'all')) Tất cả cấp bậc
+              option(value="vip", selected=(query && query.tier === 'vip')) 👑 VIP Member
+              option(value="gold", selected=(query && query.tier === 'gold')) 🌟 Gold Member
+              option(value="silver", selected=(query && query.tier === 'silver')) 🥈 Silver Member
+              option(value="new", selected=(query && query.tier === 'new')) 🌱 Thành viên mới
 
             //- Lọc Trạng thái
             select#filterStatus.form-control(
@@ -146,20 +170,32 @@ block content
               | Đặt Lại
 
       //- 4. Data Table
-      .admin-card(style="padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+      #usersTableCard.admin-card(style="padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+        // Trash Mode Header Banner
+        #trashBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+            i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+            div
+              strong Thùng Rác &amp; Đã Xóa Gần Đây: 
+              span Các tài khoản tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> lại tài khoản hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+          div(style="display: flex; gap: 8px;")
+            button.btn.btn-sm(type="button", onclick="emptyTrashUsersConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+              | Dọn Sạch Thùng Rác
+
         .table-responsive(style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;")
           table.data-table#usersTable(style="width: 100%; border-collapse: collapse; min-width: 980px;")
             thead
               tr(style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0;")
                 th(style="width: 50px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Ảnh
-                th(style="width: 170px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Họ Và Tên / ID
-                th(style="width: 190px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Email Xác Thực
+                th(style="width: 170px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Khách Hàng / ID
+                th(style="width: 180px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Email Xác Thực
+                th(style="width: 170px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Số ĐT &amp; Địa Chỉ
+                th(style="width: 130px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Cấp Bậc Hội Viên
+                th(style="width: 110px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Đơn Hàng &amp; Chi Tiêu
                 th(style="width: 110px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Phương Thức
-                th(style="width: 90px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Vai Trò
-                th(style="width: 150px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Số ĐT &amp; Địa Chỉ
-                th(style="width: 95px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Đơn Hàng
                 th(style="width: 95px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Trạng Thái
-                th(style="width: 130px; text-align: right; padding: 12px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Thao Tác
+                th(style="width: 120px; text-align: right; padding: 12px 14px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Thao Tác
             tbody#usersTableBody
               each u in users
                 tr.user-row(
@@ -168,9 +204,10 @@ block content
                   data-name=(u.name || "").toLowerCase(),
                   data-email=(u.email || "").toLowerCase(),
                   data-phone=(u.phone || ""),
-                  data-role=u.role,
+                  data-tier=(u.tier ? u.tier.level : "new"),
                   data-status=(u.status || 'active'),
                   data-provider=(u.authProvider || 'local'),
+                  data-is-deleted="false",
                   style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
                 )
                   //- 1. Avatar & Provider Badge
@@ -199,8 +236,7 @@ block content
                     div(style="font-weight: 700; color: #1E293B; font-size: 0.875rem; margin-bottom: 2px; line-height: 1.25;"): = u.name
                     div(style="display: flex; align-items: center; gap: 4px;")
                       span(style="font-family: monospace; font-size: 0.68rem; color: #64748B; background: #F1F5F9; padding: 1px 5px; border-radius: 4px; border: 1px solid #E2E8F0;")= u.id
-                      if u.id === currentUser.id
-                        span(style="font-size: 0.65rem; font-weight: 700; color: #D97706; background: #FEF3C7; padding: 1px 5px; border-radius: 4px;") (Bạn)
+                      span(style="font-size: 0.65rem; font-weight: 700; color: #047857; background: #ECFDF5; padding: 1px 5px; border-radius: 4px;") Khách Mua Hàng
 
                   //- 3. Email & Verified Badge
                   td(style="padding: 10px 10px;")
@@ -210,7 +246,30 @@ block content
                         span(title="Email đã xác thực", style="color: #059669; display: inline-flex; flex-shrink: 0;")
                           i(data-lucide="check-circle", style="width: 13px; height: 13px;")
 
-                  //- 4. Phương thức đăng nhập
+                  //- 4. Liên hệ
+                  td(style="padding: 10px 10px; max-width: 180px;")
+                    div(style="font-size: 0.78rem; font-weight: 600; color: #1E293B; display: flex; align-items: center; gap: 4px;")
+                      i(data-lucide="phone", style="width: 12px; height: 12px; color: #64748B; flex-shrink: 0;")
+                      span(style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;")= u.phone || 'Chưa cập nhật'
+                    div(style="font-size: 0.72rem; color: #64748B; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", title=u.address)
+                      i(data-lucide="map-pin", style="width: 11px; height: 11px; color: #94A3B8; margin-right: 3px; vertical-align: -1px;")
+                      = u.address || 'Chưa có địa chỉ'
+
+                  //- 5. Cấp Bậc Hội Viên (Tier)
+                  td(style="padding: 10px 6px; text-align: center;")
+                    if u.tier
+                      span.badge(style=`background: ${u.tier.bg || '#F1F5F9'}; color: ${u.tier.color || '#475569'}; border: 1px solid ${u.tier.color || '#CBD5E1'}40; font-weight: 800; font-size: 0.72rem; padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;`)
+                        = u.tier.name
+                    else
+                      span.badge(style="background: #F1F5F9; color: #64748B; font-size: 0.72rem; padding: 4px 8px; border-radius: 20px;") 🌱 Thành Viên Mới
+
+                  //- 6. Đơn hàng / Chi tiêu LTV
+                  td(style="padding: 10px 6px; text-align: center;")
+                    div(style="font-size: 0.8125rem; font-weight: 800; color: #0F172A;")= `${u.ordersCount || 0} đơn`
+                    div(style="font-size: 0.7rem; color: #059669; font-weight: 700; margin-top: 1px;")
+                      = (u.totalSpent ? new Intl.NumberFormat('vi-VN').format(u.totalSpent) + 'đ' : '0đ')
+
+                  //- 7. Phương thức đăng nhập
                   td(style="padding: 10px 6px; text-align: center;")
                     if u.authProvider === 'google' || u.googleId
                       span(
@@ -228,35 +287,6 @@ block content
                       )
                         i(data-lucide="key", style="width: 11px; height: 11px; color: #64748B;")
                         | Local Account
-
-                  //- 5. Vai trò (Role)
-                  td(style="padding: 10px 6px; text-align: center;")
-                    if u.id === currentUser.id
-                      span.badge(style="background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; font-weight: 800; font-size: 0.72rem; padding: 3px 8px;")
-                        i(data-lucide="shield-check", style="width: 11px; height: 11px; margin-right: 3px; vertical-align: -2px;")
-                        | ADMIN (Bạn)
-                    else
-                      select.form-control(
-                        style="width: 84px; margin: 0 auto; padding: 3px 6px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1.5px solid #CBD5E1; cursor: pointer; background: #FFFFFF;",
-                        onchange=`quickUpdateRole('${u.id}', this.value, '${u.name}')`
-                      )
-                        option(value="user", selected=(u.role === 'user')) User
-                        option(value="admin", selected=(u.role === 'admin')) Admin
-
-                  //- 6. Liên hệ
-                  td(style="padding: 10px 10px; max-width: 160px;")
-                    div(style="font-size: 0.78rem; font-weight: 600; color: #1E293B; display: flex; align-items: center; gap: 4px;")
-                      i(data-lucide="phone", style="width: 12px; height: 12px; color: #64748B; flex-shrink: 0;")
-                      span(style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;")= u.phone || 'Chưa cập nhật'
-                    div(style="font-size: 0.72rem; color: #64748B; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", title=u.address)
-                      i(data-lucide="map-pin", style="width: 11px; height: 11px; color: #94A3B8; margin-right: 3px; vertical-align: -1px;")
-                      = u.address || 'Chưa có địa chỉ'
-
-                  //- 7. Đơn hàng / Chi tiêu LTV
-                  td(style="padding: 10px 6px; text-align: center;")
-                    div(style="font-size: 0.78rem; font-weight: 700; color: #0F172A;")= `${u.ordersCount || 0} đơn`
-                    div(style="font-size: 0.7rem; color: #059669; font-weight: 700; margin-top: 1px;")
-                      = (u.totalSpent ? new Intl.NumberFormat('vi-VN').format(u.totalSpent) + 'đ' : '0đ')
 
                   //- 8. Trạng thái (Active / Locked)
                   td(style="padding: 10px 6px; text-align: center;")
@@ -276,7 +306,7 @@ block content
                       button.btn.btn-sm(
                         type="button",
                         onclick=`openDetailUserModal('${u.id}')`,
-                        title="Xem chi tiết & lịch sử mua hàng",
+                        title="Xem chi tiết hồ sơ & lịch sử đơn hàng",
                         style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155; border-radius: 6px; cursor: pointer;"
                       )
                         i(data-lucide="eye", style="width: 13px; height: 13px; pointer-events: none;")
@@ -285,55 +315,190 @@ block content
                       button.btn.btn-sm(
                         type="button",
                         onclick=`openEditUserModal('${u.id}')`,
-                        title="Chỉnh sửa thông tin tài khoản",
+                        title="Chỉnh sửa thông tin khách hàng",
                         style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; border-radius: 6px; cursor: pointer;"
                       )
                         i(data-lucide="edit-3", style="width: 13px; height: 13px; pointer-events: none;")
 
                       //- Khóa / Mở khóa
-                      if u.id !== currentUser.id && u.id !== 'user_admin'
-                        button.btn.btn-sm(
-                          type="button",
-                          onclick=`openConfirmModal('toggleLock', '${u.id}', '${u.status || "active"}', '${(u.name || "").replace(/'/g, "\\'")}')`,
-                          title=(u.status === 'locked' ? 'Mở khóa tài khoản' : 'Tạm khóa tài khoản'),
-                          style=`width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: ${u.status === 'locked' ? '#ECFDF5' : '#FEF3C7'}; border: 1px solid ${u.status === 'locked' ? '#A7F3D0' : '#FDE68A'}; color: ${u.status === 'locked' ? '#047857' : '#B45309'}; border-radius: 6px; cursor: pointer;`
-                        )
-                          if u.status === 'locked'
-                            i(data-lucide="unlock", style="width: 13px; height: 13px; pointer-events: none;")
-                          else
-                            i(data-lucide="lock", style="width: 13px; height: 13px; pointer-events: none;")
-                      else
-                        button.btn.btn-sm(
-                          type="button",
-                          onclick="showSelfAdminWarning('lock')",
-                          title="Tài khoản Quản trị viên hiện tại không thể tự khóa",
-                          style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #F8FAFC; border: 1px solid #E2E8F0; color: #94A3B8; border-radius: 6px; cursor: pointer;"
-                        )
+                      button.btn.btn-sm(
+                        type="button",
+                        onclick=`openConfirmModal('toggleLock', '${u.id}', '${u.status || "active"}', '${(u.name || "").replace(/'/g, "\\'")}')`,
+                        title=(u.status === 'locked' ? 'Mở khóa tài khoản' : 'Tạm khóa tài khoản'),
+                        style=`width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: ${u.status === 'locked' ? '#ECFDF5' : '#FEF3C7'}; border: 1px solid ${u.status === 'locked' ? '#A7F3D0' : '#FDE68A'}; color: ${u.status === 'locked' ? '#047857' : '#B45309'}; border-radius: 6px; cursor: pointer;`
+                      )
+                        if u.status === 'locked'
+                          i(data-lucide="unlock", style="width: 13px; height: 13px; pointer-events: none;")
+                        else
                           i(data-lucide="lock", style="width: 13px; height: 13px; pointer-events: none;")
 
                       //- Xóa tài khoản
-                      if u.id !== currentUser.id && u.id !== 'user_admin'
+                      button.btn.btn-sm(
+                        type="button",
+                        onclick=`openConfirmModal('delete', '${u.id}', '', '${(u.name || "").replace(/'/g, "\\'")}', ${u.ordersCount || 0})`,
+                        title="Chuyển vào thùng rác",
+                        style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; border-radius: 6px; cursor: pointer;"
+                      )
+                        i(data-lucide="trash-2", style="width: 13px; height: 13px; pointer-events: none;")
+
+              if trashUsers && trashUsers.length
+                each u in trashUsers
+                  tr.user-row.trash-row(
+                    id=`user-row-${u.id}`,
+                    data-id=u.id,
+                    data-name=(u.name || "").toLowerCase(),
+                    data-email=(u.email || "").toLowerCase(),
+                    data-phone=(u.phone || ""),
+                    data-tier=(u.tier ? u.tier.level : "new"),
+                    data-status=(u.status || 'active'),
+                    data-provider=(u.authProvider || 'local'),
+                    data-is-deleted="true",
+                    style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
+                  )
+                    //- 1. Avatar
+                    td(style="text-align: center; padding: 10px 6px; opacity: 0.6;")
+                      img(
+                        src=u.avatar,
+                        alt=u.name,
+                        referrerpolicy="no-referrer",
+                        onerror="this.onerror=null; this.src='/images/default-avatar.svg';",
+                        style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; filter: grayscale(80%); border: 1.5px solid #FECACA;"
+                      )
+                    //- 2. Họ tên / ID
+                    td(style="padding: 10px 10px;")
+                      div(style="font-weight: 700; color: #94A3B8; text-decoration: line-through; font-size: 0.875rem;"): = u.name
+                      div(style="display: flex; align-items: center; gap: 4px;")
+                        span(style="font-family: monospace; font-size: 0.68rem; color: #94A3B8; background: #F1F5F9; padding: 1px 5px; border-radius: 4px;")= u.id
+                        span(style="font-size: 0.65rem; font-weight: 700; color: #DC2626; background: #FEE2E2; padding: 1px 5px; border-radius: 4px;") Đã xóa
+                    //- 3. Email
+                    td(style="padding: 10px 10px;")
+                      div(style="color: #94A3B8; font-size: 0.8125rem; text-decoration: line-through;"): = u.email
+                    //- 4. SĐT & Địa chỉ
+                    td(style="padding: 10px 10px; color: #94A3B8; font-size: 0.78rem;")
+                      div= u.phone || 'Chưa cập nhật'
+                      div(style="font-size: 0.72rem; color: #CBD5E1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;", title=u.address)= u.address || 'Chưa có địa chỉ'
+                    //- 5. Cấp Bậc
+                    td(style="padding: 10px 6px; text-align: center;")
+                      span.badge(style="font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; background: #F1F5F9; color: #94A3B8; font-weight: 700;") 👤 Khách Mua Hàng
+                    //- 6. Đơn Hàng & Chi Tiêu
+                    td(style="padding: 10px 6px; text-align: center; color: #94A3B8; font-size: 0.78rem;")
+                      div= `${u.ordersCount || 0} đơn`
+                      div(style="font-size: 0.7rem;")= (u.totalSpent ? new Intl.NumberFormat('vi-VN').format(u.totalSpent) + 'đ' : '0đ')
+                    //- 7. Phương Thức
+                    td(style="padding: 10px 6px; text-align: center;")
+                      span(style="font-size: 0.72rem; color: #94A3B8;")= (u.authProvider === 'google' || u.googleId) ? 'Google SSO' : 'Local Account'
+                    //- 8. Trạng Thái
+                    td(style="padding: 10px 6px; text-align: center;")
+                      span(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #FECACA; display: inline-flex; align-items: center; gap: 4px;")
+                        i(data-lucide="trash-2", style="width: 11px; height: 11px;")
+                        | Thùng rác
+                    //- 9. Thao tác
+                    td(style="padding: 10px 12px; text-align: right; white-space: nowrap;")
+                      .actions-group(style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;")
                         button.btn.btn-sm(
                           type="button",
-                          onclick=`openConfirmModal('delete', '${u.id}', '', '${(u.name || "").replace(/'/g, "\\'")}', ${u.ordersCount || 0})`,
-                          title="Xóa tài khoản khỏi hệ thống",
-                          style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; border-radius: 6px; cursor: pointer;"
+                          title="Khôi phục tài khoản",
+                          onclick=`restoreUser('${u.id}', '${(u.name || "").replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;"
                         )
-                          i(data-lucide="trash-2", style="width: 13px; height: 13px; pointer-events: none;")
-                      else
+                          i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                          | Khôi phục
                         button.btn.btn-sm(
                           type="button",
-                          onclick="showSelfAdminWarning('delete')",
-                          title="Tài khoản Quản trị viên hiện tại không thể tự xóa",
-                          style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #F8FAFC; border: 1px solid #E2E8F0; color: #94A3B8; border-radius: 6px; cursor: pointer;"
+                          title="Xóa vĩnh viễn khỏi MongoDB Atlas",
+                          onclick=`permanentDeleteUser('${u.id}', '${(u.name || "").replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;"
                         )
-                          i(data-lucide="trash-2", style="width: 13px; height: 13px; pointer-events: none;")
+                          i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                          | Xóa vĩnh viễn
 
           //- Thông báo khi không có dữ liệu tìm kiếm
           #noUsersFound(style="display: none; padding: 48px 20px; text-align: center;")
             i(data-lucide="user-x", style="width: 48px; height: 48px; color: #94A3B8; margin-bottom: 12px;")
             h3(style="font-size: 1.125rem; font-weight: 700; color: #334155; margin-bottom: 6px;") Không tìm thấy tài khoản phù hợp
             p(style="color: #64748B; font-size: 0.875rem;") Thử thay đổi từ khóa tìm kiếm hoặc chọn lại các tiêu chí bộ lọc.
+
+      //- 5. Checkout Restrictions & Anti-Spam Table Tab Panel
+      #restrictionsPanel.admin-card(style="display: none; padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+        div(style="padding: 14px 20px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: #475569;")
+            i(data-lucide="shield-alert", style="width: 16px; height: 16px; color: #B45309; flex-shrink: 0;")
+            span Tự động bảo vệ: <strong>5 đơn đóng/24h</strong> &rarr; tạm khóa 2h &bull; <strong>8 đơn đóng/24h</strong> &rarr; tạm khóa 24h &bull; <strong>&ge;3 đơn đóng/7 ngày</strong> &rarr; tắt COD.
+          button.btn.btn-sm(type="button", onclick="openManualCheckoutLockModal()", style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 6px; border: none; cursor: pointer;")
+            i(data-lucide="lock", style="width: 14px; height: 14px;")
+            | + Khóa SĐT / IP thủ công
+
+        .table-responsive(style="width: 100%; overflow-x: auto;")
+          table.data-table#restrictionsTable(style="width: 100%; border-collapse: collapse; min-width: 860px;")
+            thead
+              tr(style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0;")
+                th(style="padding: 12px 16px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Đối Tượng / Liên Hệ
+                th(style="padding: 12px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Quyền Đặt Hàng
+                th(style="padding: 12px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; text-align: center;") Đơn Đóng (24h)
+                th(style="padding: 12px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; text-align: center;") Lỗi Cổng TT (24h)
+                th(style="padding: 12px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; text-align: center;") Đơn Đóng (7 Ngày)
+                th(style="padding: 12px 16px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; text-align: right;") Thao Tác
+            tbody#restrictionsTableBody
+              if restrictionAlerts.length
+                each alert in restrictionAlerts
+                  - const safeNameAttr = encodeURIComponent(alert.customerName || '')
+                  - const safeValAttr = encodeURIComponent(alert.targetValue || '')
+                  - const isLockedState = ['manual_locked', 'auto_locked_24h', 'auto_locked_2h'].includes(alert.lockState)
+                  - const isOverride = alert.lockState === 'unlocked_override'
+                  - const pillStyle = isLockedState ? 'background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA;' : (isOverride ? 'background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;' : 'background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;')
+                  - const searchText = `${alert.customerName || ''} ${alert.customerPhone || ''} ${alert.targetValue || ''} ${(alert.ips || []).join(' ')}`.toLowerCase()
+                  tr.restriction-row(data-search=searchText, style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;")
+                    td(style="padding: 12px 16px;")
+                      div(style="font-weight: 700; font-size: 0.875rem; color: #0F172A;")= alert.customerName
+                      div(style="font-size: 0.78rem; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px;")= alert.customerPhone || alert.identityKey
+                      if alert.ips && alert.ips.length
+                        div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;")= `IP: ${alert.ips.join(', ')}`
+
+                    td(style="padding: 12px 12px;")
+                      span.badge(style=`${pillStyle} font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;`)= alert.lockLabel
+                      if alert.codRestricted || alert.lockUntil
+                        div(style="font-size: 0.72rem; color: #64748B; margin-top: 4px;")
+                          if alert.codRestricted
+                            span(style="font-weight: 600; color: #B91C1C;") Tạm tắt COD
+                          if alert.codRestricted && alert.lockUntil
+                            span  &bull; 
+                          if alert.lockUntil
+                            span= `Mở: ${new Date(alert.lockUntil).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`
+
+                    td(style="padding: 12px 12px; text-align: center;")
+                      div(style="font-size: 0.875rem; font-weight: 800; color: #0F172A;")= `${alert.totalClosed24h} đơn`
+                      div(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;")= `${alert.customerCancelledCount} tự hủy · ${alert.expiredCount} hết hạn`
+
+                    td(style="padding: 12px 12px; text-align: center;")
+                      span(style="font-size: 0.85rem; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums;")= `${(alert.failedPaymentAttempts || 0) + (alert.cancelledGatewayAttempts || 0)} lần`
+
+                    td(style="padding: 12px 12px; text-align: center;")
+                      span(style="font-size: 0.85rem; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums;")= `${alert.closedCount7d || 0} đơn`
+
+                    td(style="padding: 12px 16px; text-align: right; white-space: nowrap;")
+                      div(style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;")
+                        button.btn.btn-sm(
+                          type="button",
+                          data-type=alert.targetType,
+                          data-value=safeValAttr,
+                          data-name=safeNameAttr,
+                          onclick="lockCheckoutTarget(this, '24h')",
+                          style="padding: 5px 11px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #FFFFFF; border: 1px solid #CBD5E1; color: #0F172A; cursor: pointer;"
+                        ) Khóa
+                        button.btn.btn-sm(
+                          type="button",
+                          data-lock-id=alert.manualLockId,
+                          data-type=alert.targetType,
+                          data-value=safeValAttr,
+                          data-name=safeNameAttr,
+                          onclick="unlockCheckoutTarget(this)",
+                          style="padding: 5px 11px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; cursor: pointer;"
+                        ) Mở khóa
+
+        #noRestrictionsFound(style=(restrictionAlerts.length ? 'display: none; padding: 44px 20px; text-align: center;' : 'display: block; padding: 44px 20px; text-align: center;'))
+          i(data-lucide="shield-check", style="width: 44px; height: 44px; color: #10B981; margin-bottom: 10px;")
+          h3(style="font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;") Chưa có trường hợp cảnh báo hoặc khóa đặt hàng
+          p(style="color: #64748B; font-size: 0.85rem; margin: 0;") Hệ thống đang an toàn. Bạn vẫn có thể bấm "Khóa SĐT / IP thủ công" nếu cần chặn trước.
 
     //- ========================================================
     //- MODAL 1: THÊM NGƯỜI DÙNG MỚI (ADD USER MODAL)
@@ -364,10 +529,9 @@ block content
               label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Số điện thoại
               input#addPhone.form-control(type="tel", placeholder="0901234567", style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;")
             .form-group
-              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Vai trò (Role) *
-              select#addRole.form-control(style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem; font-weight: 600;")
-                option(value="user") Khách hàng (User)
-                option(value="admin") Quản trị viên (Admin)
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Phân loại đối tượng
+              input.form-control(type="text", value="👤 Khách hàng mua sắm (User)", readonly, style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #E2E8F0; padding: 0 12px; font-size: 0.85rem; font-weight: 700; background: #F8FAFC; color: #047857;")
+              input#addRole(type="hidden", value="user")
 
           .form-group(style="margin-bottom: 16px;")
             label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Trạng thái ban đầu *
@@ -393,20 +557,16 @@ block content
         .modal-header(style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
           h3(style="margin: 0; font-size: 1.125rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
             i(data-lucide="edit", style="width: 20px; height: 20px; color: #2563EB;")
-            | Chỉnh Sửa Thông Tin Người Dùng
+            | Chỉnh Sửa Thông Tin Khách Hàng
           button(type="button", onclick="closeEditUserModal()", style="background: none; border: none; font-size: 1.25rem; color: #64748B; cursor: pointer; padding: 4px;") &times;
         
         form#editUserForm(onsubmit="submitEditUser(event)", autocomplete="off", style="padding: 24px;")
           input#editUserId(type="hidden")
 
-          #editSelfAdminNotice(style="display: none; margin-bottom: 16px; padding: 12px; background: #FEF3C7; border-radius: 8px; border: 1px solid #FCD34D; font-size: 0.8rem; color: #92400E;")
-            i(data-lucide="shield-alert", style="width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px;")
-            strong Tài khoản Quản trị viên gốc / Bạn đang đăng nhập:
-            |  Hệ thống bảo vệ quyền hạn, không thể tự khóa tài khoản hoặc tự hạ quyền Admin.
-
           .form-group(style="margin-bottom: 16px;")
-            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Địa chỉ Email (Không thể thay đổi)
-            input#editEmail.form-control(type="email", readonly, style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #E2E8F0; background: #F8FAFC; color: #64748B; padding: 0 12px; font-size: 0.875rem; cursor: not-allowed;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Địa chỉ Email *
+            input#editEmail.form-control(type="email", required, style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;")
+            small#editEmailGoogleHint(style="display: none; color: #DC2626; font-size: 0.72rem; margin-top: 4px;") Tài khoản Google SSO được bảo mật bởi Google (không đổi email).
 
           .form-group(style="margin-bottom: 16px;")
             label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Họ và tên *
@@ -417,10 +577,9 @@ block content
               label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Số điện thoại
               input#editPhone.form-control(type="tel", placeholder="0901234567", style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;")
             .form-group
-              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Vai trò (Role)
-              select#editRole.form-control(style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem; font-weight: 600;")
-                option(value="user") User (Khách hàng)
-                option(value="admin") Admin (Quản trị viên)
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Đối tượng người dùng
+              input.form-control(type="text", value="👤 Khách hàng mua sắm (User)", readonly, style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #E2E8F0; padding: 0 12px; font-size: 0.85rem; font-weight: 700; background: #F8FAFC; color: #047857;")
+              input#editRole(type="hidden", value="user")
 
           .form-group(style="margin-bottom: 16px;")
             label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Trạng thái tài khoản
@@ -545,13 +704,80 @@ block content
             button.btn.btn-secondary(type="button", onclick="closeConfirmModal()", style="padding: 10px 20px; font-weight: 600; font-size: 0.875rem;") Hủy Bỏ
             button#btnConfirmSubmit.btn(type="button", onclick="executeConfirmAction()", style="padding: 10px 24px; font-weight: 700; font-size: 0.875rem; color: #FFFFFF; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;") Xác Nhận
 
+    //- ========================================================
+    //- MODAL 5: KHÓA QUYỀN ĐẶT HÀNG (SĐT / IP / TÀI KHOẢN)
+    //- ========================================================
+    #checkoutLockModalBackdrop.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 10001; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 460px; box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35); overflow: hidden; animation: modalPop 0.2s ease-out; border: 1px solid #CBD5E1;")
+        .modal-header(style="padding: 16px 20px; border-bottom: 1px solid #1E293B; display: flex; justify-content: space-between; align-items: center; background: #0F172A; color: #FFFFFF;")
+          div
+            h3#checkoutLockModalTitle(style="margin: 0; font-size: 1rem; font-weight: 800; color: #FFFFFF;") Khóa Quyền Đặt Hàng
+            p#checkoutLockModalSub(style="margin: 2px 0 0; font-size: 0.78rem; color: #94A3B8;") Chặn SĐT, IP hoặc tài khoản spam đặt/hủy đơn.
+          button(type="button", onclick="closeCheckoutLockModal()", style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; width: 32px; height: 32px; font-size: 1.2rem; color: #E2E8F0; cursor: pointer;") &times;
+        form#checkoutLockForm(onsubmit="submitCheckoutLockModal(event)", style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; background: #F8FAFC;")
+          input#lockDisplayName(type="hidden", value="")
+          div
+            label(for="lockTargetType", style="display: block; font-size: 0.76rem; font-weight: 700; color: #334155; margin-bottom: 5px;") Loại đối tượng
+            select#lockTargetType(style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; color: #0F172A; background: #FFFFFF;")
+              option(value="phone") Số điện thoại (SĐT)
+              option(value="ip") Địa chỉ IP
+              option(value="user") ID Tài khoản (User ID)
+          div
+            label(for="lockTargetValue", style="display: block; font-size: 0.76rem; font-weight: 700; color: #334155; margin-bottom: 5px;") Giá trị cần khóa
+            input#lockTargetValue(type="text", required, placeholder="VD: 0987654321 hoặc 192.168.1.1", style="width: 100%; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #0F172A; background: #FFFFFF;")
+          div
+            div(style="font-size: 0.76rem; font-weight: 700; color: #334155; margin-bottom: 6px;") Thời hạn khóa
+            .lock-duration-grid
+              label.lock-duration-option
+                input(type="radio", name="lockMode", value="2h")
+                span 2 giờ
+              label.lock-duration-option
+                input(type="radio", name="lockMode", value="24h", checked)
+                span 24 giờ
+              label.lock-duration-option
+                input(type="radio", name="lockMode", value="permanent")
+                span Vĩnh viễn
+          div
+            label(for="lockReasonInput", style="display: block; font-size: 0.76rem; font-weight: 700; color: #334155; margin-bottom: 5px;") Lý do khóa
+            input#lockReasonInput(type="text", value="Spam hủy đơn / đặt đơn ảo liên tục", placeholder="Nhập lý do để lưu lịch sử quản trị", style="width: 100%; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; color: #0F172A; background: #FFFFFF;")
+          div(style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;")
+            button.btn.btn-sm(type="button", onclick="closeCheckoutLockModal()", style="padding: 8px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 0.82rem; font-weight: 600; cursor: pointer;") Hủy bỏ
+            button#lockSubmitBtn.btn.btn-sm(type="submit", style="padding: 8px 16px; border-radius: 8px; border: none; background: #0F172A; color: #FFFFFF; font-size: 0.82rem; font-weight: 700; cursor: pointer;") Xác nhận khóa
+
   style.
     @keyframes modalPop {
       from { transform: scale(0.95); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
     }
-    .user-row:hover {
+    .user-row:hover, .restriction-row:hover {
       background-color: #F8FAFC !important;
+    }
+    .lock-duration-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .lock-duration-option {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      background: #FFFFFF;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .lock-duration-option:has(input:checked) {
+      background: #0F172A;
+      border-color: #0F172A;
+      color: #FFFFFF;
+    }
+    .lock-duration-option input {
+      display: none;
     }
 
   script.
@@ -576,34 +802,107 @@ block content
       return str.trim();
     }
 
+    let currentUserTab = 'active';
+
+    function setUserTab(tab) {
+      currentUserTab = tab;
+      const tabActive = document.getElementById('tabBtnActiveUsers');
+      const tabRestrictions = document.getElementById('tabBtnRestrictions');
+      const tabTrash = document.getElementById('tabBtnTrashUsers');
+      const trashBanner = document.getElementById('trashBanner');
+      const usersTableCard = document.getElementById('usersTableCard');
+      const restrictionsPanel = document.getElementById('restrictionsPanel');
+      const crmFilters = document.getElementById('usersCrmFilters');
+
+      [tabActive, tabRestrictions, tabTrash].forEach(el => {
+        if (!el) return;
+        el.classList.remove('active');
+        el.style.background = 'transparent';
+        el.style.boxShadow = 'none';
+      });
+
+      if (tab === 'trash' && tabTrash) {
+        tabTrash.classList.add('active');
+        tabTrash.style.background = '#FEE2E2';
+        tabTrash.style.boxShadow = '0 1px 2px rgba(220, 38, 38, 0.15)';
+      } else if (tab === 'restrictions' && tabRestrictions) {
+        tabRestrictions.classList.add('active');
+        tabRestrictions.style.background = '#FFFFFF';
+        tabRestrictions.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.06)';
+      } else if (tabActive) {
+        tabActive.classList.add('active');
+        tabActive.style.background = '#FFFFFF';
+        tabActive.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.06)';
+      }
+
+      if (usersTableCard) usersTableCard.style.display = (tab === 'restrictions') ? 'none' : '';
+      if (restrictionsPanel) restrictionsPanel.style.display = (tab === 'restrictions') ? '' : 'none';
+      if (crmFilters) crmFilters.style.display = (tab === 'restrictions') ? 'none' : 'flex';
+      if (trashBanner) trashBanner.style.display = (tab === 'trash') ? 'flex' : 'none';
+
+      filterUsers();
+    }
+
     function filterUsers() {
       const searchVal = removeVietnameseTones(document.getElementById('userSearchInput').value.trim());
-      const roleVal = document.getElementById('filterRole').value;
-      const statusVal = document.getElementById('filterStatus').value;
-      const providerVal = document.getElementById('filterProvider').value;
+      const tierVal = document.getElementById('filterTier') ? document.getElementById('filterTier').value : 'all';
+      const statusVal = document.getElementById('filterStatus') ? document.getElementById('filterStatus').value : 'all';
+      const providerVal = document.getElementById('filterProvider') ? document.getElementById('filterProvider').value : 'all';
       const btnClear = document.getElementById('btnSearchClear');
 
       if (btnClear) {
         btnClear.style.display = searchVal ? 'block' : 'none';
       }
 
+      if (currentUserTab === 'restrictions') {
+        const resRows = document.querySelectorAll('.restriction-row');
+        let resVisible = 0;
+        resRows.forEach(row => {
+          const hay = removeVietnameseTones(row.getAttribute('data-search') || '');
+          if (!searchVal || hay.includes(searchVal)) {
+            row.style.display = '';
+            resVisible++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+        const noRes = document.getElementById('noRestrictionsFound');
+        if (noRes) noRes.style.display = (resVisible === 0) ? 'block' : 'none';
+        return;
+      }
+
       const rows = document.querySelectorAll('.user-row');
       let visibleCount = 0;
 
       rows.forEach(row => {
+        const isDeleted = row.getAttribute('data-is-deleted') === 'true';
+
+        // Tab filter
+        if (currentUserTab === 'trash') {
+          if (!isDeleted) {
+            row.style.display = 'none';
+            return;
+          }
+        } else {
+          if (isDeleted) {
+            row.style.display = 'none';
+            return;
+          }
+        }
+
         const name = removeVietnameseTones(row.getAttribute('data-name') || '');
         const email = removeVietnameseTones(row.getAttribute('data-email') || '');
         const phone = (row.getAttribute('data-phone') || '').replace(/[^\d]/g, '');
-        const role = row.getAttribute('data-role');
-        const status = row.getAttribute('data-status');
-        const provider = row.getAttribute('data-provider');
+        const tier = row.getAttribute('data-tier') || 'new';
+        const status = row.getAttribute('data-status') || 'active';
+        const provider = row.getAttribute('data-provider') || 'local';
 
         const matchesSearch = !searchVal || name.includes(searchVal) || email.includes(searchVal) || phone.includes(searchVal);
-        const matchesRole = (roleVal === 'all') || (role === roleVal);
+        const matchesTier = (tierVal === 'all') || (tier === tierVal);
         const matchesStatus = (statusVal === 'all') || (status === statusVal);
         const matchesProvider = (providerVal === 'all') || (provider === providerVal);
 
-        if (matchesSearch && matchesRole && matchesStatus && matchesProvider) {
+        if (matchesSearch && matchesTier && matchesStatus && matchesProvider) {
           row.style.display = '';
           visibleCount++;
         } else {
@@ -624,9 +923,9 @@ block content
 
     function resetUserFilters() {
       document.getElementById('userSearchInput').value = '';
-      document.getElementById('filterRole').value = 'all';
-      document.getElementById('filterStatus').value = 'all';
-      document.getElementById('filterProvider').value = 'all';
+      if (document.getElementById('filterTier')) document.getElementById('filterTier').value = 'all';
+      if (document.getElementById('filterStatus')) document.getElementById('filterStatus').value = 'all';
+      if (document.getElementById('filterProvider')) document.getElementById('filterProvider').value = 'all';
       filterUsers();
     }
 
@@ -724,11 +1023,25 @@ block content
         const isGoogle = (user.authProvider === 'google' || !!user.googleId);
         const passBox = document.getElementById('editPasswordBox');
         const googleBox = document.getElementById('editGoogleSecurityBox');
+        const emailInput = document.getElementById('editEmail');
+        const googleHint = document.getElementById('editEmailGoogleHint');
 
         if (isGoogle) {
+          if (emailInput) {
+            emailInput.readOnly = true;
+            emailInput.style.backgroundColor = '#F8FAFC';
+            emailInput.style.cursor = 'not-allowed';
+          }
+          if (googleHint) googleHint.style.display = 'block';
           if (passBox) passBox.style.display = 'none';
           if (googleBox) googleBox.style.display = 'block';
         } else {
+          if (emailInput) {
+            emailInput.readOnly = false;
+            emailInput.style.backgroundColor = '#FFFFFF';
+            emailInput.style.cursor = 'text';
+          }
+          if (googleHint) googleHint.style.display = 'none';
           if (passBox) passBox.style.display = 'block';
           if (googleBox) googleBox.style.display = 'none';
         }
@@ -748,6 +1061,7 @@ block content
     async function submitEditUser(e) {
       e.preventDefault();
       const userId = document.getElementById('editUserId').value;
+      const email = document.getElementById('editEmail').value.trim();
       const name = document.getElementById('editName').value.trim();
       const phone = document.getElementById('editPhone').value.trim();
       const address = document.getElementById('editAddress').value.trim();
@@ -763,7 +1077,7 @@ block content
       btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang lưu...';
 
       try {
-        const payload = { name, phone, address };
+        const payload = { email, name, phone, address };
         if (!document.getElementById('editRole').disabled) payload.role = role;
         if (!document.getElementById('editStatus').disabled) payload.status = status;
         if (isPassVisible && newPassword) payload.newPassword = newPassword;
@@ -817,16 +1131,16 @@ block content
         document.getElementById('dtTotalSpent').textContent = `${nf.format(u.totalSpent || 0)}đ`;
         document.getElementById('dtProvider').textContent = (u.authProvider === 'google' || u.googleId) ? 'Google SSO' : 'Local Account';
 
-        // Role badge
+        // Membership Tier / Role badge
         const dtRoleBadge = document.getElementById('dtRoleBadge');
-        if (u.role === 'admin') {
+        if (u.tier) {
           dtRoleBadge.className = 'badge';
-          dtRoleBadge.style.cssText = 'background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; font-weight: 800; font-size: 0.72rem; padding: 2px 8px;';
-          dtRoleBadge.textContent = 'ADMIN';
+          dtRoleBadge.style.cssText = `background: ${u.tier.bg || '#F1F5F9'}; color: ${u.tier.color || '#475569'}; border: 1px solid ${u.tier.color || '#CBD5E1'}40; font-weight: 800; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px;`;
+          dtRoleBadge.textContent = u.tier.name || 'Hội viên';
         } else {
           dtRoleBadge.className = 'badge';
-          dtRoleBadge.style.cssText = 'background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 800; font-size: 0.72rem; padding: 2px 8px;';
-          dtRoleBadge.textContent = 'USER';
+          dtRoleBadge.style.cssText = 'background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 800; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px;';
+          dtRoleBadge.textContent = '👤 Khách Mua Hàng';
         }
 
         // Status badge
@@ -946,9 +1260,121 @@ block content
       pendingAction = null;
     }
 
+    function transformUserRowToTrashMode(row, id, name) {
+      if (!row) return;
+      row.setAttribute('data-is-deleted', 'true');
+      row.classList.add('trash-row');
+      row.style.background = '#FFF5F5';
+      row.style.borderBottom = '1px solid #FECACA';
+
+      // Name & Email strike-through
+      const nameEl = row.querySelector('div[style*="font-weight: 700"]');
+      if (nameEl) {
+        nameEl.style.color = '#94A3B8';
+        nameEl.style.textDecoration = 'line-through';
+      }
+      const emailEl = row.cells[2]?.querySelector('div');
+      if (emailEl) {
+        emailEl.style.color = '#94A3B8';
+        emailEl.style.textDecoration = 'line-through';
+      }
+
+      // Status cell (cell 7)
+      if (row.cells[7]) {
+        row.cells[7].innerHTML = `
+          <span style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #FECACA; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="trash-2" style="width: 11px; height: 11px;"></i>
+            Đã xóa tạm
+          </span>
+        `;
+      }
+
+      // Action cell (cell 8)
+      if (row.cells[8]) {
+        row.cells[8].innerHTML = `
+          <div class="actions-group" style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
+            <button class="btn btn-sm" type="button" title="Khôi phục tài khoản" onclick="restoreUser('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;">
+              <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
+              Khôi phục
+            </button>
+            <button class="btn btn-sm" type="button" title="Xóa vĩnh viễn khỏi MongoDB Atlas" onclick="permanentDeleteUser('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+              Xóa vĩnh viễn
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updateUserPillCounts();
+    }
+
+    function transformUserRowToActiveMode(row, id, name, user = {}) {
+      if (!row) return;
+      row.setAttribute('data-is-deleted', 'false');
+      row.classList.remove('trash-row');
+      row.style.background = '#FFFFFF';
+      row.style.borderBottom = '1px solid #F1F5F9';
+
+      const nameEl = row.querySelector('div[style*="font-weight: 700"]');
+      if (nameEl) {
+        nameEl.style.color = '#1E293B';
+        nameEl.style.textDecoration = 'none';
+      }
+      const emailEl = row.cells[2]?.querySelector('div');
+      if (emailEl) {
+        emailEl.style.color = '#334155';
+        emailEl.style.textDecoration = 'none';
+      }
+
+      // Status cell
+      if (row.cells[7]) {
+        const isLocked = user.status === 'locked';
+        row.cells[7].innerHTML = isLocked ? `
+          <span style="font-size: 0.75rem; font-weight: 700; color: #991B1B; background: #FEE2E2; padding: 3px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="lock" style="width: 11px; height: 11px;"></i> Tạm khóa
+          </span>
+        ` : `
+          <span style="font-size: 0.75rem; font-weight: 700; color: #047857; background: #ECFDF5; padding: 3px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="check" style="width: 11px; height: 11px;"></i> Hoạt động
+          </span>
+        `;
+      }
+
+      // Action cell
+      if (row.cells[8]) {
+        row.cells[8].innerHTML = `
+          <div class="actions-group" style="display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end;">
+            <button class="btn btn-sm" type="button" onclick="openDetailUserModal('${id}')" title="Xem chi tiết" style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155; border-radius: 6px; cursor: pointer;">
+              <i data-lucide="eye" style="width: 13px; height: 13px; pointer-events: none;"></i>
+            </button>
+            <button class="btn btn-sm" type="button" onclick="openEditUserModal('${id}')" title="Chỉnh sửa thông tin" style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; border-radius: 6px; cursor: pointer;">
+              <i data-lucide="edit-3" style="width: 13px; height: 13px; pointer-events: none;"></i>
+            </button>
+            <button class="btn btn-sm" type="button" onclick="openConfirmModal('delete', '${id}', '', '${name.replace(/'/g, "\\'")}', 0)" title="Xóa tài khoản" style="width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; border-radius: 6px; cursor: pointer;">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px; pointer-events: none;"></i>
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updateUserPillCounts();
+    }
+
+    function updateUserPillCounts() {
+      const rows = document.querySelectorAll('.user-row');
+      const activeRows = Array.from(rows).filter(r => r.getAttribute('data-is-deleted') !== 'true');
+      const trashRows = Array.from(rows).filter(r => r.getAttribute('data-is-deleted') === 'true');
+
+      const countActive = document.getElementById('tabActiveUsersCount');
+      const countTrash = document.getElementById('tabTrashUsersCount');
+
+      if (countActive) countActive.textContent = activeRows.length;
+      if (countTrash) countTrash.textContent = trashRows.length;
+    }
+
     async function executeConfirmAction() {
       if (!pendingAction) return;
-      const { actionType, userId } = pendingAction;
+      const { actionType, userId, userName } = pendingAction;
       const btn = document.getElementById('btnConfirmSubmit');
       btn.disabled = true;
       btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang xử lý...';
@@ -969,9 +1395,13 @@ block content
           const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
           const data = await res.json();
           if (data.success) {
-            showToast('Đã xóa người dùng thành công!', 'success');
+            showToast(data.message || 'Đã chuyển tài khoản vào Thùng Rác!', 'success');
             closeConfirmModal();
-            setTimeout(() => location.reload(), 600);
+            const row = document.getElementById(`user-row-${userId}`);
+            if (row) {
+              transformUserRowToTrashMode(row, userId, userName || 'Người Dùng');
+              filterUsers();
+            }
           } else {
             showToast(data.message || 'Lỗi khi xóa người dùng', 'error');
             btn.disabled = false;
@@ -980,6 +1410,87 @@ block content
       } catch (err) {
         showToast('Lỗi kết nối máy chủ', 'error');
         btn.disabled = false;
+      }
+    }
+
+    async function restoreUser(id, name) {
+      try {
+        showToast('Đang khôi phục tài khoản...', 'info');
+        const res = await fetch(`/api/users/${id}/restore`, { method: 'PATCH' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã khôi phục tài khoản thành công!', 'success');
+          const row = document.getElementById(`user-row-${id}`);
+          if (row) {
+            transformUserRowToActiveMode(row, id, name, data.user || {});
+            filterUsers();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục tài khoản', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function permanentDeleteUser(id, name) {
+      if (!confirm(`CẢNH BÁO NGUY HIỂM: Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${name}" khỏi cơ sở dữ liệu MongoDB Atlas?\n\nHành động này KHÔNG THỂ HOÀN TÁC!`)) {
+        return;
+      }
+
+      try {
+        showToast('Đang xóa vĩnh viễn...', 'info');
+        const res = await fetch(`/api/users/${id}?permanent=true`, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã xóa vĩnh viễn tài khoản!', 'success');
+          const row = document.getElementById(`user-row-${id}`);
+          if (row) {
+            row.style.transition = 'all 0.3s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(20px)';
+            setTimeout(() => {
+              row.remove();
+              updateUserPillCounts();
+              filterUsers();
+            }, 300);
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function emptyTrashUsersConfirm() {
+      const rows = document.querySelectorAll('.user-row[data-is-deleted="true"]');
+      if (rows.length === 0) {
+        showToast('Thùng rác hiện đang trống!', 'info');
+        return;
+      }
+
+      if (!confirm(`CẢNH BÁO: Bạn có chắc chắn muốn DỌN SẠCH THÙNG RÁC?\n\nToàn bộ ${rows.length} tài khoản trong Thùng Rác sẽ bị XÓA VĨNH VIỄN khỏi MongoDB Atlas!`)) {
+        return;
+      }
+
+      try {
+        showToast('Đang dọn sạch thùng rác...', 'info');
+        const res = await fetch('/api/users/trash/empty', { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch thùng rác!', 'success');
+          rows.forEach(r => r.remove());
+          updateUserPillCounts();
+          filterUsers();
+        } else {
+          showToast(data.message || 'Lỗi khi dọn thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
       }
     }
 
@@ -1004,16 +1515,134 @@ block content
       }
     }
 
+    // ----------------------------------------------------
+    // Checkout Restrictions & Manual Lock Modal
+    // ----------------------------------------------------
+    function openCheckoutLockModal({ targetType = 'phone', targetValue = '', displayName = '', mode = '24h', reason = 'Spam hủy đơn / đặt đơn ảo liên tục' } = {}) {
+      const backdrop = document.getElementById('checkoutLockModalBackdrop');
+      if (!backdrop) return;
+      document.getElementById('lockTargetType').value = ['phone', 'ip', 'user'].includes(targetType) ? targetType : 'phone';
+      document.getElementById('lockTargetValue').value = targetValue || '';
+      document.getElementById('lockDisplayName').value = displayName || '';
+      document.getElementById('lockReasonInput').value = reason || '';
+      const modeRadio = document.querySelector(`input[name="lockMode"][value="${mode}"]`) || document.querySelector('input[name="lockMode"][value="24h"]');
+      if (modeRadio) modeRadio.checked = true;
+
+      const subEl = document.getElementById('checkoutLockModalSub');
+      if (subEl) {
+        subEl.textContent = displayName || targetValue
+          ? `Áp dụng cho: ${displayName ? `${displayName} (${targetValue})` : targetValue}`
+          : 'Chặn SĐT, IP hoặc tài khoản spam đặt/hủy đơn.';
+      }
+      backdrop.style.display = 'flex';
+      setTimeout(() => {
+        if (!targetValue) document.getElementById('lockTargetValue')?.focus();
+        else document.getElementById('lockReasonInput')?.focus();
+      }, 30);
+    }
+
+    function openManualCheckoutLockModal() {
+      openCheckoutLockModal({
+        targetType: 'phone',
+        targetValue: '',
+        displayName: '',
+        mode: '24h',
+        reason: 'Chặn spam thủ công bởi Quản trị viên'
+      });
+    }
+
+    function closeCheckoutLockModal() {
+      const backdrop = document.getElementById('checkoutLockModalBackdrop');
+      if (backdrop) backdrop.style.display = 'none';
+    }
+
+    async function submitCheckoutLockModal(e) {
+      e.preventDefault();
+      const targetType = document.getElementById('lockTargetType').value;
+      const targetValue = document.getElementById('lockTargetValue').value.trim();
+      const displayName = document.getElementById('lockDisplayName').value.trim();
+      const mode = document.querySelector('input[name="lockMode"]:checked')?.value || '24h';
+      const reason = document.getElementById('lockReasonInput').value.trim();
+      if (!targetValue) {
+        showToast('Vui lòng nhập giá trị đối tượng cần khóa.', 'error');
+        return;
+      }
+      const submitBtn = document.getElementById('lockSubmitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.7';
+      }
+      try {
+        const res = await fetch('/api/orders/restrictions/lock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetType, targetValue, displayName, mode, reason })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không thể khóa');
+        closeCheckoutLockModal();
+        showToast(data.message || 'Đã khóa đặt hàng thành công', 'success');
+        setTimeout(() => {
+          window.location.href = '/admin/users?tab=restrictions';
+        }, 600);
+      } catch (err) {
+        showToast(err.message || 'Lỗi khóa đối tượng', 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = '1';
+        }
+      }
+    }
+
+    function lockCheckoutTarget(btn, mode) {
+      const targetType = btn.getAttribute('data-type') || 'phone';
+      const targetValue = decodeURIComponent(btn.getAttribute('data-value') || '');
+      const displayName = decodeURIComponent(btn.getAttribute('data-name') || '');
+      openCheckoutLockModal({
+        targetType,
+        targetValue,
+        displayName,
+        mode: mode || '24h',
+        reason: 'Spam hủy đơn / đặt đơn ảo liên tục'
+      });
+    }
+
+    async function unlockCheckoutTarget(btn) {
+      const restrictionId = btn.getAttribute('data-lock-id') || '';
+      const targetType = btn.getAttribute('data-type') || '';
+      const targetValue = decodeURIComponent(btn.getAttribute('data-value') || '');
+      const displayName = decodeURIComponent(btn.getAttribute('data-name') || '');
+      if (!confirm(`Mở khóa đặt hàng & cấp miễn trừ 24h cho ${displayName || targetValue}?`)) return;
+      try {
+        const res = await fetch('/api/orders/restrictions/unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ restrictionId, targetType, targetValue, grantOverride: true })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không thể mở khóa');
+        showToast(data.message || 'Đã mở khóa thành công', 'success');
+        setTimeout(() => {
+          window.location.href = '/admin/users?tab=restrictions';
+        }, 600);
+      } catch (err) {
+        showToast(err.message || 'Lỗi mở khóa', 'error');
+      }
+    }
+
     // Close modals on clicking overlay background
     window.addEventListener('click', (e) => {
       const addModal = document.getElementById('addUserModal');
       const editModal = document.getElementById('editUserModal');
       const detailModal = document.getElementById('detailUserModal');
       const confirmModal = document.getElementById('actionConfirmModal');
+      const lockModal = document.getElementById('checkoutLockModalBackdrop');
       if (e.target === addModal) closeAddUserModal();
       if (e.target === editModal) closeEditUserModal();
       if (e.target === detailModal) closeDetailUserModal();
       if (e.target === confirmModal) closeConfirmModal();
+      if (e.target === lockModal) closeCheckoutLockModal();
     });
 
     // Close modals on Escape key
@@ -1023,5 +1652,14 @@ block content
         closeEditUserModal();
         closeDetailUserModal();
         closeConfirmModal();
+        closeCheckoutLockModal();
       }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'restrictions') {
+        setUserTab('restrictions');
+      }
+      if (window.lucide) lucide.createIcons();
     });

@@ -1,0 +1,207 @@
+#atelierChatDock
+  if !chatbotConfig || chatbotConfig.enabled !== false
+    - const _botName = (chatbotConfig && chatbotConfig.botName) ? chatbotConfig.botName : 'ATELIER Concierge'
+    - const _welcome = (chatbotConfig && chatbotConfig.welcomeMessage) ? chatbotConfig.welcomeMessage : 'Xin chào! Mình là Trợ lý ATELIER. Mình có thể tư vấn phụ kiện, kiểm tra ưu đãi hoặc tra cứu đơn hàng của riêng tài khoản bạn.'
+    - const _quickPrompts = (chatbotConfig && Array.isArray(chatbotConfig.quickPrompts)) ? chatbotConfig.quickPrompts : []
+    - const _firstName = (currentUser && currentUser.name) ? String(currentUser.name).replace(/[()]/g, '').trim().split(/\s+/).slice(-1)[0] : ''
+    #atelierChatWidget(
+      data-bot-name=_botName
+      data-welcome=_welcome
+      data-quick-prompts=JSON.stringify(_quickPrompts)
+      data-user-name=(currentUser ? currentUser.name : '')
+    )
+      button#atelierChatToggle.atelier-chat-launcher(
+        type="button"
+        aria-label=`Mở ${_botName}`
+        aria-expanded="false"
+        aria-controls="atelierChatPanel"
+      )
+        span.atelier-chat-launcher-icon
+          i(data-lucide="sparkles", style="width: 20px; height: 20px;")
+        span.atelier-chat-launcher-label Tư vấn AI
+        span.atelier-chat-launcher-dot(aria-hidden="true")
+
+      section#atelierChatPanel.atelier-chat-panel(
+        role="dialog"
+        aria-label=_botName
+        aria-hidden="true"
+      )
+        header.atelier-chat-header
+          .atelier-chat-brand
+            .atelier-chat-avatar
+              i(data-lucide="sparkles", style="width: 17px; height: 17px;")
+            .atelier-chat-brand-text
+              strong.atelier-chat-title= _botName
+              if currentUser
+                span.atelier-chat-status
+                  span.status-dot.online
+                  | Đã kết nối: #{_firstName}
+              else
+                span.atelier-chat-status
+                  span.status-dot.guest
+                  | Khách tham quan • Tư vấn sản phẩm
+          .atelier-chat-header-actions
+            button#atelierChatReset.atelier-chat-icon-btn(
+              type="button"
+              title="Làm mới cuộc trò chuyện"
+              aria-label="Làm mới cuộc trò chuyện"
+            )
+              i(data-lucide="rotate-ccw", style="width: 15px; height: 15px;")
+            button#atelierChatClose.atelier-chat-icon-btn(
+              type="button"
+              title="Đóng hộp chat"
+              aria-label="Đóng hộp chat"
+            )
+              i(data-lucide="x", style="width: 16px; height: 16px;")
+
+        #atelierChatMessages.atelier-chat-messages(role="log", aria-live="polite")
+
+        #atelierChatQuickPrompts.atelier-chat-quick-prompts
+
+        form#atelierChatForm.atelier-chat-form(autocomplete="off")
+          input#atelierChatInput.atelier-chat-input(
+            type="text"
+            maxlength="500"
+            placeholder=(currentUser ? "Hỏi sản phẩm, voucher hoặc đơn của bạn..." : "Hỏi sản phẩm, ngân sách, mã giảm giá...")
+            aria-label="Nhập câu hỏi tư vấn"
+          )
+          button#atelierChatSend.atelier-chat-send-btn(
+            type="submit"
+            aria-label="Gửi tin nhắn"
+          )
+            i(data-lucide="send", style="width: 16px; height: 16px;")
+
+        .atelier-chat-footer-note
+          i(data-lucide="shield-check", style="width: 12px; height: 12px; color: #C5A059;")
+          span Tư vấn dữ liệu thực tế &bull; Bảo mật riêng theo từng tài khoản
+
+  //- Live 2-Way Support Chat (Always enabled below Tư vấn AI)
+  - const _supFirstName = (currentUser && currentUser.name) ? String(currentUser.name).replace(/[()]/g, '').trim().split(/\s+/).slice(-1)[0] : ''
+  - const _supIsStaff = Boolean(currentUser && (currentUser.role !== 'user' || (typeof hasPermission === 'function' && hasPermission('livechat'))))
+  - const _supAdminChatUrl = (typeof hasPermission === 'function' && hasPermission('livechat')) ? '/admin/live-chat' : '/admin'
+  #atelierSupportWidget(
+    data-is-auth=(currentUser ? 'true' : 'false')
+    data-is-staff=(_supIsStaff ? 'true' : 'false')
+  )
+    button#atelierSupportToggle.atelier-support-launcher(
+      type="button"
+      aria-label="Chat với Shop ATELIER"
+      aria-expanded="false"
+      aria-controls="atelierSupportPanel"
+    )
+      span.atelier-support-launcher-icon
+        i(data-lucide="messages-square", style="width: 19px; height: 19px;")
+      span.atelier-chat-launcher-label Chat với Shop
+      span#atelierSupportUnreadBadge.atelier-support-unread-badge(style="display: none;") 0
+      span.atelier-chat-launcher-dot(aria-hidden="true")
+
+    section#atelierSupportPanel.atelier-chat-panel.atelier-support-panel(
+      role="dialog"
+      aria-label="Hỗ Trợ Trực Tuyến ATELIER"
+      aria-hidden="true"
+    )
+      header.atelier-chat-header.atelier-support-header
+        .atelier-chat-brand
+          .atelier-chat-avatar.atelier-support-avatar
+            i(data-lucide="headphones", style="width: 17px; height: 17px;")
+          .atelier-chat-brand-text
+            strong.atelier-chat-title Hỗ Trợ Trực Tuyến ATELIER
+            if _supIsStaff
+              span#atelierSupportHeaderSub.atelier-chat-status
+                span.status-dot.online
+                | Nhân sự: #{_supFirstName}
+            else if currentUser
+              span#atelierSupportHeaderSub.atelier-chat-status
+                span.status-dot.online
+                | Thành viên: #{_supFirstName}
+            else
+              span#atelierSupportHeaderSub.atelier-chat-status
+                span.status-dot.guest
+                | Nhắn tin trực tiếp với Shop
+        .atelier-chat-header-actions
+          if !currentUser
+            button#atelierSupportNewBtn.atelier-chat-icon-btn(
+              type="button"
+              title="Bắt đầu cuộc trò chuyện mới"
+              aria-label="Bắt đầu cuộc trò chuyện mới"
+              style="display: none;"
+            )
+              i(data-lucide="rotate-ccw", style="width: 15px; height: 15px;")
+          button#atelierSupportClose.atelier-chat-icon-btn(
+            type="button"
+            title="Đóng hộp chat Shop"
+            aria-label="Đóng hộp chat Shop"
+          )
+            i(data-lucide="x", style="width: 16px; height: 16px;")
+
+      if _supIsStaff
+        #atelierSupportStaffCard.atelier-support-staff-card
+          .guest-hero-badge
+            i(data-lucide="shield-check", style="width: 15px; height: 15px; color: #B45309;")
+            span Chế độ Nhân sự / Quản trị
+          h4 Tài khoản nội bộ không tạo hội thoại phía khách hàng
+          p Để tiếp nhận, phân công và trả lời khách hàng theo đúng nghiệp vụ CSKH, vui lòng thao tác tại Bảng Chat Admin.
+          a.atelier-support-staff-cta(href=_supAdminChatUrl)
+            i(data-lucide="messages-square", style="width: 15px; height: 15px;")
+            span Mở Bảng Chat Admin (CSKH) &rarr;
+      else
+        #atelierSupportNetBanner.atelier-support-net-banner(style="display: none;")
+
+        //- Guest 1-step Pre-chat Setup Card (shown only for guests without an active session)
+        #atelierSupportGuestSetup.atelier-support-guest-card(style="display: none;")
+          .atelier-support-guest-hero
+            .guest-hero-badge
+              i(data-lucide="shield-check", style="width: 15px; height: 15px; color: #C5A059;")
+              span Kết nối trực tiếp nhân viên CSKH ATELIER
+            h4 Để lại tên để Shop tiện xưng hô với bạn nhé
+            p Hỗ trợ tư vấn size, kiểm tra đơn hàng, đổi trả và khiếu nại trực tuyến.
+          form#atelierSupportGuestForm.atelier-support-guest-form(autocomplete="off")
+            .support-field
+              label(for="atelierSupportGuestName") Tên của bạn *
+              input#atelierSupportGuestName(
+                type="text"
+                maxlength="80"
+                placeholder="Ví dụ: Anh Minh / Chị Lan"
+                required
+              )
+            .support-field
+              label(for="atelierSupportGuestContact") Số điện thoại hoặc Email (tùy chọn)
+              input#atelierSupportGuestContact(
+                type="text"
+                maxlength="120"
+                placeholder="09xx... hoặc email (nếu cần Shop gọi lại)"
+              )
+            .support-field
+              label(for="atelierSupportGuestMsg") Nội dung cần Shop hỗ trợ *
+              textarea#atelierSupportGuestMsg(
+                rows="3"
+                maxlength="1500"
+                placeholder="Nhắn câu hỏi hoặc mã đơn hàng của bạn..."
+                required
+              )
+            button#atelierSupportGuestSubmit.atelier-support-start-btn(type="submit")
+              i(data-lucide="send", style="width: 15px; height: 15px;")
+              span Bắt đầu trò chuyện với Shop
+
+        //- Live 2-Way Thread View (for logged-in users & active guest sessions)
+        #atelierSupportThreadWrap.atelier-support-thread-wrap(style="display: none;")
+          #atelierSupportStatusBanner.atelier-support-status-banner(style="display: none;")
+          #atelierSupportLoadOlderWrap.atelier-support-load-older(style="display: none;")
+            button#atelierSupportLoadOlderBtn(type="button") Tải tin nhắn cũ hơn
+          #atelierSupportMessages.atelier-chat-messages(role="log", aria-live="polite")
+          form#atelierSupportForm.atelier-chat-form(autocomplete="off")
+            input#atelierSupportInput.atelier-chat-input(
+              type="text"
+              maxlength="1500"
+              placeholder="Nhắn tin trực tiếp cho Shop..."
+              aria-label="Nhập tin nhắn gửi Shop"
+            )
+            button#atelierSupportSend.atelier-chat-send-btn(
+              type="submit"
+              aria-label="Gửi tin nhắn"
+            )
+              i(data-lucide="send", style="width: 16px; height: 16px;")
+
+      .atelier-chat-footer-note
+        i(data-lucide="lock", style="width: 12px; height: 12px; color: #C5A059;")
+        span Trò chuyện riêng tư trực tiếp với bộ phận CSKH ATELIER

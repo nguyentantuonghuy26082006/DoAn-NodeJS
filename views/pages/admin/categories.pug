@@ -127,6 +127,16 @@ block content
               span#pillCountHidden= categories.filter(c => c.isHidden).length
               | )
 
+            button.status-pill#pillTrash(
+              type="button",
+              onclick="setFilterStatus('trash')",
+              style="border: none; background: transparent; color: #DC2626; font-weight: 700; font-size: 0.8125rem; padding: 7px 14px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+            )
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              | Thùng Rác (
+              span#pillCountTrash= trashCategories ? trashCategories.length : 0
+              | )
+
         //- Thông tin đếm số lượng
         .filter-result-bar(style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #64748B;")
           span#filterMatchText Đang hiển thị #{categories.length} trên tổng số #{categories.length} nhóm danh mục
@@ -134,6 +144,18 @@ block content
 
       //- 4. Full-Width Categories Data Table
       .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); padding: 0; margin-bottom: 24px;")
+        // Trash Mode Header Banner
+        #trashBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+            i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+            div
+              strong Thùng Rác &amp; Đã Xóa Gần Đây: 
+              span Các danh mục tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> lại danh mục hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+          div(style="display: flex; gap: 8px;")
+            button.btn.btn-sm(type="button", onclick="emptyTrashConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+              | Dọn Sạch Thùng Rác
+
         .table-responsive
           table.data-table(style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.84rem;")
             thead(style="background: #0F172A; color: #FFFFFF;")
@@ -154,6 +176,7 @@ block content
                   data-slug=cat.slug.toLowerCase(),
                   data-desc=(cat.description || '').toLowerCase(),
                   data-hidden=(cat.isHidden ? 'true' : 'false'),
+                  data-is-deleted="false",
                   style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
                   onmouseover="this.style.background='#F8FAFC'"
                   onmouseout="this.style.background='#FFFFFF'"
@@ -257,13 +280,72 @@ block content
                       button.btn.btn-sm(
                         type="button",
                         title="Xóa danh mục này",
-                        onclick=`deleteCategory('${cat.id}', '${cat.name}', ${cat.itemCount || 0})`,
+                        onclick=`deleteCategory('${cat.id}', '${cat.name.replace(/'/g, "\\'")}', ${cat.itemCount || 0})`,
                         style="padding: 6px 10px; border-radius: 6px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s;"
                         onmouseover="this.style.background='#FEE2E2'; this.style.borderColor='#EF4444';"
                         onmouseout="this.style.background='#FEF2F2'; this.style.borderColor='#FECACA';"
                       )
                         i(data-lucide="trash-2", style="width: 13px; height: 13px; color: #DC2626;")
                         | Xóa
+
+              if trashCategories && trashCategories.length
+                each cat in trashCategories
+                  tr.category-row.trash-row(
+                    id=`cat-row-${cat.id}`,
+                    data-id=cat.id,
+                    data-name=cat.name.toLowerCase(),
+                    data-slug=cat.slug.toLowerCase(),
+                    data-desc=(cat.description || '').toLowerCase(),
+                    data-hidden=(cat.isHidden ? 'true' : 'false'),
+                    data-is-deleted="true",
+                    style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
+                  )
+                    //- 1. Hình ảnh
+                    td(style="padding: 12px 16px; text-align: center; vertical-align: middle;")
+                      .cat-img-box(style="width: 52px; height: 58px; border-radius: 8px; overflow: hidden; border: 1.5px solid #FECACA; background: #FEE2E2; margin: 0 auto; display: flex; align-items: center; justify-content: center; opacity: 0.7;")
+                        if cat.image
+                          img(src=cat.image, alt=cat.name, style="width: 100%; height: 100%; object-fit: cover; filter: grayscale(80%);")
+                        else
+                          i(data-lucide="trash-2", style="width: 22px; height: 22px; color: #DC2626;")
+                    //- 2. Tên & Mô Tả
+                    td(style="padding: 14px 16px; vertical-align: middle;")
+                      div(style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;")
+                        strong.cat-name-text(style="font-size: 0.95rem; font-weight: 800; color: #94A3B8; text-decoration: line-through;")= cat.name
+                        span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;")
+                          i(data-lucide="trash-2", style="width: 11px; height: 11px;")
+                          | Đã xóa tạm
+                      if cat.description
+                        p(style="font-size: 0.78rem; color: #94A3B8; margin: 0;")= cat.description
+                    //- 3. Số sản phẩm
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      span(style="color: #94A3B8; font-weight: 600; font-size: 0.82rem;")= `${cat.itemCount || 0} mẫu`
+                    //- 4. Thứ tự
+                    td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
+                      span(style="color: #94A3B8; font-family: monospace; font-size: 0.8125rem;")= `#${cat.order || 1}`
+                    //- 5. Trạng thái
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      span(style="background: #FEE2E2; color: #991B1B; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; border: 1px solid #FECACA; display: inline-flex; align-items: center; gap: 4px;")
+                        i(data-lucide="trash-2", style="width: 12px; height: 12px;")
+                        | Trong Thùng Rác
+                    //- 6. Thao tác
+                    td(style="padding: 14px 18px; text-align: center; vertical-align: middle;")
+                      .actions-group(style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;")
+                        button.btn.btn-sm(
+                          type="button",
+                          title="Khôi phục danh mục về danh sách mở bán",
+                          onclick=`restoreCategory('${cat.id}', '${cat.name.replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;"
+                        )
+                          i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                          | Khôi phục
+                        button.btn.btn-sm(
+                          type="button",
+                          title="Xóa vĩnh viễn khỏi cơ sở dữ liệu MongoDB Atlas",
+                          onclick=`permanentDeleteCategory('${cat.id}', '${cat.name.replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;"
+                        )
+                          i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                          | Xóa vĩnh viễn
 
         //- Empty Notice khi tìm kiếm không có kết quả
         #emptySearchNotice(style="display: none; padding: 50px 20px; text-align: center; color: #64748B;")
@@ -721,6 +803,20 @@ block content
         const slug = r.dataset.slug || '';
         const desc = r.dataset.desc || '';
         const isHidden = r.dataset.hidden === 'true';
+        const isDeleted = r.dataset.isDeleted === 'true';
+
+        // Trash filter
+        if (currentFilterStatus === 'trash') {
+          if (!isDeleted) {
+            r.style.display = 'none';
+            return;
+          }
+        } else {
+          if (isDeleted) {
+            r.style.display = 'none';
+            return;
+          }
+        }
 
         // Search match
         let matchesSearch = true;
@@ -734,7 +830,7 @@ block content
                           normDesc.includes(normQuery);
         }
 
-        // Status match
+        // Status match (for active items)
         let matchesStatus = true;
         if (currentFilterStatus === 'visible') {
           matchesStatus = !isHidden;
@@ -753,7 +849,12 @@ block content
       // Update match count text
       const matchText = document.getElementById('filterMatchText');
       if (matchText) {
-        matchText.textContent = `Đang hiển thị ${visibleCount} trên tổng số ${rows.length} nhóm danh mục`;
+        if (currentFilterStatus === 'trash') {
+          matchText.textContent = `Đang hiển thị ${visibleCount} danh mục trong Thùng Rác`;
+        } else {
+          const activeRows = Array.from(rows).filter(r => r.dataset.isDeleted !== 'true').length;
+          matchText.textContent = `Đang hiển thị ${visibleCount} trên tổng số ${activeRows} nhóm danh mục`;
+        }
       }
 
       // Empty state
@@ -778,13 +879,19 @@ block content
       const pillAll = document.getElementById('pillAll');
       const pillVis = document.getElementById('pillVisible');
       const pillHid = document.getElementById('pillHidden');
+      const pillTrash = document.getElementById('pillTrash');
+      const trashBanner = document.getElementById('trashBanner');
 
-      [pillAll, pillVis, pillHid].forEach(p => {
+      [pillAll, pillVis, pillHid, pillTrash].forEach(p => {
         if (p) {
           p.style.background = 'transparent';
           p.style.boxShadow = 'none';
         }
       });
+
+      if (trashBanner) {
+        trashBanner.style.display = (status === 'trash') ? 'flex' : 'none';
+      }
 
       if (status === 'all' && pillAll) {
         pillAll.style.background = '#FFFFFF';
@@ -795,6 +902,9 @@ block content
       } else if (status === 'hidden' && pillHid) {
         pillHid.style.background = '#FFFFFF';
         pillHid.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+      } else if (status === 'trash' && pillTrash) {
+        pillTrash.style.background = '#FEE2E2';
+        pillTrash.style.boxShadow = '0 1px 2px rgba(220, 38, 38, 0.15)';
       }
 
       filterCategories();
@@ -1155,21 +1265,234 @@ block content
     }
 
     // 8. Delete Category with Safety Warning Check
-    async function deleteCategory(id, name, itemCount) {
-      let confirmMsg = `Bạn có chắc chắn muốn xóa danh mục "${name}" không?`;
-      if (itemCount > 0) {
-        confirmMsg = `⚠️ CẢNH BÁO: Danh mục "${name}" hiện đang có ${itemCount} mẫu sản phẩm trong kho!\n\nNếu xóa danh mục này, các sản phẩm sẽ bị mất nhóm phân loại trên website.\n\nBạn có chắc chắn VẪN MUỐN XÓA danh mục này không?`;
+    function transformCatRowToTrashMode(row, id, name) {
+      if (!row) return;
+      row.dataset.isDeleted = 'true';
+      row.classList.add('trash-row');
+      row.style.background = '#FFF5F5';
+      row.style.borderBottom = '1px solid #FECACA';
+
+      const nameEl = row.querySelector('.cat-name-text');
+      if (nameEl) {
+        nameEl.style.color = '#94A3B8';
+        nameEl.style.textDecoration = 'line-through';
       }
 
-      if (!confirm(confirmMsg)) return;
+      // Status cell (cell 4)
+      if (row.cells[4]) {
+        row.cells[4].innerHTML = `
+          <span style="background: #FEE2E2; color: #991B1B; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; border: 1px solid #FECACA; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+            Trong Thùng Rác
+          </span>
+        `;
+      }
+
+      // Action cell (cell 5)
+      if (row.cells[5]) {
+        row.cells[5].innerHTML = `
+          <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;">
+            <button class="btn btn-sm" type="button" title="Khôi phục danh mục" onclick="restoreCategory('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;">
+              <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
+              Khôi phục
+            </button>
+            <button class="btn btn-sm" type="button" title="Xóa vĩnh viễn khỏi MongoDB Atlas" onclick="permanentDeleteCategory('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+              Xóa vĩnh viễn
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updatePillCounts();
+    }
+
+    function transformCatRowToActiveMode(row, id, name, cat = {}) {
+      if (!row) return;
+      row.dataset.isDeleted = 'false';
+      row.classList.remove('trash-row');
+      row.style.background = '#FFFFFF';
+      row.style.borderBottom = '1px solid #F1F5F9';
+
+      const nameEl = row.querySelector('.cat-name-text');
+      if (nameEl) {
+        nameEl.style.color = '#0F172A';
+        nameEl.style.textDecoration = 'none';
+      }
+
+      // Status cell
+      if (row.cells[4]) {
+        const isHidden = cat.isHidden || false;
+        row.cells[4].innerHTML = `
+          <button class="btn-toggle-status" type="button" id="btn-vis-${id}" onclick="toggleCategoryVisibility('${id}')" style="${isHidden ? 'border: 1.5px solid #FCD34D; background: #FFFBEB; color: #B45309; padding: 6px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;' : 'border: 1.5px solid #A7F3D0; background: #ECFDF5; color: #047857; padding: 6px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;'}">
+            <i data-lucide="${isHidden ? 'eye-off' : 'eye'}" style="width: 14px; height: 14px; color: ${isHidden ? '#D97706' : '#059669'};"></i>
+            <span class="status-text">${isHidden ? 'Đã Ẩn' : 'Mở Bán'}</span>
+          </button>
+        `;
+      }
+
+      // Action cell
+      if (row.cells[5]) {
+        row.cells[5].innerHTML = `
+          <div class="actions-group" style="display: inline-flex; align-items: center; gap: 8px; justify-content: center;">
+            <button class="btn btn-sm" type="button" title="Chỉnh sửa danh mục" onclick="openEditCategoryModalById('${id}')" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #1D4ED8; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+              <i data-lucide="edit-3" style="width: 13px; height: 13px; color: #2563EB;"></i> Sửa
+            </button>
+            <button class="btn btn-sm" type="button" title="Xóa danh mục này" onclick="deleteCategory('${id}', '${name.replace(/'/g, "\\'")}', ${cat.itemCount || 0})" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px; color: #DC2626;"></i> Xóa
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updatePillCounts();
+    }
+
+    function updatePillCounts() {
+      const rows = document.querySelectorAll('#categoriesTableBody tr.category-row');
+      const activeRows = Array.from(rows).filter(r => r.dataset.isDeleted !== 'true');
+      const trashRows = Array.from(rows).filter(r => r.dataset.isDeleted === 'true');
+      const visibleRows = activeRows.filter(r => r.dataset.hidden !== 'true');
+      const hiddenRows = activeRows.filter(r => r.dataset.hidden === 'true');
+
+      const pillCountAll = document.getElementById('pillCountAll');
+      const pillCountVis = document.getElementById('pillCountVisible');
+      const pillCountHid = document.getElementById('pillCountHidden');
+      const pillCountTrash = document.getElementById('pillCountTrash');
+
+      if (pillCountAll) pillCountAll.textContent = activeRows.length;
+      if (pillCountVis) pillCountVis.textContent = visibleRows.length;
+      if (pillCountHid) pillCountHid.textContent = hiddenRows.length;
+      if (pillCountTrash) pillCountTrash.textContent = trashRows.length;
+    }
+
+    async function deleteCategory(id, name, itemCount) {
+      if (itemCount > 0) {
+        if (typeof showAdminAlert === 'function') {
+          await showAdminAlert({
+            title: 'Không Thể Xóa Danh Mục!',
+            type: 'danger',
+            icon: 'shield-alert',
+            itemLabel: 'DANH MỤC PHỤ KIỆN',
+            itemName: name,
+            badgeText: `${itemCount} mẫu sản phẩm`,
+            badgeType: 'info',
+            badgeIcon: 'package',
+            message: `Danh mục này hiện đang chứa ${itemCount} mẫu sản phẩm. Để đảm bảo an toàn dữ liệu và tránh làm hỏng bộ lọc sản phẩm trên website, hệ thống không cho phép xóa danh mục này.`,
+            tips: `Bạn có thể bấm nút <strong>"Mở Bán"</strong> để chuyển sang trạng thái <strong>"Tạm Ẩn"</strong> khỏi website khách, hoặc chuyển các sản phẩm sang danh mục khác trước khi xóa.`,
+            buttonText: 'Đã Hiểu',
+            secondaryButton: {
+              text: 'Tạm Ẩn Ngay',
+              onClick: () => toggleCategoryVisibility(id)
+            }
+          });
+        } else {
+          alert(`Không thể xóa danh mục "${name}" vì đang chứa ${itemCount} mẫu sản phẩm.`);
+        }
+        return;
+      }
+
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        confirmed = await showAdminConfirm({
+          title: 'Chuyển Vào Thùng Rác',
+          type: 'warning',
+          icon: 'trash-2',
+          itemLabel: 'DANH MỤC TRỐNG',
+          itemName: name,
+          badgeText: '0 sản phẩm',
+          badgeType: 'info',
+          badgeIcon: 'check-circle-2',
+          message: `Bạn có chắc chắn muốn chuyển danh mục <strong>"${name}"</strong> vào Thùng Rác không?`,
+          tips: 'Danh mục sẽ được lưu trữ an toàn trong Thùng Rác, bạn có thể Khôi Phục bất cứ lúc nào.',
+          confirmText: 'Chuyển vào Thùng Rác',
+          cancelText: 'Giữ lại',
+          confirmButtonClass: 'admin-dialog-btn-warning'
+        });
+      } else {
+        confirmed = confirm(`Bạn có chắc chắn muốn chuyển danh mục "${name}" vào Thùng Rác không?`);
+      }
+      if (!confirmed) return;
 
       try {
-        showToast('Đang xóa danh mục...', 'info');
+        showToast('Đang chuyển vào Thùng Rác...', 'info');
         const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
         const data = await res.json();
 
         if (data.success) {
-          showToast(data.message || 'Đã xóa danh mục thành công!', 'success');
+          showToast(data.message || 'Đã chuyển vào Thùng Rác thành công!', 'success');
+          const row = document.getElementById(`cat-row-${id}`);
+          if (row) {
+            transformCatRowToTrashMode(row, id, name);
+            filterCategories();
+          }
+        } else {
+          if (typeof showAdminAlert === 'function') {
+            await showAdminAlert({
+              title: 'Không Thể Xóa',
+              type: 'danger',
+              itemName: name,
+              message: data.message || 'Lỗi khi xóa danh mục'
+            });
+          } else {
+            showToast(data.message || 'Lỗi khi xóa danh mục', 'error');
+          }
+        }
+      } catch (err) {
+        showToast('Có lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function restoreCategory(id, name) {
+      try {
+        showToast('Đang khôi phục danh mục...', 'info');
+        const res = await fetch(`/api/categories/${id}/restore`, { method: 'PATCH' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã khôi phục danh mục thành công!', 'success');
+          const row = document.getElementById(`cat-row-${id}`);
+          if (row) {
+            transformCatRowToActiveMode(row, id, name, data.category || {});
+            filterCategories();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function permanentDeleteCategory(id, name) {
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        confirmed = await showAdminConfirm({
+          title: 'Xóa Vĩnh Viễn Danh Mục',
+          type: 'danger',
+          icon: 'trash-2',
+          itemLabel: 'THÙNG RÁC',
+          itemName: name,
+          badgeText: 'XÓA TRIỆT ĐỂ',
+          badgeType: 'danger',
+          message: `Bạn có chắc chắn muốn <strong style="color: #DC2626;">XÓA VĨNH VIỄN</strong> danh mục <strong>"${name}"</strong> khỏi cơ sở dữ liệu MongoDB Atlas không?`,
+          tips: 'Hành động này sẽ xóa dữ liệu vĩnh viễn và KHÔNG THỂ HOÀN TÁC!',
+          confirmText: 'Xóa Vĩnh Viễn',
+          cancelText: 'Hủy bỏ',
+          confirmButtonClass: 'admin-dialog-btn-danger'
+        });
+      } else {
+        confirmed = confirm(`CẢNH BÁO NGUY HIỂM: Bạn có chắc chắn muốn XÓA VĨNH VIỄN danh mục "${name}" khỏi cơ sở dữ liệu MongoDB Atlas?\n\nHành động này KHÔNG THỂ HOÀN TÁC!`);
+      }
+      if (!confirmed) return;
+
+      try {
+        showToast('Đang xóa vĩnh viễn...', 'info');
+        const res = await fetch(`/api/categories/${id}?permanent=true`, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã xóa vĩnh viễn danh mục!', 'success');
           const row = document.getElementById(`cat-row-${id}`);
           if (row) {
             row.style.transition = 'all 0.3s ease';
@@ -1177,17 +1500,61 @@ block content
             row.style.transform = 'translateX(20px)';
             setTimeout(() => {
               row.remove();
-              updateHeaderStats();
+              updatePillCounts();
               filterCategories();
             }, 300);
-          } else {
-            setTimeout(() => location.reload(), 600);
           }
         } else {
-          showToast(data.message || 'Lỗi khi xóa danh mục', 'error');
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn', 'error');
         }
       } catch (err) {
-        showToast('Có lỗi kết nối máy chủ', 'error');
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function emptyTrashConfirm() {
+      const rows = document.querySelectorAll('#categoriesTableBody tr.category-row[data-is-deleted="true"]');
+      if (rows.length === 0) {
+        showToast('Thùng rác hiện đang trống!', 'info');
+        return;
+      }
+
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        confirmed = await showAdminConfirm({
+          title: 'Dọn Sạch Thùng Rác',
+          type: 'danger',
+          icon: 'trash-2',
+          itemLabel: 'THÙNG RÁC DANH MỤC',
+          itemName: `${rows.length} danh mục đã xóa`,
+          badgeText: `${rows.length} mục`,
+          badgeType: 'danger',
+          message: `Toàn bộ <strong>${rows.length} danh mục</strong> trong Thùng Rác sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu MongoDB Atlas!`,
+          tips: 'Hành động này KHÔNG THỂ HOÀN TÁC. Vui lòng kiểm tra kỹ trước khi dọn sạch.',
+          confirmText: 'Dọn Sạch Vĩnh Viễn',
+          cancelText: 'Hủy bỏ',
+          confirmButtonClass: 'admin-dialog-btn-danger'
+        });
+      } else {
+        confirmed = confirm(`CẢNH BÁO: Bạn có chắc chắn muốn DỌN SẠCH THÙNG RÁC?\n\nToàn bộ ${rows.length} danh mục trong Thùng Rác sẽ bị XÓA VĨNH VIỄN khỏi MongoDB Atlas!`);
+      }
+      if (!confirmed) return;
+
+      try {
+        showToast('Đang dọn sạch thùng rác...', 'info');
+        const res = await fetch('/api/categories/trash/empty', { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch thùng rác!', 'success');
+          rows.forEach(r => r.remove());
+          updatePillCounts();
+          filterCategories();
+        } else {
+          showToast(data.message || 'Lỗi khi dọn thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
       }
     }
 

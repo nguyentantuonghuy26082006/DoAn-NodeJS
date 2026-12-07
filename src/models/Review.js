@@ -1,23 +1,48 @@
 const mongoose = require('mongoose');
 
 const reviewSchema = new mongoose.Schema({
+  id: {
+    type: String,
+    index: true
+  },
   product: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,
     ref: 'Product',
     required: true
   },
+  productId: {
+    type: String,
+    index: true
+  },
+  productName: {
+    type: String,
+    default: ''
+  },
+  productSlug: {
+    type: String,
+    default: ''
+  },
+  productImage: {
+    type: String,
+    default: ''
+  },
   user: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,
     ref: 'User',
-    required: true
+    default: null
+  },
+  userId: {
+    type: String,
+    default: null
   },
   userName: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   userAvatar: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'
+    default: ''
   },
   rating: {
     type: Number,
@@ -27,11 +52,33 @@ const reviewSchema = new mongoose.Schema({
   },
   comment: {
     type: String,
-    required: [true, 'Nội dung đánh giá không được để trống']
+    required: [true, 'Nội dung đánh giá không được để trống'],
+    trim: true
   },
+  tags: [{
+    type: String
+  }],
   isVerified: {
     type: Boolean,
-    default: true
+    default: false
+  },
+  isHidden: {
+    type: Boolean,
+    default: false
+  },
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  deletedAt: {
+    type: Date,
+    default: null
+  },
+  adminReply: {
+    comment: { type: String, default: '' },
+    repliedAt: { type: Date },
+    adminName: { type: String, default: 'Atelier Support' }
   },
   createdAt: {
     type: Date,

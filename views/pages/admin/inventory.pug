@@ -1,0 +1,677 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    include ../../partials/admin-sidebar
+
+    main.admin-content(style="padding: 28px 36px 60px; min-width: 0; background: #F8FAFC;")
+      .admin-page-header(style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            a(href="/admin/products", style="color: inherit; text-decoration: none; font-weight: 600;") Quản Lý Sản Phẩm
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Lịch Sử Biến Động Tồn Kho
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="history", style="width: 26px; height: 26px; color: #C5A059;")
+            | Lịch Sử Biến Động Tồn Kho
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 6px 0 0;")
+            | Theo dõi đầy đủ tồn trước → sau, chênh lệch, lý do, thời điểm, mã đơn hàng và biến thể màu/size cho từng lần nhập kho, giữ hàng hoặc tự động hoàn kho.
+        div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+          a(href="/admin/products", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #334155; font-weight: 700; font-size: 0.83rem; text-decoration: none;")
+            i(data-lucide="arrow-left", style="width: 15px; height: 15px;")
+            span Quản lý sản phẩm
+          if canAdjustStock
+            button#btnScanExpired(type="button", onclick="scanExpiredOrdersNow()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #FDE68A; background: #FFFBEB; color: #B45309; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
+              i(data-lucide="clock", style="width: 15px; height: 15px;")
+              span Quét đơn hết hạn
+          button#btnExportInvCsv(type="button", onclick="exportInventoryCsv()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #0F172A; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
+            i(data-lucide="download", style="width: 15px; height: 15px;")
+            span Xuất CSV
+          if canAdjustStock
+            button(type="button", onclick="openAdjustStockModal()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
+              i(data-lucide="plus", style="width: 15px; height: 15px; color: #C5A059;")
+              span Nhập / Điều Chỉnh Kho
+
+      //- 4 KPI Cards
+      - const st = stats || { totalMovements: 0, totalInQty: 0, totalOutQty: 0, expiredReleaseCount: 0, expiredReleaseQty: 0, cancelReleaseCount: 0, reserveCount: 0 }
+      .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px;")
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #0F172A; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Tổng Lượt Biến Động
+          #kpiInvTotal(style="font-size: 1.55rem; font-weight: 800; color: #0F172A; margin-top: 6px; font-variant-numeric: tabular-nums;")= st.totalMovements
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Ghi nhận theo từng màu / size
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #059669; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #047857; text-transform: uppercase;") Tổng Nhập / Hoàn Kho (+)
+          #kpiInvInQty(style="font-size: 1.55rem; font-weight: 800; color: #059669; margin-top: 6px; font-variant-numeric: tabular-nums;")= `+${st.totalInQty} chiếc`
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Khởi tạo, nhập kho, hoàn đơn hủy &amp; hết hạn
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #2563EB; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #1D4ED8; text-transform: uppercase;") Tổng Giữ Hàng / Xuất (-)
+          #kpiInvOutQty(style="font-size: 1.55rem; font-weight: 800; color: #2563EB; margin-top: 6px; font-variant-numeric: tabular-nums;")= `-${st.totalOutQty} chiếc`
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Trừ tồn khi tạo đơn &amp; xuất kiểm kê
+        .kpi-card(role="button", tabindex="0", onclick="quickFilterExpiredReleases()", title="Bấm để lọc nhanh các đơn hết hạn đã tự hoàn hàng về kho", style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #D97706; border-radius: 10px; padding: 18px 20px; cursor: pointer;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #B45309; text-transform: uppercase;") Đơn Hết Hạn Hoàn Kho
+          #kpiInvExpired(style="font-size: 1.55rem; font-weight: 800; color: #D97706; margin-top: 6px; font-variant-numeric: tabular-nums;")= `${st.expiredReleaseCount} lượt (+${st.expiredReleaseQty})`
+          div(style="font-size: 0.73rem; color: #92400E; margin-top: 4px; font-weight: 600;") Bấm để xem chi tiết đơn hết hạn &rarr;
+
+      //- Selected Product Context Bar (shown when filtered to a single product)
+      #invProductContextBar(style="display: none; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 12px 18px; margin-bottom: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;")
+
+      //- Filters Card
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 14px;")
+        .status-filter-pills(style="display: flex; gap: 6px; flex-wrap: wrap;")
+          button.inv-filter-pill.active(type="button", data-type="", onclick="setMovementFilter(this, '')") Tất cả
+          button.inv-filter-pill(type="button", data-type="stock_in", onclick="setMovementFilter(this, 'stock_in')") Nhập kho (+)
+          button.inv-filter-pill(type="button", data-type="stock_out", onclick="setMovementFilter(this, 'stock_out')") Xuất kho (-)
+          button.inv-filter-pill(type="button", data-type="manual_adjustment", onclick="setMovementFilter(this, 'manual_adjustment')") Kiểm kê
+          button.inv-filter-pill(type="button", data-type="order_reserve", onclick="setMovementFilter(this, 'order_reserve')") Giữ hàng cho đơn (-)
+          button.inv-filter-pill(type="button", data-type="order_expired_release", onclick="setMovementFilter(this, 'order_expired_release')") Đơn hết hạn hoàn kho (+)
+          button.inv-filter-pill(type="button", data-type="order_cancelled_release", onclick="setMovementFilter(this, 'order_cancelled_release')") Đơn hủy hoàn kho (+)
+          button.inv-filter-pill(type="button", data-type="initial_stock", onclick="setMovementFilter(this, 'initial_stock')") Khởi tạo SP
+
+        div(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end;")
+          div
+            label(for="invFilterProduct", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Sản phẩm
+            select#invFilterProduct(onchange="onFilterProductChange()", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              option(value="") Tất cả sản phẩm
+              each p in (products || [])
+                option(value=p.id, selected=(query && query.productId === p.id))= `${p.name} (Tồn: ${p.stock})`
+          div
+            label(for="invFilterVariant", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Biến thể Màu / Size
+            select#invFilterVariant(onchange="loadInventoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              option(value="") Tất cả biến thể / size
+          div
+            label(for="invFilterDateFrom", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Từ ngày
+            input#invFilterDateFrom(type="date", value=(query && query.dateFrom) || '', onchange="loadInventoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+          div
+            label(for="invFilterDateTo", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Đến ngày
+            input#invFilterDateTo(type="date", value=(query && query.dateTo) || '', onchange="loadInventoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+          div(style="grid-column: span 2;")
+            label(for="invFilterSearch", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Tìm kiếm nhanh
+            div(style="display: flex; gap: 8px;")
+              input#invFilterSearch(type="text", value=(query && query.search) || '', placeholder="Nhập mã đơn (ORD-...), tên SP, biến thể, lý do, người thao tác...", onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadInventoryLogs(1); }", style="flex: 1; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              button.btn(type="button", onclick="loadInventoryLogs(1)", style="height: 38px; padding: 0 16px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.83rem; cursor: pointer;") Lọc
+              button.btn(type="button", onclick="resetInventoryFilters()", title="Xóa bộ lọc", style="height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-weight: 700; font-size: 0.83rem; cursor: pointer;") Đặt lại
+
+      //- Ledger Table
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden;")
+        .table-responsive
+          table.data-table(style="width: 100%; border-collapse: collapse;")
+            thead
+              tr(style="background: #F8FAFC; border-bottom: 1px solid var(--border-subtle);")
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Thời Điểm
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Sản Phẩm &amp; Biến Thể
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Loại Biến Động
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Trước &rarr; Sau
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Đơn / Chứng Từ
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Lý Do &amp; Người Thực Hiện
+            tbody#invLogsTbody
+              tr
+                td(colspan="6", style="text-align: center; padding: 36px; color: #64748B;") Đang tải nhật ký biến động tồn kho...
+        #invPagination(style="padding: 14px 20px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;")
+
+      //- Modal: Manual Stock Adjustment / Stock-In / Stock-Out
+      #adjustStockModal(style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.56); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px;")
+        .modal-card(style="background: #FFF; border-radius: 14px; width: 100%; max-width: 560px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);")
+          .modal-head(style="padding: 16px 22px; background: #0F172A; color: #FFF; display: flex; justify-content: space-between; align-items: center;")
+            strong(style="font-size: 1rem;") Nhập / Điều Chỉnh Tồn Kho Theo Biến Thể
+            button(type="button", onclick="closeAdjustStockModal()", style="background: rgba(255,255,255,0.14); color: #FFF; border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 1.1rem;") &times;
+          form#adjustStockForm(onsubmit="submitAdjustStock(event)", style="padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;")
+            div
+              label(for="adjProductSelect", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") 1. Sản phẩm *
+              select#adjProductSelect(required, onchange="onAdjustProductChange()", style="width: 100%; height: 40px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; background: #FFF;")
+                option(value="") -- Chọn sản phẩm --
+                each p in (products || [])
+                  option(value=p.id)= `${p.name} (Tổng tồn: ${p.stock})`
+
+            div
+              label(for="adjSkuSelect", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") 2. Biến thể Màu / Size *
+              select#adjSkuSelect(required, onchange="updateAdjustPreview()", style="width: 100%; height: 40px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; background: #FFF;")
+                option(value="") -- Chọn sản phẩm trước --
+
+            div(style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;")
+              div
+                label(for="adjModeSelect", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") 3. Nghiệp vụ *
+                select#adjModeSelect(onchange="onAdjustModeChange()", style="width: 100%; height: 40px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; background: #FFF;")
+                  option(value="stock_in") Nhập hàng vào kho (+)
+                  option(value="stock_out") Xuất kho thủ công (-)
+                  option(value="manual_adjustment") Kiểm kê chốt tồn mới (=)
+              div
+                label#adjQtyLabel(for="adjQtyInput", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") Số lượng nhập (+) *
+                input#adjQtyInput(type="number", min="1", value="10", required, oninput="updateAdjustPreview()", style="width: 100%; height: 40px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.9rem; font-weight: 700; background: #FFF;")
+
+            #adjPreviewBox(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 9px; padding: 10px 14px; font-size: 0.82rem; color: #334155; display: flex; justify-content: space-between; align-items: center; gap: 10px;")
+              span Chọn biến thể để xem trước tồn trước &rarr; sau.
+
+            div
+              label(for="adjReferenceInput", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") Mã phiếu nhập / chứng từ (Tùy chọn)
+              input#adjReferenceInput(type="text", maxlength="64", placeholder="VD: PN-2026-001, KK-T12...", style="width: 100%; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; font-family: monospace; background: #FFF;")
+
+            div
+              label(for="adjReasonInput", style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 5px;") 4. Lý do biến động *
+              input#adjReasonInput(type="text", minlength="3", maxlength="400", required, placeholder="VD: Nhập bổ sung lô hàng tháng 12, kiểm kê chênh lệch kho...", style="width: 100%; height: 40px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.84rem; background: #FFF;")
+              div(style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px;")
+                button(type="button", onclick="document.getElementById('adjReasonInput').value='Nhập bổ sung lô hàng mới về kho ATELIER.'", style="font-size: 0.72rem; padding: 3px 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; cursor: pointer;") Nhập bổ sung lô mới
+                button(type="button", onclick="document.getElementById('adjReasonInput').value='Kiểm kê đối soát tồn kho thực tế tại cửa hàng.'", style="font-size: 0.72rem; padding: 3px 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; cursor: pointer;") Kiểm kê định kỳ
+                button(type="button", onclick="document.getElementById('adjReasonInput').value='Xuất kho mẫu trưng bày / kiểm định chất lượng.'", style="font-size: 0.72rem; padding: 3px 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; cursor: pointer;") Xuất trưng bày
+
+            div(style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid #E2E8F0;")
+              button(type="button", onclick="closeAdjustStockModal()", style="padding: 9px 16px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #334155; font-weight: 700; font-size: 0.84rem; cursor: pointer;") Hủy
+              button#btnSubmitAdjust(type="submit", style="padding: 9px 18px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.84rem; cursor: pointer;") Lưu Biến Động Kho
+
+  style.
+    .inv-filter-pill {
+      padding: 6px 13px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .inv-filter-pill.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+  script.
+    const INITIAL_LOGS = !{JSON.stringify(logs || []).replace(/</g, '\\u003c')};
+    const INITIAL_STATS = !{JSON.stringify(stats || {}).replace(/</g, '\\u003c')};
+    const INITIAL_PAGINATION = !{JSON.stringify(pagination || { page: 1, totalPages: 1, totalItems: 0 }).replace(/</g, '\\u003c')};
+    let PRODUCTS_CATALOG = !{JSON.stringify(products || []).replace(/</g, '\\u003c')};
+    let currentMovementType = !{JSON.stringify((query && query.movementType) || '').replace(/</g, '\\u003c')};
+    let currentPage = Number((INITIAL_PAGINATION && INITIAL_PAGINATION.page) || 1);
+    let adjustModalSkus = [];
+
+    function esc(v) {
+      return String(v || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    }
+
+    function notify(msg, type) {
+      if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+      else alert(msg);
+    }
+
+    function populateFilterVariants(productId, selectedKey = '') {
+      const sel = document.getElementById('invFilterVariant');
+      if (!sel) return;
+      const prod = PRODUCTS_CATALOG.find(p => p.id === productId);
+      if (!prod || !Array.isArray(prod.skus) || prod.skus.length <= 1) {
+        sel.innerHTML = '<option value="">Tất cả biến thể / size</option>';
+        return;
+      }
+      sel.innerHTML = ['<option value="">Tất cả biến thể / size</option>']
+        .concat(
+          prod.skus.map(s => {
+            const val = s.variantId || s.sizeName || '';
+            const selected = selectedKey && val === selectedKey ? 'selected' : '';
+            return `<option value="${esc(val)}" ${selected}>${esc(s.label)} (Còn ${Number(s.stock) || 0})</option>`;
+          })
+        )
+        .join('');
+    }
+
+    function syncProductCatalogUI(nextProducts) {
+      if (!Array.isArray(nextProducts)) return;
+      PRODUCTS_CATALOG = nextProducts;
+
+      const filterSel = document.getElementById('invFilterProduct');
+      const filterVarSel = document.getElementById('invFilterVariant');
+      const adjSel = document.getElementById('adjProductSelect');
+
+      const prevFilterPid = filterSel ? (filterSel.value || '') : '';
+      const prevVarKey = filterVarSel ? (filterVarSel.value || '') : '';
+      const prevAdjPid = adjSel ? (adjSel.value || '') : '';
+
+      if (filterSel) {
+        filterSel.innerHTML = ['<option value="">Tất cả sản phẩm</option>']
+          .concat(
+            PRODUCTS_CATALOG.map(p => {
+              const stockVal = Math.max(0, Math.round(Number(p.stock) || 0));
+              return `<option value="${esc(p.id)}">${esc(p.name)} (Tồn: ${stockVal})</option>`;
+            })
+          )
+          .join('');
+        if (prevFilterPid && PRODUCTS_CATALOG.some(p => p.id === prevFilterPid)) {
+          filterSel.value = prevFilterPid;
+        }
+      }
+
+      if (adjSel) {
+        adjSel.innerHTML = ['<option value="">-- Chọn sản phẩm --</option>']
+          .concat(
+            PRODUCTS_CATALOG.map(p => {
+              const stockVal = Math.max(0, Math.round(Number(p.stock) || 0));
+              return `<option value="${esc(p.id)}">${esc(p.name)} (Tổng tồn: ${stockVal})</option>`;
+            })
+          )
+          .join('');
+        if (prevAdjPid && PRODUCTS_CATALOG.some(p => p.id === prevAdjPid)) {
+          adjSel.value = prevAdjPid;
+        }
+      }
+
+      populateFilterVariants(filterSel ? (filterSel.value || '') : '', prevVarKey);
+      renderSelectedProductContext();
+    }
+
+    function renderSelectedProductContext() {
+      const bar = document.getElementById('invProductContextBar');
+      const filterSel = document.getElementById('invFilterProduct');
+      if (!bar || !filterSel) return;
+      const pid = filterSel.value || '';
+      const prod = pid ? PRODUCTS_CATALOG.find(p => p.id === pid) : null;
+      if (!prod) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      const stockVal = Math.max(0, Math.round(Number(prod.stock) || 0));
+      bar.style.display = 'flex';
+      bar.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span style="font-size: 0.78rem; font-weight: 700; color: #92400E;">Đang xem lịch sử sản phẩm:</span>
+          <strong style="font-size: 0.9rem; color: #0F172A;">${esc(prod.name)}</strong>
+          <span style="display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: #FFF; border: 1px solid #FCD34D; font-size: 0.75rem; font-weight: 800; color: ${stockVal <= 0 ? '#991B1B' : (stockVal <= 10 ? '#B45309' : '#047857')};">Tồn hiện tại: ${stockVal} chiếc</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <a href="/admin/products/edit/${encodeURIComponent(prod.id)}" style="font-size: 0.78rem; font-weight: 700; color: #0F172A; text-decoration: none; padding: 5px 10px; border-radius: 7px; border: 1px solid #CBD5E1; background: #FFF;">Mở trang sản phẩm &rarr;</a>
+          <button type="button" onclick="resetInventoryFilters()" style="font-size: 0.78rem; font-weight: 700; color: #92400E; background: transparent; border: 1px solid #F59E0B; padding: 5px 10px; border-radius: 7px; cursor: pointer;">Xem tất cả sản phẩm</button>
+        </div>
+      `;
+    }
+
+    function applySingleProductStockUpdate(product, skus) {
+      if (!product || !product.id) return;
+      const nextStock = Math.max(0, Math.round(Number(product.stock) || 0));
+      let matched = false;
+      const updated = PRODUCTS_CATALOG.map(p => {
+        if (p.id !== product.id) return p;
+        matched = true;
+        return {
+          ...p,
+          name: product.name || p.name,
+          stock: nextStock,
+          hasVariants: typeof product.hasVariants === 'boolean' ? product.hasVariants : p.hasVariants,
+          hasSizes: typeof product.hasSizes === 'boolean' ? product.hasSizes : p.hasSizes,
+          skus: Array.isArray(skus) ? skus : p.skus
+        };
+      });
+      if (!matched) {
+        updated.push({
+          id: product.id,
+          name: product.name || '',
+          slug: product.slug || '',
+          stock: nextStock,
+          hasVariants: Boolean(product.hasVariants),
+          hasSizes: Boolean(product.hasSizes),
+          skus: Array.isArray(skus) ? skus : []
+        });
+      }
+      syncProductCatalogUI(updated);
+    }
+
+    function syncProductFilterUrl(productId) {
+      if (!window.history || typeof window.history.replaceState !== 'function') return;
+      const url = new URL(window.location.href);
+      if (productId) url.searchParams.set('productId', productId);
+      else url.searchParams.delete('productId');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+
+    function onFilterProductChange() {
+      const pid = (document.getElementById('invFilterProduct') || {}).value || '';
+      populateFilterVariants(pid, '');
+      renderSelectedProductContext();
+      syncProductFilterUrl(pid);
+      loadInventoryLogs(1);
+    }
+
+    function setMovementFilter(btn, type) {
+      currentMovementType = type || '';
+      document.querySelectorAll('.inv-filter-pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadInventoryLogs(1);
+    }
+
+    function quickFilterExpiredReleases() {
+      const targetBtn = document.querySelector('.inv-filter-pill[data-type="order_expired_release"]');
+      setMovementFilter(targetBtn, 'order_expired_release');
+    }
+
+    function resetInventoryFilters() {
+      const pidEl = document.getElementById('invFilterProduct');
+      const fromEl = document.getElementById('invFilterDateFrom');
+      const toEl = document.getElementById('invFilterDateTo');
+      const searchEl = document.getElementById('invFilterSearch');
+      if (pidEl) pidEl.value = '';
+      if (fromEl) fromEl.value = '';
+      if (toEl) toEl.value = '';
+      if (searchEl) searchEl.value = '';
+      populateFilterVariants('', '');
+      renderSelectedProductContext();
+      syncProductFilterUrl('');
+      const allBtn = document.querySelector('.inv-filter-pill[data-type=""]');
+      setMovementFilter(allBtn, '');
+    }
+
+    function buildFilterQueryParams(page = 1) {
+      return new URLSearchParams({
+        productId: (document.getElementById('invFilterProduct') || {}).value || '',
+        variantKey: (document.getElementById('invFilterVariant') || {}).value || '',
+        movementType: currentMovementType || '',
+        dateFrom: (document.getElementById('invFilterDateFrom') || {}).value || '',
+        dateTo: (document.getElementById('invFilterDateTo') || {}).value || '',
+        search: ((document.getElementById('invFilterSearch') || {}).value || '').trim(),
+        page: String(page || 1),
+        limit: '30'
+      });
+    }
+
+    function exportInventoryCsv() {
+      const qs = buildFilterQueryParams(1);
+      qs.delete('page');
+      qs.delete('limit');
+      window.location.href = `/api/inventory/export?${qs.toString()}`;
+    }
+
+    function renderStats(s) {
+      if (!s) return;
+      document.getElementById('kpiInvTotal').textContent = String(Number(s.totalMovements) || 0);
+      document.getElementById('kpiInvInQty').textContent = `+${Number(s.totalInQty) || 0} chiếc`;
+      document.getElementById('kpiInvOutQty').textContent = `-${Number(s.totalOutQty) || 0} chiếc`;
+      document.getElementById('kpiInvExpired').textContent = `${Number(s.expiredReleaseCount) || 0} lượt (+${Number(s.expiredReleaseQty) || 0})`;
+    }
+
+    function renderTable(rows, pagination) {
+      const tbody = document.getElementById('invLogsTbody');
+      const pagEl = document.getElementById('invPagination');
+      if (!rows || !rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:42px;color:#64748B;">Không có biến động tồn kho nào phù hợp bộ lọc.</td></tr>';
+      } else {
+        tbody.innerHTML = rows.map(r => {
+          const deltaNum = Number(r.delta) || 0;
+          const deltaStr = deltaNum > 0 ? `+${deltaNum}` : String(deltaNum);
+          const deltaColor = deltaNum > 0 ? '#059669' : '#DC2626';
+          const deltaBg = deltaNum > 0 ? '#ECFDF5' : '#FEE2E2';
+          const scopeLabel = r.stockScope === 'variant' ? 'Biến thể' : (r.stockScope === 'size' ? 'Size' : 'Đơn chiếc');
+          const refHtml = r.orderCode
+            ? `<a href="/admin/orders?search=${encodeURIComponent(r.orderCode)}" style="display:inline-flex;align-items:center;gap:4px;font-family:monospace;font-weight:800;font-size:0.84rem;color:#2563EB;text-decoration:none;">${esc(r.orderCode)}</a>`
+            : (r.referenceCode ? `<span style="font-family:monospace;font-size:0.8rem;color:#334155;font-weight:700;">${esc(r.referenceCode)}</span>` : '<span style="color:#94A3B8;font-size:0.78rem;">—</span>');
+
+          return `
+            <tr style="border-bottom: 1px solid #F1F5F9;">
+              <td style="padding: 13px 16px; white-space: nowrap; vertical-align: top;">
+                <div style="font-size: 0.81rem; font-weight: 700; color: #0F172A; font-variant-numeric: tabular-nums;">${fmtDate(r.createdAt)}</div>
+                <div style="font-size: 0.7rem; color: #94A3B8; font-family: monospace; margin-top: 2px;">${esc(r.id)}</div>
+              </td>
+              <td style="padding: 13px 16px; vertical-align: top;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <img src="${esc(r.productImage || '/images/placeholder-accessory.svg')}" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';" style="width: 38px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #E2E8F0; flex-shrink: 0;">
+                  <div style="min-width: 0;">
+                    <a href="/admin/products/edit/${encodeURIComponent(r.productId)}" style="font-weight: 700; font-size: 0.84rem; color: #0F172A; text-decoration: none; display: block;">${esc(r.productName)}</a>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;">
+                      <span style="background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0; font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 5px;">${esc(scopeLabel)}: ${esc(r.variantLabel || 'Mặc định')}</span>
+                      ${r.variantSku ? `<span style="font-size: 0.7rem; color: #64748B; font-family: monospace;">SKU: ${esc(r.variantSku)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td style="padding: 13px 16px; vertical-align: top; white-space: nowrap;">
+                <span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; background: ${esc(r.badgeBg || '#F1F5F9')}; color: ${esc(r.badgeColor || '#334155')}; border: 1px solid ${esc(r.badgeBorder || '#CBD5E1')};">${esc(r.movementLabel)}</span>
+              </td>
+              <td style="padding: 13px 16px; vertical-align: top; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span style="font-weight: 700; color: #64748B;">${Number(r.quantityBefore)}</span>
+                  <span style="color: #94A3B8;">&rarr;</span>
+                  <span style="font-weight: 800; color: #0F172A; font-size: 0.92rem;">${Number(r.quantityAfter)}</span>
+                  <span style="background: ${deltaBg}; color: ${deltaColor}; font-weight: 800; font-size: 0.75rem; padding: 2px 7px; border-radius: 6px;">${esc(deltaStr)}</span>
+                </div>
+                <div style="font-size: 0.71rem; color: #64748B; margin-top: 3px;">Tổng SP: ${Number(r.productStockBefore)} &rarr; ${Number(r.productStockAfter)}</div>
+              </td>
+              <td style="padding: 13px 16px; vertical-align: top; white-space: nowrap;">
+                ${refHtml}
+              </td>
+              <td style="padding: 13px 16px; vertical-align: top; max-width: 300px;">
+                <div style="font-size: 0.81rem; color: #1E293B; line-height: 1.4;">${esc(r.reason)}</div>
+                <div style="font-size: 0.72rem; color: #64748B; margin-top: 3px;">Thực hiện: <strong>${esc(r.actorName || 'Hệ thống')}</strong></div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (pagination) {
+        currentPage = pagination.page || 1;
+        pagEl.innerHTML = `
+          <div style="font-size:0.8rem;color:#64748B;">Trang ${pagination.page}/${pagination.totalPages} • Tổng ${pagination.totalItems} lượt biến động</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" ${pagination.page <= 1 ? 'disabled' : ''} onclick="loadInventoryLogs(${pagination.page - 1})" style="padding:6px 12px;border-radius:7px;border:1px solid #CBD5E1;background:#FFF;font-size:0.8rem;font-weight:700;cursor:pointer;">Trước</button>
+            <button type="button" ${pagination.page >= pagination.totalPages ? 'disabled' : ''} onclick="loadInventoryLogs(${pagination.page + 1})" style="padding:6px 12px;border-radius:7px;border:1px solid #CBD5E1;background:#FFF;font-size:0.8rem;font-weight:700;cursor:pointer;">Sau</button>
+          </div>
+        `;
+      }
+    }
+
+    async function loadInventoryLogs(page = 1) {
+      const qs = buildFilterQueryParams(page);
+      try {
+        const res = await fetch(`/api/inventory/logs?${qs.toString()}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) throw new Error(payload.message || 'Lỗi tải dữ liệu');
+        renderStats(payload.stats);
+        if (Array.isArray(payload.products)) syncProductCatalogUI(payload.products);
+        renderTable(payload.data || [], payload.pagination);
+      } catch (err) {
+        notify(err.message || 'Không thể tải lịch sử tồn kho.', 'error');
+      }
+    }
+
+    async function scanExpiredOrdersNow() {
+      const btn = document.getElementById('btnScanExpired');
+      const oldHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang quét đơn quá hạn...';
+      }
+      try {
+        const res = await fetch('/api/inventory/scan-expired', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không thể quét đơn hết hạn');
+        notify(data.message, data.expiredCount > 0 ? 'success' : 'info');
+        await loadInventoryLogs(1);
+      } catch (err) {
+        notify(err.message || 'Lỗi quét đơn hết hạn', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    function openAdjustStockModal(preselectedProductId = '') {
+      const modal = document.getElementById('adjustStockModal');
+      const prodSel = document.getElementById('adjProductSelect');
+      const filterPid = (document.getElementById('invFilterProduct') || {}).value || '';
+      const pickId = preselectedProductId || filterPid;
+      if (prodSel) prodSel.value = pickId;
+      document.getElementById('adjModeSelect').value = 'stock_in';
+      document.getElementById('adjQtyInput').value = '10';
+      document.getElementById('adjReferenceInput').value = '';
+      document.getElementById('adjReasonInput').value = '';
+      onAdjustModeChange();
+      onAdjustProductChange();
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeAdjustStockModal() {
+      const m = document.getElementById('adjustStockModal');
+      if (m) m.style.display = 'none';
+    }
+
+    async function onAdjustProductChange() {
+      const pid = (document.getElementById('adjProductSelect') || {}).value || '';
+      const skuSel = document.getElementById('adjSkuSelect');
+      adjustModalSkus = [];
+      if (!pid) {
+        skuSel.innerHTML = '<option value="">-- Chọn sản phẩm trước --</option>';
+        updateAdjustPreview();
+        return;
+      }
+      try {
+        skuSel.innerHTML = '<option value="">Đang tải danh sách biến thể...</option>';
+        const res = await fetch(`/api/inventory/products/${encodeURIComponent(pid)}/skus`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) throw new Error(payload.message || 'Lỗi tải biến thể');
+        applySingleProductStockUpdate(payload.data, payload.data.skus);
+        if (((document.getElementById('adjProductSelect') || {}).value || '') !== pid) return;
+        adjustModalSkus = payload.data.skus || [];
+        skuSel.innerHTML = adjustModalSkus
+          .map((s, idx) => `<option value="${idx}">${esc(s.label)} — Hiện còn: ${Number(s.stock) || 0} chiếc${s.sku ? ` (SKU: ${esc(s.sku)})` : ''}</option>`)
+          .join('');
+        updateAdjustPreview();
+      } catch (err) {
+        skuSel.innerHTML = '<option value="">Không tải được biến thể</option>';
+        notify(err.message || 'Lỗi tải biến thể sản phẩm', 'error');
+      }
+    }
+
+    function onAdjustModeChange() {
+      const mode = document.getElementById('adjModeSelect').value;
+      const lbl = document.getElementById('adjQtyLabel');
+      const inp = document.getElementById('adjQtyInput');
+      if (mode === 'stock_in') {
+        lbl.textContent = 'Số lượng nhập (+) *';
+        inp.min = '1';
+      } else if (mode === 'stock_out') {
+        lbl.textContent = 'Số lượng xuất (-) *';
+        inp.min = '1';
+      } else {
+        lbl.textContent = 'Số lượng tồn thực tế sau kiểm kê (=) *';
+        inp.min = '0';
+      }
+      updateAdjustPreview();
+    }
+
+    function updateAdjustPreview() {
+      const box = document.getElementById('adjPreviewBox');
+      const skuSel = document.getElementById('adjSkuSelect');
+      const mode = document.getElementById('adjModeSelect').value;
+      const val = Number(document.getElementById('adjQtyInput').value);
+      const sku = adjustModalSkus[Number(skuSel.value)];
+      if (!sku) {
+        box.style.background = '#F8FAFC';
+        box.style.borderColor = '#E2E8F0';
+        box.style.color = '#334155';
+        box.innerHTML = '<span>Chọn sản phẩm &amp; biến thể để xem trước tồn trước &rarr; sau.</span>';
+        return;
+      }
+      const before = Number(sku.stock) || 0;
+      let after = before;
+      if (mode === 'stock_in') after = before + Math.max(0, Math.floor(val || 0));
+      else if (mode === 'stock_out') after = before - Math.max(0, Math.floor(val || 0));
+      else after = Math.max(0, Math.floor(Number.isFinite(val) ? val : before));
+
+      const delta = after - before;
+      if (after < 0) {
+        box.style.background = '#FEF2F2';
+        box.style.borderColor = '#FECACA';
+        box.style.color = '#B91C1C';
+        box.innerHTML = `<span>Tồn hiện tại: <strong>${before}</strong></span><strong>Không đủ tồn để xuất (${before} - ${Math.floor(val || 0)} &lt; 0)</strong>`;
+        return;
+      }
+      box.style.background = delta > 0 ? '#ECFDF5' : (delta < 0 ? '#FFFBEB' : '#F8FAFC');
+      box.style.borderColor = delta > 0 ? '#A7F3D0' : (delta < 0 ? '#FDE68A' : '#E2E8F0');
+      box.style.color = '#0F172A';
+      const deltaTxt = delta > 0 ? `+${delta}` : String(delta);
+      box.innerHTML = `<span>${esc(sku.label)}</span><strong>${before} &rarr; ${after} (${deltaTxt})</strong>`;
+    }
+
+    async function submitAdjustStock(e) {
+      e.preventDefault();
+      const pid = document.getElementById('adjProductSelect').value;
+      const skuIdx = Number(document.getElementById('adjSkuSelect').value);
+      const sku = adjustModalSkus[skuIdx];
+      const mode = document.getElementById('adjModeSelect').value;
+      const numVal = Math.floor(Number(document.getElementById('adjQtyInput').value));
+      const reason = document.getElementById('adjReasonInput').value.trim();
+      const referenceCode = document.getElementById('adjReferenceInput').value.trim();
+
+      if (!pid || !sku) {
+        notify('Vui lòng chọn sản phẩm và biến thể cần điều chỉnh.', 'error');
+        return;
+      }
+      if (reason.length < 3) {
+        notify('Vui lòng nhập lý do biến động tồn kho tối thiểu 3 ký tự.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitAdjust');
+      btn.disabled = true;
+      btn.textContent = 'Đang lưu...';
+
+      try {
+        const res = await fetch('/api/inventory/adjust', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId: pid,
+            mode,
+            variantId: sku.variantId || '',
+            sizeName: sku.sizeName || '',
+            ...(mode === 'manual_adjustment' ? { targetStock: numVal } : { quantity: numVal }),
+            reason,
+            referenceCode
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Cập nhật tồn kho thất bại');
+        if (data.data && data.data.product) applySingleProductStockUpdate(data.data.product, data.data.skus);
+        notify(data.message || 'Đã cập nhật tồn kho!', 'success');
+        closeAdjustStockModal();
+        await loadInventoryLogs(1);
+      } catch (err) {
+        notify(err.message || 'Lỗi cập nhật tồn kho', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Lưu Biến Động Kho';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.inv-filter-pill').forEach(p => {
+        if ((p.getAttribute('data-type') || '') === currentMovementType) p.classList.add('active');
+        else p.classList.remove('active');
+      });
+      const initialPid = (document.getElementById('invFilterProduct') || {}).value || '';
+      const initialVar = !{JSON.stringify((query && query.variantKey) || '').replace(/</g, '\\u003c')};
+      populateFilterVariants(initialPid, initialVar);
+      renderSelectedProductContext();
+      renderStats(INITIAL_STATS);
+      renderTable(INITIAL_LOGS, INITIAL_PAGINATION);
+      if (window.lucide) lucide.createIcons();
+    });
+

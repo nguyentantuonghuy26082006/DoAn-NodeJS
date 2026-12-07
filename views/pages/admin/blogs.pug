@@ -1,0 +1,1709 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    //- Quill Rich Text Editor Stylesheet (Offline Local Vendor)
+    link(rel="stylesheet", href="/vendor/quill/quill.snow.css")
+    style.
+      /* Atelier Admin Luxury Quill Styling */
+      .quill-editor-wrapper {
+        background: #FFF;
+        border-radius: 8px;
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .ql-toolbar.ql-snow {
+        border: 1.5px solid #CBD5E1 !important;
+        border-bottom: 1px solid #E2E8F0 !important;
+        border-radius: 8px 8px 0 0 !important;
+        background: #F8FAFC !important;
+        padding: 8px 12px !important;
+        font-family: inherit;
+        position: relative !important;
+        z-index: 50 !important;
+        overflow: visible !important;
+      }
+      .ql-container.ql-snow {
+        border: 1.5px solid #CBD5E1 !important;
+        border-top: none !important;
+        border-radius: 0 0 8px 8px !important;
+        font-size: 0.95rem;
+        font-family: inherit;
+        line-height: 1.8;
+        background: #FFFFFF;
+        position: relative !important;
+        z-index: 10 !important;
+      }
+      .ql-editor {
+        min-height: 260px;
+        max-height: 440px;
+        overflow-y: auto;
+        padding: 16px 18px;
+        color: #1E293B;
+      }
+      .ql-editor p {
+        margin-bottom: 14px;
+        line-height: 1.85;
+      }
+      .ql-editor h2 {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0F172A;
+        margin-top: 24px;
+        margin-bottom: 12px;
+      }
+      .ql-editor h3 {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #0F172A;
+        margin-top: 20px;
+        margin-bottom: 10px;
+      }
+      .ql-editor h4 {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0F172A;
+        margin-top: 16px;
+        margin-bottom: 8px;
+      }
+      .ql-editor strong, .ql-editor b {
+        font-weight: 700;
+        color: #0F172A;
+      }
+      .ql-editor img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+        margin: 14px auto;
+        display: block;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      }
+      .ql-editor.ql-blank::before {
+        color: #94A3B8;
+        font-style: normal;
+        font-size: 0.875rem;
+      }
+
+      /* Quill Dropdowns (Headers, Fonts, Colors) High Z-Index & Clean Styling */
+      .ql-snow .ql-picker {
+        position: relative !important;
+      }
+      .ql-snow .ql-picker.ql-expanded {
+        z-index: 9999 !important;
+      }
+      .ql-snow .ql-picker-options {
+        background-color: #FFFFFF !important;
+        z-index: 99999 !important;
+        border: 1.5px solid #CBD5E1 !important;
+        border-radius: 8px !important;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16) !important;
+        padding: 6px 0 !important;
+      }
+      .ql-snow .ql-picker.ql-header {
+        width: 160px !important;
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-label::before,
+      .ql-snow .ql-picker.ql-header .ql-picker-item::before {
+        content: 'Đoạn văn (Thường)';
+        font-weight: 500;
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,
+      .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before {
+        content: 'Tiêu đề lớn (H2)';
+        font-weight: 700;
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,
+      .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before {
+        content: 'Tiêu đề vừa (H3)';
+        font-weight: 600;
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="4"]::before,
+      .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="4"]::before {
+        content: 'Tiêu đề nhỏ (H4)';
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-item {
+        padding: 8px 16px !important;
+        font-size: 0.875rem !important;
+        cursor: pointer !important;
+        display: block !important;
+        color: #1E293B !important;
+        transition: all 0.15s ease;
+      }
+      .ql-snow .ql-picker.ql-header .ql-picker-item:hover,
+      .ql-snow .ql-picker.ql-header .ql-picker-item.ql-selected {
+        background-color: #F1F5F9 !important;
+        color: #C5A059 !important;
+        font-weight: 700 !important;
+      }
+      .ql-snow .ql-color-picker .ql-picker-options,
+      .ql-snow .ql-icon-picker .ql-picker-options {
+        background-color: #FFFFFF !important;
+        z-index: 99999 !important;
+        border: 1.5px solid #CBD5E1 !important;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16) !important;
+        border-radius: 8px !important;
+        padding: 8px !important;
+      }
+      .ql-snow.ql-toolbar button:hover,
+      .ql-snow.ql-toolbar button:focus,
+      .ql-snow.ql-toolbar button.ql-active,
+      .ql-snow .ql-toolbar button.ql-active,
+      .ql-snow.ql-toolbar .ql-picker-label:hover,
+      .ql-snow .ql-toolbar .ql-picker-label.ql-active {
+        color: #C5A059 !important;
+      }
+      .ql-snow.ql-toolbar button:hover .ql-stroke,
+      .ql-snow.ql-toolbar button.ql-active .ql-stroke {
+        stroke: #C5A059 !important;
+      }
+      .ql-snow.ql-toolbar button:hover .ql-fill,
+      .ql-snow.ql-toolbar button.ql-active .ql-fill {
+        fill: #C5A059 !important;
+      }
+
+    //- Admin Sidebar Navigation
+    include ../../partials/admin-sidebar
+
+    //- Main Content Area
+    main.admin-content(style="padding: 28px 36px 60px;")
+      //- 1. Header & Breadcrumbs
+      .admin-page-header(style="margin-bottom: 24px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Quản lý bài viết
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="newspaper", style="width: 26px; height: 26px; color: #2563EB;")
+            | Quản Lý Bài Viết &amp; Tạp Chí
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 4px 0 0;")
+            | Biên tập nội dung Tạp chí Atelier Journal: thêm bài viết mới, chỉnh sửa thông tin, ảnh bìa, phân loại và bật/tắt hiển thị công khai.
+        
+        .header-actions-group(style="margin-top: 12px;")
+          button.btn.btn-primary#btnOpenCreateModal(
+            type="button",
+            onclick="openCreateBlogModal()",
+            style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; font-size: 0.875rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 8px; border: none; cursor: pointer; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2); transition: all 0.2s;"
+          )
+            i(data-lucide="plus-circle", style="width: 17px; height: 17px; color: #F59E0B;")
+            | + Viết Bài Mới
+
+      //- 2. Quick Stat Metric Cards (4 Cards - Luxury Dark Slate & Colors)
+      .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px;")
+        //- Card 1: Tổng số bài viết
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #2563EB;")
+          .kpi-label(style="font-size: 0.8125rem; color: #1D4ED8; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;")
+            i(data-lucide="book-open", style="width: 16px; height: 16px;")
+            | Tổng Số Bài Viết
+          .kpi-value#statTotalBlogs(style="font-size: 1.625rem; font-weight: 800; color: #0F172A;")= stats ? `${stats.totalBlogs} Bài` : `${blogs.length} Bài`
+          .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Toàn bộ nội dung tạp chí
+
+        //- Card 2: Đang xuất bản
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #059669;")
+          .kpi-label(style="font-size: 0.8125rem; color: #047857; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;")
+            i(data-lucide="check-circle", style="width: 16px; height: 16px;")
+            | Đang Công Khai
+          .kpi-value#statPublishedBlogs(style="font-size: 1.625rem; font-weight: 800; color: #065F46;")= stats ? `${stats.publishedBlogs} Bài` : `${blogs.filter(b => !b.isHidden).length} Bài`
+          .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Khách đọc được ngoài website
+
+        //- Card 3: Đang tạm ẩn
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #D97706;")
+          .kpi-label(style="font-size: 0.8125rem; color: #B45309; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;")
+            i(data-lucide="eye-off", style="width: 16px; height: 16px;")
+            | Đang Tạm Ẩn
+          .kpi-value#statHiddenBlogs(style="font-size: 1.625rem; font-weight: 800; color: #B45309;")= stats ? `${stats.hiddenBlogs} Bài` : `${blogs.filter(b => b.isHidden).length} Bài`
+          .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Đã ẩn khỏi trang chủ &amp; tạp chí
+
+        //- Card 4: Tổng lượt đọc
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #7C3AED;")
+          .kpi-label(style="font-size: 0.8125rem; color: #6D28D9; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;")
+            i(data-lucide="eye", style="width: 16px; height: 16px;")
+            | Tổng Lượt Đọc
+          .kpi-value#statTotalViews(style="font-size: 1.625rem; font-weight: 800; color: #5B21B6;")= stats ? Number(stats.totalViews).toLocaleString('vi-VN') : '0'
+          .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Lượt tương tác từ độc giả
+
+      //- 3. Filter & Search Toolbar
+      .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); margin-bottom: 20px;")
+        .toolbar-inner(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;")
+          //- Ô tìm kiếm thời gian thực
+          .search-wrap(style="position: relative; flex: 1; min-width: 260px; max-width: 440px;")
+            i(data-lucide="search", style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: #94A3B8; pointer-events: none;")
+            input#blogSearchInput.form-control(
+              type="text",
+              placeholder="Tìm theo tiêu đề, tác giả, danh mục, tóm tắt...",
+              oninput="filterBlogs()",
+              value=(query && query.search ? query.search : ''),
+              style="width: 100%; height: 40px; padding-left: 38px; padding-right: 32px; font-size: 0.85rem; border: 1.5px solid #CBD5E1; border-radius: 8px;"
+            )
+            button#btnSearchClear(
+              type="button",
+              onclick="clearSearch()",
+              title="Xóa tìm kiếm",
+              style="display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94A3B8; cursor: pointer; padding: 2px;"
+            )
+              i(data-lucide="x-circle", style="width: 16px; height: 16px;")
+
+          //- Bộ lọc Chuyên Mục
+          .category-filter(style="display: flex; align-items: center; gap: 8px;")
+            label(for="filterCategory", style="font-size: 0.8125rem; font-weight: 600; color: #64748B; white-space: nowrap;") Chuyên mục:
+            select#filterCategory.form-control(
+              onchange="filterBlogs()",
+              style="height: 40px; font-size: 0.85rem; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 0 12px; min-width: 180px;"
+            )
+              option(value="all", selected=(!query || !query.category || query.category === 'all')) Tất cả chuyên mục
+              if categoriesList && categoriesList.length
+                each cat in categoriesList
+                  option(value=cat, selected=(query && query.category === cat))= cat
+
+          //- Bộ lọc trạng thái trực quan
+          .filter-tabs(style="display: flex; gap: 6px; background: #F1F5F9; padding: 4px; border-radius: 8px;")
+            button.status-pill#pillAll(
+              type="button",
+              onclick="setFilterStatus('all')",
+              style="border: none; background: #FFFFFF; color: #0F172A; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06); transition: all 0.2s;"
+            )
+              | Tất Cả (
+              span#pillCountAll= blogs.length
+              | )
+
+            button.status-pill#pillPublished(
+              type="button",
+              onclick="setFilterStatus('published')",
+              style="border: none; background: transparent; color: #059669; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+            )
+              | ● Công Khai (
+              span#pillCountPublished= blogs.filter(b => !b.isHidden).length
+              | )
+
+            button.status-pill#pillHidden(
+              type="button",
+              onclick="setFilterStatus('hidden')",
+              style="border: none; background: transparent; color: #D97706; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+            )
+              | ● Tạm Ẩn (
+              span#pillCountHidden= blogs.filter(b => b.isHidden).length
+              | )
+
+            button.status-pill#pillTrash(
+              type="button",
+              onclick="setFilterStatus('trash')",
+              style="border: none; background: transparent; color: #DC2626; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+            )
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              | Thùng Rác (
+              span#pillCountTrash= trashBlogs ? trashBlogs.length : 0
+              | )
+
+        //- Dòng ghi chú trợ giúp & số lượng khớp
+        .filter-result-bar(style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #64748B;")
+          span#filterMatchText Đang hiển thị #{blogs.length} trên tổng số #{blogs.length} bài viết tạp chí
+          span(style="color: #94A3B8; font-size: 0.75rem;") 💡 Mẹo: Bấm nút con mắt ở cột "Hiển Thị" để Bật / Tắt trạng thái công khai tức thì mà không cần tải lại trang.
+
+      //- 4. Full-Width Blogs Data Table
+      .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); padding: 0; margin-bottom: 24px;")
+        // Trash Mode Header Banner
+        #trashBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+            i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+            div
+              strong Thùng Rác &amp; Đã Xóa Gần Đây: 
+              span Các bài viết tạp chí tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> lại bài viết hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+          div(style="display: flex; gap: 8px;")
+            button.btn.btn-sm(type="button", onclick="emptyTrashBlogsConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+              | Dọn Sạch Thùng Rác
+
+        .table-responsive
+          table.admin-table#blogsTable(style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;")
+            thead(style="background: #0F172A; color: #FFFFFF;")
+              tr
+                th(style="padding: 14px 16px; font-weight: 700; width: 85px; text-align: center;") Ảnh Bìa
+                th(style="padding: 14px 16px; font-weight: 700;") Tiêu Đề &amp; Tóm Tắt Bài Viết
+                th(style="padding: 14px 16px; font-weight: 700; width: 170px;") Chuyên Mục
+                th(style="padding: 14px 16px; font-weight: 700; width: 180px;") Tác Giả &amp; Ngày Đăng
+                th(style="padding: 14px 14px; font-weight: 700; width: 100px; text-align: center;") Lượt Đọc
+                th(style="padding: 14px 16px; font-weight: 700; width: 120px; text-align: center;") Trạng Thái
+                th(style="padding: 14px 18px; font-weight: 700; width: 160px; text-align: right;") Thao Tác
+
+            tbody#blogsTableBody
+              if blogs && blogs.length
+                each b in blogs
+                  tr.blog-row(
+                    id=`blog-row-${b.id}`,
+                    data-id=b.id,
+                    data-title=(b.title || '').toLowerCase(),
+                    data-summary=(b.summary || '').toLowerCase(),
+                    data-author=(b.author || '').toLowerCase(),
+                    data-category=(b.category || ''),
+                    data-slug=(b.slug || '').toLowerCase(),
+                    data-hidden=(b.isHidden ? 'true' : 'false'),
+                    data-is-deleted="false",
+                    style="border-bottom: 1px solid var(--border-subtle); transition: background 0.15s ease;"
+                  )
+                    //- 1. Cover Image Thumbnail
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      .cover-wrap(
+                        style="width: 72px; height: 50px; border-radius: 6px; overflow: hidden; background: #F1F5F9; border: 1px solid #E2E8F0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;",
+                        onclick=`openImagePreviewModal('${b.coverImage || "/images/placeholder-accessory.svg"}', '${(b.title || "").replace(/'/g, "\\'")}')`,
+                        title="Bấm để xem ảnh phóng to"
+                      )
+                        img(
+                          src=(b.coverImage || '/images/placeholder-accessory.svg'),
+                          alt=b.title,
+                          onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';",
+                          style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s;"
+                        )
+
+                    //- 2. Title, Summary & Metadata
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      div(style="margin-bottom: 4px;")
+                        a(
+                          href=`/blog/${b.slug}`,
+                          target="_blank",
+                          style="font-size: 0.9375rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;",
+                          title="Xem bài viết trên tạp chí"
+                        )= b.title
+                      
+                      if b.summary
+                        div(style="font-size: 0.8125rem; color: #64748B; margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic;")
+                          = b.summary
+
+                      .blog-meta-tags(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                        span(style="font-size: 0.72rem; font-family: monospace; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;")
+                          i(data-lucide="link", style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;")
+                          = `/blog/${b.slug}`
+                        if b.readTime
+                          span(style="font-size: 0.72rem; color: #475569; background: #E2E8F0; padding: 2px 6px; border-radius: 4px; font-weight: 600;")
+                            i(data-lucide="clock", style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;")
+                            = b.readTime
+                        if b.isFeatured
+                          span(style="font-size: 0.72rem; background: #FEF3C7; color: #B45309; padding: 2px 6px; border-radius: 4px; font-weight: 700;")
+                            | ★ Nổi bật
+
+                    //- 3. Category Badge
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      span.badge(style="display: inline-block; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;")
+                        = b.category || 'Phong Cách & Phối Đồ'
+
+                    //- 4. Author & Published Date
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      .author-cell(style="display: flex; gap: 8px; align-items: center;")
+                        img(
+                          src=(b.authorAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'),
+                          alt=b.author,
+                          style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #CBD5E1; flex-shrink: 0;"
+                        )
+                        div
+                          div(style="font-weight: 700; color: #1E293B; font-size: 0.8125rem;")= b.author || 'Atelier Editorial'
+                          div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;")
+                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+
+                    //- 5. Total Views
+                    td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
+                      div(style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 700; color: #475569;")
+                        i(data-lucide="eye", style="width: 14px; height: 14px; color: #94A3B8;")
+                        span(id=`views-text-${b.id}`)= Number(b.views || 0).toLocaleString('vi-VN')
+
+                    //- 6. Visibility Status & Quick Toggle
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      if b.isHidden
+                        span.badge(id=`badge-vis-${b.id}`, style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;")
+                          | Đang ẩn
+                      else
+                        span.badge(id=`badge-vis-${b.id}`, style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;")
+                          | Công khai
+
+                    //- 7. Action Buttons
+                    td(style="padding: 14px 18px; text-align: right; vertical-align: middle;")
+                      .action-group(style="display: flex; gap: 6px; justify-content: flex-end;")
+                        //- Toggle Visibility Button
+                        button.btn.btn-sm(
+                          type="button",
+                          id=`btn-vis-${b.id}`,
+                          onclick=`toggleBlogVisibility('${b.id}')`,
+                          title=(b.isHidden ? 'Công khai bài viết' : 'Tạm ẩn bài viết'),
+                          style="padding: 7px; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1; color: #475569; cursor: pointer; transition: all 0.15s;"
+                        )
+                          if b.isHidden
+                            i(data-lucide="eye", style="width: 15px; height: 15px;")
+                          else
+                            i(data-lucide="eye-off", style="width: 15px; height: 15px;")
+
+                        //- View External Link
+                        a.btn.btn-sm(
+                          href=`/blog/${b.slug}`,
+                          target="_blank",
+                          title="Xem bài viết trên giao diện website",
+                          style="padding: 7px; border-radius: 6px; background: #F1F5F9; border: 1px solid #CBD5E1; color: #1E293B; display: inline-flex; align-items: center;"
+                        )
+                          i(data-lucide="external-link", style="width: 15px; height: 15px;")
+
+                        //- Edit Button
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`openEditBlogModalById('${b.id}')`,
+                          title="Chỉnh sửa bài viết",
+                          style="padding: 7px; border-radius: 6px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #2563EB; cursor: pointer; transition: all 0.15s;"
+                        )
+                          i(data-lucide="edit-3", style="width: 15px; height: 15px;")
+
+                        //- Delete Button
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`deleteBlog('${b.id}', '${(b.title || "").replace(/'/g, "\\'")}')`,
+                          title="Chuyển vào Thùng Rác",
+                          style="padding: 7px; border-radius: 6px; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; cursor: pointer; transition: all 0.15s;"
+                        )
+                          i(data-lucide="trash-2", style="width: 15px; height: 15px;")
+
+              if trashBlogs && trashBlogs.length
+                each b in trashBlogs
+                  tr.blog-row(
+                    id=`blog-row-${b.id}`,
+                    data-id=b.id,
+                    data-title=(b.title || '').toLowerCase(),
+                    data-summary=(b.summary || '').toLowerCase(),
+                    data-author=(b.author || '').toLowerCase(),
+                    data-category=(b.category || ''),
+                    data-slug=(b.slug || '').toLowerCase(),
+                    data-hidden=(b.isHidden ? 'true' : 'false'),
+                    data-is-deleted="true",
+                    style="border-bottom: 1px solid var(--border-subtle); transition: background 0.15s ease; background: #FFF5F5; display: none;"
+                  )
+                    //- 1. Cover Image Thumbnail
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      .cover-wrap(
+                        style="width: 72px; height: 50px; border-radius: 6px; overflow: hidden; background: #F1F5F9; border: 1px solid #E2E8F0; display: inline-flex; align-items: center; justify-content: center; opacity: 0.6;"
+                      )
+                        img(
+                          src=(b.coverImage || '/images/placeholder-accessory.svg'),
+                          alt=b.title,
+                          onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';",
+                          style="width: 100%; height: 100%; object-fit: cover;"
+                        )
+
+                    //- 2. Title, Summary & Metadata
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      div(style="margin-bottom: 4px;")
+                        span.blog-title-text(
+                          style="font-size: 0.9375rem; font-weight: 700; color: #94A3B8; text-decoration: line-through; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"
+                        )= b.title
+                      
+                      if b.summary
+                        div(style="font-size: 0.8125rem; color: #94A3B8; margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic;")
+                          = b.summary
+
+                      .blog-meta-tags(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                        span(style="font-size: 0.72rem; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 4px; font-weight: 700;")
+                          i(data-lucide="trash-2", style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;")
+                          | Đã lưu vào Thùng Rác
+
+                    //- 3. Category Badge
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      span.badge(style="display: inline-block; background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;")
+                        = b.category || 'Phong Cách & Phối Đồ'
+
+                    //- 4. Author & Published Date
+                    td(style="padding: 14px 16px; vertical-align: top;")
+                      .author-cell(style="display: flex; gap: 8px; align-items: center; opacity: 0.7;")
+                        img(
+                          src=(b.authorAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'),
+                          alt=b.author,
+                          style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #CBD5E1; flex-shrink: 0;"
+                        )
+                        div
+                          div(style="font-weight: 700; color: #64748B; font-size: 0.8125rem;")= b.author || 'Atelier Editorial'
+                          div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;")
+                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+
+                    //- 5. Total Views
+                    td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
+                      div(style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 700; color: #94A3B8;")
+                        i(data-lucide="eye", style="width: 14px; height: 14px; color: #CBD5E1;")
+                        span(id=`views-text-${b.id}`)= Number(b.views || 0).toLocaleString('vi-VN')
+
+                    //- 6. Visibility Status
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      span.badge(id=`badge-vis-${b.id}`, style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;")
+                        | Đã xóa tạm
+
+                    //- 7. Action Buttons (Khôi Phục & Xóa Vĩnh Viễn)
+                    td(style="padding: 14px 18px; text-align: right; vertical-align: middle;")
+                      .action-group(style="display: flex; gap: 6px; justify-content: flex-end;")
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`restoreBlog('${b.id}', '${(b.title || "").replace(/'/g, "\\'")}')`,
+                          title="Khôi phục bài viết",
+                          style="padding: 7px 12px; border-radius: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                        )
+                          i(data-lucide="rotate-ccw", style="width: 14px; height: 14px;")
+                          | Khôi phục
+
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`permanentDeleteBlog('${b.id}', '${(b.title || "").replace(/'/g, "\\'")}')`,
+                          title="Xóa vĩnh viễn khỏi MongoDB",
+                          style="padding: 7px 12px; border-radius: 6px; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                        )
+                          i(data-lucide="trash-2", style="width: 14px; height: 14px;")
+                          | Xóa vĩnh viễn
+
+        //- Empty State Container (Khi bộ lọc không tìm thấy bài nào)
+        #emptyStateContainer(style="display: none; text-align: center; padding: 60px 20px;")
+          i(data-lucide="newspaper", style="width: 48px; height: 48px; color: #94A3B8; margin-bottom: 12px;")
+          h3(style="font-size: 1.125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Không tìm thấy bài viết nào phù hợp
+          p(style="color: #64748B; font-size: 0.875rem; margin-bottom: 16px;") Thử xóa từ khóa tìm kiếm hoặc chọn lại trạng thái hiển thị.
+          button.btn.btn-outline(type="button", onclick="clearSearch()", style="padding: 8px 18px; border-radius: 8px; font-weight: 600;")
+            | Xem toàn bộ bài viết
+
+  //- 5. Modal: Thêm mới / Chỉnh sửa Bài Viết
+  #blogModal.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 1050; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;")
+    .modal-dialog(style="background: #FFF; width: 100%; max-width: 860px; max-height: 90vh; border-radius: 16px; padding: 28px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow-y: auto; margin: auto; position: relative;")
+      .modal-header(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;")
+        div
+          h3#modalTitle(style="font-size: 1.25rem; font-weight: 800; color: #0F172A; margin: 0;") Viết Bài Tạp Chí Mới
+          p#modalSub(style="font-size: 0.8125rem; color: #64748B; margin: 4px 0 0;") Điền thông tin tiêu đề, nội dung và hình ảnh bài viết cho Atelier Journal.
+        button.btn-close(type="button", onclick="closeBlogModal()", style="background: #F1F5F9; border: none; font-size: 1.1rem; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748B; transition: all 0.2s;") ✕
+
+      form#blogForm(onsubmit="saveBlog(event)")
+        input#modalBlogId(type="hidden")
+
+        //- Row 1: Tiêu đề
+        .form-group(style="margin-bottom: 16px;")
+          label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;")
+            | Tiêu đề bài viết: 
+            span(style="color: #DC2626;") *
+          input#blogTitle.form-control(
+            type="text",
+            required,
+            placeholder="Ví dụ: 5 Cách Phối Thắt Lưng Da Bò Chuẩn Quý Ông Đương Đại",
+            oninput="handleTitleInput(this.value)",
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.9375rem; font-weight: 600;"
+          )
+
+        //- Row 2: Đường dẫn Slug URL
+        .form-group(style="margin-bottom: 16px;")
+          label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;")
+            span Đường dẫn tĩnh (Slug URL):
+            span(style="font-size: 0.75rem; font-weight: 500; color: #64748B;") Tự sinh từ tiêu đề bài viết
+          .slug-input-wrap(style="display: flex; align-items: center;")
+            span(style="background: #F1F5F9; border: 1.5px solid #CBD5E1; border-right: none; padding: 10px 12px; border-radius: 8px 0 0 8px; font-size: 0.8125rem; color: #64748B; font-family: monospace;") /blog/
+            input#blogSlug.form-control(
+              type="text",
+              required,
+              placeholder="5-cach-phoi-that-lung-da-bo",
+              style="width: 100%; padding: 10px 14px; border-radius: 0 8px 8px 0; border: 1.5px solid #CBD5E1; font-family: monospace; font-size: 0.85rem;"
+            )
+
+        //- Row 3: Chuyên Mục & Thời gian đọc (2 cột)
+        .form-row(style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; margin-bottom: 16px;")
+          .form-group
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;") Chuyên mục:
+            select#blogCategory.form-control(style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;")
+              option(value="Phong Cách & Phối Đồ") Phong Cách &amp; Phối Đồ
+              option(value="Xu Hướng Phụ Kiện") Xu Hướng Phụ Kiện
+              option(value="Mẹo Phối Đồ") Mẹo Phối Đồ
+              option(value="Bộ Sưu Tập Mới") Bộ Sưu Tập Mới
+              option(value="Bảo Quản Đồ Da") Bảo Quản Đồ Da
+              option(value="Kiến Thức Thời Trang") Kiến Thức Thời Trang
+          .form-group
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;") Thời gian đọc:
+            input#blogReadTime.form-control(
+              type="text",
+              placeholder="Ví dụ: 4 phút đọc",
+              value="4 phút đọc",
+              style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;"
+            )
+
+        //- Row 4: Tác giả & Link ảnh tác giả (2 cột)
+        .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;")
+          .form-group
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;") Tác giả bài viết:
+            input#blogAuthor.form-control(
+              type="text",
+              placeholder="Atelier Editorial Team",
+              value="Atelier Editorial Team",
+              style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;"
+            )
+          .form-group
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;") Ảnh đại diện tác giả (URL):
+            input#blogAuthorAvatar.form-control(
+              type="text",
+              placeholder="https://images.unsplash.com/...",
+              value="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+              style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.85rem;"
+            )
+
+        //- Row 5: Ảnh bìa (Cover Image) kèm live preview & upload từ máy tính
+        .form-group(style="margin-bottom: 18px;")
+          .cover-label-bar(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;")
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin: 0;")
+              | Ảnh bìa bài viết (Cover Image): 
+              span(style="color: #DC2626;") *
+            .cover-actions(style="display: flex; gap: 8px;")
+              input#coverFileInput(type="file", accept="image/*", style="display: none;", onchange="handleCoverFileUpload(this)")
+              button.btn.btn-sm(
+                type="button",
+                onclick="document.getElementById('coverFileInput').click()",
+                style="padding: 5px 12px; font-size: 0.78rem; font-weight: 700; background: #0F172A; color: #FFF; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
+              )
+                i(data-lucide="upload", style="width: 13px; height: 13px; color: #F59E0B;")
+                | Tải ảnh từ máy tính
+              button.btn.btn-sm.btn-outline(
+                type="button",
+                onclick="clearCoverImage()",
+                style="padding: 5px 10px; font-size: 0.78rem; font-weight: 600; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; color: #DC2626; border-color: #FECACA; background: #FEF2F2;"
+              )
+                i(data-lucide="trash-2", style="width: 12px; height: 12px;")
+                | Đổi / Xóa ảnh
+
+          .cover-input-box(style="display: grid; grid-template-columns: 1fr 140px; gap: 12px; align-items: center;")
+            div
+              input#blogCoverImage.form-control(
+                type="text",
+                required,
+                placeholder="Dán link ảnh URL hoặc bấm 'Tải ảnh từ máy tính' ở trên...",
+                oninput="updateCoverPreview(this.value)",
+                style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.85rem;"
+              )
+              p(style="font-size: 0.75rem; color: #64748B; margin: 4px 0 0;") Hỗ trợ tải tệp ảnh từ máy tính hoặc dán link ảnh trực tiếp.
+            .preview-thumb(style="width: 140px; height: 80px; border-radius: 8px; overflow: hidden; background: #F1F5F9; border: 1.5px solid #CBD5E1; display: flex; align-items: center; justify-content: center; position: relative;")
+              img#coverPreviewImg(
+                src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=80",
+                alt="Preview",
+                onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';",
+                style="width: 100%; height: 100%; object-fit: cover;"
+              )
+
+        //- Row 6: Tóm tắt ngắn (Summary)
+        .form-group(style="margin-bottom: 16px;")
+          label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin-bottom: 6px; display: block;") Tóm tắt ngắn (Hiển thị ở trang danh sách tạp chí):
+          textarea#blogSummary.form-control(
+            rows="2",
+            placeholder="Mô tả tóm tắt ngắn gọn khoảng 2-3 câu khơi gợi sự hứng thú của độc giả...",
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.875rem; font-family: inherit; resize: vertical;"
+          )
+
+        //- Row 7: Trình Soạn Thảo Trực Quan (WYSIWYG Rich Text Editor)
+        .form-group(style="margin-bottom: 22px;")
+          .editor-header-bar(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;")
+            label.form-label(style="font-weight: 700; color: #0F172A; font-size: 0.875rem; margin: 0; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="file-edit", style="width: 16px; height: 16px; color: #2563EB;")
+              | Nội dung chi tiết bài viết:
+              span(style="color: #DC2626;") *
+            .editor-badge-info(style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 3px 10px; border-radius: 20px;")
+              i(data-lucide="sparkles", style="width: 12px; height: 12px; color: #059669;")
+              | Soạn thảo trực quan (Bôi đen &amp; In đậm như Word)
+
+          //- Khung chứa Quill Editor
+          .quill-editor-wrapper
+            #blogEditor
+          textarea#blogContent(name="content", style="display: none;")
+
+          //- Thanh công cụ hỗ trợ nhanh dưới editor
+          .editor-quick-bar(style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 0.75rem; color: #64748B; flex-wrap: wrap; gap: 8px;")
+            div(style="display: flex; align-items: center; gap: 6px;")
+              i(data-lucide="info", style="width: 14px; height: 14px; color: #2563EB; flex-shrink: 0;")
+              span <strong>Mẹo:</strong> Bôi đen đoạn chữ rồi bấm nút <strong>B</strong> (hoặc nhấn <code>Ctrl + B</code>) để in đậm. Chọn <em>"Tiêu đề"</em> trên thanh công cụ để ngắt mục.
+            div(style="display: flex; gap: 8px;")
+              button.btn.btn-sm(
+                type="button",
+                onclick="insertDemoSampleText()",
+                title="Dán mẫu bài viết thực tế để kiểm tra định dạng",
+                style="padding: 4px 10px; font-size: 0.75rem; font-weight: 600; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 6px; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+              )
+                i(data-lucide="file-text", style="width: 12px; height: 12px; color: #2563EB;")
+                | Dán đoạn báo mẫu
+              button.btn.btn-sm(
+                type="button",
+                onclick="openLivePreviewModal()",
+                title="Xem trước toàn bộ bài viết sẽ hiển thị ngoài website như thế nào",
+                style="padding: 4px 10px; font-size: 0.75rem; font-weight: 600; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; color: #92400E; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+              )
+                i(data-lucide="eye", style="width: 12px; height: 12px; color: #D97706;")
+                | Xem trước bài viết
+
+        //- Row 8: Checkbox Options (Nổi bật & Ẩn/Hiện)
+        .form-row(style="display: flex; gap: 24px; margin-bottom: 24px; padding: 12px 16px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+          label(style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: #0F172A;")
+            input#blogIsFeatured(type="checkbox", style="width: 17px; height: 17px; cursor: pointer;")
+            | Đánh dấu là bài viết Nổi Bật (Featured Story)
+          
+          label(style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: #B45309;")
+            input#blogIsHidden(type="checkbox", style="width: 17px; height: 17px; cursor: pointer;")
+            | Tạm ẩn bài viết (Không hiển thị công khai ngoài website)
+
+        //- Modal Footer Actions
+        .modal-actions(style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 16px; border-top: 1px solid #E2E8F0;")
+          button.btn.btn-outline(
+            type="button",
+            onclick="closeBlogModal()",
+            style="padding: 10px 20px; border-radius: 8px; font-weight: 600;"
+          ) Hủy bỏ
+          button.btn.btn-primary#btnSaveBlog(
+            type="submit",
+            style="padding: 10px 24px; border-radius: 8px; font-weight: 700; background: #0F172A; color: #FFF; display: inline-flex; align-items: center; gap: 8px;"
+          )
+            i(data-lucide="check", style="width: 16px; height: 16px;")
+            span#btnSaveText Lưu Bài Viết
+
+  //- 6. Modal Xem Lại Ảnh Bìa Phóng To
+  #imagePreviewModal.modal-overlay(
+    style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1100; align-items: center; justify-content: center; padding: 20px;",
+    onclick="closeImagePreviewModal()"
+  )
+    .preview-box(style="max-width: 800px; max-height: 85vh; background: #FFF; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px rgba(0,0,0,0.5); position: relative;", onclick="event.stopPropagation()")
+      .preview-header(style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid #E2E8F0; background: #0F172A; color: #FFF;")
+        span#previewImgTitle(style="font-weight: 700; font-size: 0.9rem;") Ảnh Bìa Bài Viết
+        button(type="button", onclick="closeImagePreviewModal()", style="background: none; border: none; color: #FFF; font-size: 1.25rem; cursor: pointer;") ✕
+      img#previewModalImg(src="", alt="Preview Large", style="width: 100%; max-height: 70vh; object-fit: contain; display: block; background: #000;")
+
+  //- 7. Modal Xem Trước Toàn Bộ Bài Viết (Live Article Preview)
+  #livePreviewModal.modal-overlay(
+    style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); z-index: 1100; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;",
+    onclick="closeLivePreviewModal()"
+  )
+    .modal-dialog(style="background: #FFF; width: 100%; max-width: 820px; max-height: 90vh; border-radius: 16px; overflow-y: auto; margin: auto; position: relative; box-shadow: 0 25px 50px rgba(0,0,0,0.35);", onclick="event.stopPropagation()")
+      .modal-header(style="display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid #E2E8F0; background: #0F172A; color: #FFF; position: sticky; top: 0; z-index: 10;")
+        div(style="display: flex; align-items: center; gap: 8px;")
+          i(data-lucide="eye", style="width: 18px; height: 18px; color: #F59E0B;")
+          strong(style="font-size: 0.95rem;") Xem Trước Giao Diện Bài Viết Thực Tế
+        button(type="button", onclick="closeLivePreviewModal()", style="background: rgba(255,255,255,0.1); border: none; color: #FFF; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; cursor: pointer;") ✕
+      .modal-body(style="padding: 28px 32px;")
+        span#previewCategory.badge(style="display: inline-block; background: #FEF3C7; color: #B45309; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; margin-bottom: 12px; text-transform: uppercase;") Phong Cách &amp; Phối Đồ
+        h1#previewTitle(style="font-size: 1.75rem; font-weight: 800; color: #0F172A; line-height: 1.35; margin-bottom: 16px;") Tiêu đề bài viết
+        .preview-meta(style="display: flex; align-items: center; gap: 14px; font-size: 0.8125rem; color: #64748B; margin-bottom: 20px; border-bottom: 1px solid #F1F5F9; padding-bottom: 16px;")
+          span#previewAuthor(style="font-weight: 600; color: #0F172A;") Atelier Editorial Team
+          span •
+          span#previewReadTime 4 phút đọc
+        .preview-cover-wrap(style="border-radius: 10px; overflow: hidden; margin-bottom: 24px; max-height: 380px; background: #F1F5F9;")
+          img#previewCover(src="", alt="Cover", style="width: 100%; max-height: 380px; object-fit: cover; display: block;")
+        p#previewLead.article-lead(style="font-size: 1.1rem; font-weight: 600; line-height: 1.7; color: #1E293B; margin-bottom: 24px; border-left: 4px solid #C5A059; padding-left: 18px; background: #FDFBF7; padding-top: 10px; padding-bottom: 10px; border-radius: 0 8px 8px 0;") Tóm tắt bài viết...
+        #previewBody.article-body-text(style="font-size: 1.05rem; line-height: 1.85; color: #334155;")
+          | Nội dung bài viết...
+      .modal-footer(style="padding: 14px 24px; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; background: #F8FAFC;")
+        button.btn.btn-outline(type="button", onclick="closeLivePreviewModal()", style="padding: 8px 20px; border-radius: 8px; font-weight: 600;") Đóng xem trước
+
+  //- Quill Rich Text Editor Script (Offline Local Vendor)
+  script(src="/vendor/quill/quill.min.js")
+
+  //- 8. Embedded Global Client-side Blogs Controller Script
+  script.
+    // Dữ liệu ban đầu từ Server
+    let currentFilterStatus = 'all';
+    let blogQuill = null;
+
+    function initQuillEditor() {
+      if (blogQuill) return;
+      const editorEl = document.getElementById('blogEditor');
+      if (!editorEl) return;
+
+      if (typeof Quill === 'undefined') {
+        console.warn('Quill library not ready yet');
+        return;
+      }
+
+      blogQuill = new Quill('#blogEditor', {
+        theme: 'snow',
+        placeholder: 'Nhập hoặc dán nội dung bài viết tại đây... Bôi đen chữ bất kỳ rồi bấm B để in đậm, hoặc chọn Tiêu đề trên thanh công cụ.',
+        modules: {
+          toolbar: [
+            [{ 'header': [false, 2, 3, 4] }],
+            ['bold', 'italic', 'underline', 'strike'],
+            [{ 'color': [] }, { 'background': [] }],
+            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+            ['blockquote'],
+            [{ 'align': [] }],
+            ['link', 'image'],
+            ['clean']
+          ]
+        }
+      });
+
+      // Gán Tooltips tiếng Việt trực quan cho từng nút bấm
+      const tooltips = {
+        '.ql-bold': 'In đậm (Ctrl+B) - Bôi đen chữ rồi bấm để làm nổi bật',
+        '.ql-italic': 'In nghiêng (Ctrl+I)',
+        '.ql-underline': 'Gạch chân (Ctrl+U)',
+        '.ql-strike': 'Gạch ngang chữ',
+        '.ql-blockquote': 'Đoạn trích dẫn nổi bật',
+        '.ql-list[value="ordered"]': 'Danh sách số (1, 2, 3)',
+        '.ql-list[value="bullet"]': 'Danh sách gạch đầu dòng',
+        '.ql-align': 'Căn lề (Trái / Giữa / Phải)',
+        '.ql-color': 'Đổi màu chữ',
+        '.ql-background': 'Tô màu nền chữ (Highlight)',
+        '.ql-link': 'Chèn liên kết đường dẫn',
+        '.ql-image': 'Chèn hình ảnh',
+        '.ql-clean': 'Xóa toàn bộ định dạng'
+      };
+      Object.keys(tooltips).forEach(selector => {
+        const el = document.querySelector(selector);
+        if (el) el.setAttribute('title', tooltips[selector]);
+      });
+
+      // Tùy biến nút chèn hình ảnh trên thanh công cụ Quill để tải ảnh trực tiếp lên server
+      const toolbarModule = blogQuill.getModule('toolbar');
+      if (toolbarModule) {
+        toolbarModule.addHandler('image', function() {
+          const fileInput = document.createElement('input');
+          fileInput.setAttribute('type', 'file');
+          fileInput.setAttribute('accept', 'image/*');
+          fileInput.click();
+          fileInput.onchange = async function() {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+
+            showToast('Đang tải hình ảnh vào bài viết...', 'info');
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+              const res = await fetch('/api/blogs/upload-image', {
+                method: 'POST',
+                body: formData
+              });
+              const data = await res.json();
+              if (data.success && data.url) {
+                const range = blogQuill.getSelection(true);
+                blogQuill.insertEmbed(range.index, 'image', data.url);
+                blogQuill.setSelection(range.index + 1);
+                showToast('Đã thêm hình ảnh thành công!', 'success');
+              } else {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                  const range = blogQuill.getSelection(true);
+                  blogQuill.insertEmbed(range.index, 'image', e.target.result);
+                  blogQuill.setSelection(range.index + 1);
+                };
+                reader.readAsDataURL(file);
+              }
+            } catch (err) {
+              const reader = new FileReader();
+              reader.onload = (e) => {
+                const range = blogQuill.getSelection(true);
+                blogQuill.insertEmbed(range.index, 'image', e.target.result);
+                blogQuill.setSelection(range.index + 1);
+              };
+              reader.readAsDataURL(file);
+            }
+          };
+        });
+      }
+
+      // Tự động đồng bộ nội dung sang input ẩn khi người dùng gõ hoặc dán ảnh
+      blogQuill.on('text-change', function() {
+        const hasContent = !isQuillEmpty(blogQuill);
+        document.getElementById('blogContent').value = hasContent ? blogQuill.root.innerHTML : '';
+      });
+    }
+
+    // Helper: Kiểm tra Quill có dữ liệu hay không (bao gồm cả ảnh, media, và chữ)
+    function isQuillEmpty(quill) {
+      if (!quill || !quill.root) return true;
+      if (quill.root.querySelector('img, iframe, video, figure')) return false;
+      return quill.getText().trim().length === 0;
+    }
+
+    // Tải ảnh bìa bài viết từ máy tính
+    async function handleCoverFileUpload(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('image', file);
+
+      showToast('Đang tải ảnh bìa lên...', 'info');
+      try {
+        const res = await fetch('/api/blogs/upload-image', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success && data.url) {
+          document.getElementById('blogCoverImage').value = data.url;
+          updateCoverPreview(data.url);
+          showToast('Đã đổi ảnh bìa bài viết thành công!', 'success');
+        } else {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            document.getElementById('blogCoverImage').value = e.target.result;
+            updateCoverPreview(e.target.result);
+            showToast('Đã áp dụng ảnh bìa mới!', 'success');
+          };
+          reader.readAsDataURL(file);
+        }
+      } catch (err) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          document.getElementById('blogCoverImage').value = e.target.result;
+          updateCoverPreview(e.target.result);
+          showToast('Đã áp dụng ảnh bìa mới!', 'success');
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function clearCoverImage() {
+      document.getElementById('blogCoverImage').value = '';
+      updateCoverPreview('/images/placeholder-accessory.svg');
+      const fileInput = document.getElementById('coverFileInput');
+      if (fileInput) fileInput.value = '';
+      showToast('Đã xóa ảnh bìa hiện tại', 'info');
+    }
+
+    // Dán mẫu bài viết thực tế với đoạn mở đầu in đậm (giống báo Thanh Niên) để người dùng kiểm tra ngay
+    function insertDemoSampleText() {
+      initQuillEditor();
+      const sampleHtml = '<p><strong>Mức án dành cho Mr Pips Phó Đức Nam và Mr Hunter Lê Khắc Ngọ, hai bị cáo giữ vai trò chủ chốt trong đường dây lừa đảo, sẽ được tòa phán quyết chiều 16.11. Cùng đó là Shark Bình, người bị xác định tham gia rửa tiền gần 320 tỉ đồng.</strong></p>' +
+        '<p>Chiều nay 16.11, sau nhiều ngày nghị án, TAND TP.Hà Nội sẽ mở lại phiên xử, dự kiến tuyên án đối với Mr Pips Phó Đức Nam cùng đồng phạm trong vụ lừa đảo chiếm đoạt gần 1.600 tỉ đồng.</p>' +
+        '<p>Toàn bộ hệ thống vận hành như một bộ máy có sự phối hợp nhịp nhàng, trong đó nhân viên kinh doanh và chăm sóc khách hàng được hưởng hoa hồng theo phần trăm số tiền khách nạp. Đây cũng là lý do chính để nhóm này ra sức, tìm mọi cách lôi kéo các nhà đầu tư nạp nhiều tiền nhất có thể.</p>' +
+        '<p>Như lời khai của hầu hết bị hại, "điều dã man" nhất của các bị cáo là khi thấy họ đã "cháy túi", không còn gì, nhưng không hề thương xót mà vẫn không từ thủ đoạn nào nhằm thúc ép nạp thêm tiền để gỡ gạc, lừa đảo đến cùng.</p>' +
+        '<p>Một người phụ nữ cho biết đã "ném" 10 tỉ đồng vào các sàn của Mr Pips, là tiền bán hết nhà cửa, xe cộ, thậm chí nhờ người thân cầm cố tài sản vay giúp. Khi phát hiện bị lừa, chị từng uống thuốc tự tử nhưng may mắn được cứu giúp. Dù có cơ hội sống tiếp, nhưng mỗi tháng chị phải đối mặt với khoản lãi vay ngân hàng lên tới 50 triệu đồng, chưa kể nợ của người thân, bạn bè.</p>';
+
+      if (blogQuill) {
+        blogQuill.root.innerHTML = sampleHtml;
+      }
+      document.getElementById('blogContent').value = sampleHtml;
+      showToast('Đã dán mẫu văn bản thành công! Đoạn đầu đã được in đậm và các đoạn văn cách dòng chuẩn đẹp.', 'success');
+    }
+
+    // Xem trước toàn bộ bài viết ngoài website
+    function openLivePreviewModal() {
+      const title = document.getElementById('blogTitle').value.trim() || 'Tiêu đề bài viết mẫu';
+      const category = document.getElementById('blogCategory').value || 'Phong Cách & Phối Đồ';
+      const author = document.getElementById('blogAuthor').value.trim() || 'Atelier Editorial Team';
+      const readTime = document.getElementById('blogReadTime').value.trim() || '4 phút đọc';
+      const coverImage = document.getElementById('blogCoverImage').value.trim() || '/images/placeholder-accessory.svg';
+      const summary = document.getElementById('blogSummary').value.trim() || 'Chưa có tóm tắt bài viết...';
+      
+      let content = '';
+      if (blogQuill && !isQuillEmpty(blogQuill)) {
+        content = blogQuill.root.innerHTML;
+      } else {
+        content = document.getElementById('blogContent').value.trim() || '<p style="color: #94A3B8; font-style: italic;">Chưa có nội dung bài viết...</p>';
+      }
+
+      document.getElementById('previewTitle').textContent = title;
+      document.getElementById('previewCategory').textContent = category;
+      document.getElementById('previewAuthor').textContent = author;
+      document.getElementById('previewReadTime').textContent = readTime;
+      document.getElementById('previewCover').src = coverImage;
+      document.getElementById('previewLead').textContent = summary;
+      document.getElementById('previewBody').innerHTML = content;
+
+      document.getElementById('livePreviewModal').style.display = 'flex';
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function closeLivePreviewModal() {
+      document.getElementById('livePreviewModal').style.display = 'none';
+    }
+
+    function removeVietnameseTones(str) {
+      if (!str) return '';
+      str = String(str).toLowerCase();
+      str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
+      str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
+      str = str.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
+      str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
+      str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
+      str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
+      str = str.replace(/đ/g, 'd');
+      str = str.replace(/\u0300|\u0301|\u0303|\u0309|\u0323/g, '');
+      return str.trim();
+    }
+
+    function generateSlug(text) {
+      return removeVietnameseTones(text)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+
+    function handleTitleInput(val) {
+      const modalBlogId = document.getElementById('modalBlogId').value;
+      // Chỉ tự sinh slug khi tạo mới (chưa có ID)
+      if (!modalBlogId) {
+        document.getElementById('blogSlug').value = generateSlug(val);
+      }
+    }
+
+    function updateCoverPreview(url) {
+      const img = document.getElementById('coverPreviewImg');
+      if (img) {
+        img.src = url || '/images/placeholder-accessory.svg';
+      }
+    }
+
+    // Modal Operations
+    function openCreateBlogModal() {
+      document.getElementById('modalTitle').textContent = 'Viết Bài Tạp Chí Mới';
+      document.getElementById('modalSub').textContent = 'Điền thông tin tiêu đề, nội dung và hình ảnh bài viết cho Atelier Journal.';
+      document.getElementById('btnSaveText').textContent = 'Đăng Bài Viết';
+      document.getElementById('modalBlogId').value = '';
+      document.getElementById('blogForm').reset();
+      document.getElementById('blogAuthor').value = 'Atelier Editorial Team';
+      document.getElementById('blogAuthorAvatar').value = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
+      document.getElementById('blogCoverImage').value = 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=80';
+      document.getElementById('coverPreviewImg').src = 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=80';
+      document.getElementById('blogReadTime').value = '4 phút đọc';
+      document.getElementById('blogIsFeatured').checked = false;
+      document.getElementById('blogIsHidden').checked = false;
+
+      initQuillEditor();
+      if (blogQuill) {
+        blogQuill.root.innerHTML = '';
+      }
+      document.getElementById('blogContent').value = '';
+
+      const modal = document.getElementById('blogModal');
+      modal.style.display = 'flex';
+      setTimeout(() => document.getElementById('blogTitle').focus(), 100);
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function openEditBlogModalById(id) {
+      try {
+        const res = await fetch(`/api/blogs/${id}`);
+        const data = await res.json();
+        if (!data.success || !data.data) {
+          showToast(data.message || 'Không tìm thấy bài viết', 'error');
+          return;
+        }
+        const b = data.data;
+        document.getElementById('modalTitle').textContent = 'Chỉnh Sửa Bài Viết';
+        document.getElementById('modalSub').textContent = `Chỉnh sửa thông tin bài viết: ${b.title}`;
+        document.getElementById('btnSaveText').textContent = 'Lưu Cập Nhật';
+        document.getElementById('modalBlogId').value = b.id || b._id;
+        document.getElementById('blogTitle').value = b.title || '';
+        document.getElementById('blogSlug').value = b.slug || '';
+        document.getElementById('blogCategory').value = b.category || 'Phong Cách & Phối Đồ';
+        document.getElementById('blogReadTime').value = b.readTime || '4 phút đọc';
+        document.getElementById('blogAuthor').value = b.author || 'Atelier Editorial Team';
+        document.getElementById('blogAuthorAvatar').value = b.authorAvatar || '';
+        document.getElementById('blogCoverImage').value = b.coverImage || '';
+        document.getElementById('coverPreviewImg').src = b.coverImage || '/images/placeholder-accessory.svg';
+        document.getElementById('blogSummary').value = b.summary || '';
+        document.getElementById('blogContent').value = b.content || '';
+
+        initQuillEditor();
+        if (blogQuill) {
+          blogQuill.root.innerHTML = b.content || '';
+        }
+
+        document.getElementById('blogIsFeatured').checked = !!b.isFeatured;
+        document.getElementById('blogIsHidden').checked = !!b.isHidden;
+
+        const modal = document.getElementById('blogModal');
+        modal.style.display = 'flex';
+        setTimeout(() => document.getElementById('blogTitle').focus(), 100);
+        if (window.lucide) window.lucide.createIcons();
+      } catch (err) {
+        showToast('Lỗi khi tải thông tin bài viết: ' + err.message, 'error');
+      }
+    }
+
+    function closeBlogModal() {
+      const modal = document.getElementById('blogModal');
+      modal.style.display = 'none';
+    }
+
+    function openImagePreviewModal(url, title) {
+      const modal = document.getElementById('imagePreviewModal');
+      document.getElementById('previewModalImg').src = url;
+      document.getElementById('previewImgTitle').textContent = title || 'Ảnh Bìa Bài Viết';
+      modal.style.display = 'flex';
+    }
+
+    function closeImagePreviewModal() {
+      document.getElementById('imagePreviewModal').style.display = 'none';
+    }
+
+    // Save Blog (Create POST or Update PUT)
+    async function saveBlog(event) {
+      event.preventDefault();
+      const id = document.getElementById('modalBlogId').value;
+      const isEdit = !!id;
+
+      const title = document.getElementById('blogTitle').value.trim();
+      const slug = document.getElementById('blogSlug').value.trim();
+      const category = document.getElementById('blogCategory').value;
+      const readTime = document.getElementById('blogReadTime').value.trim();
+      const author = document.getElementById('blogAuthor').value.trim();
+      const authorAvatar = document.getElementById('blogAuthorAvatar').value.trim();
+      const coverImage = document.getElementById('blogCoverImage').value.trim();
+      const summary = document.getElementById('blogSummary').value.trim();
+      
+      initQuillEditor();
+      let content = '';
+      if (blogQuill && !isQuillEmpty(blogQuill)) {
+        content = blogQuill.root.innerHTML;
+      } else {
+        content = document.getElementById('blogContent').value.trim();
+      }
+
+      const isFeatured = document.getElementById('blogIsFeatured').checked;
+      const isHidden = document.getElementById('blogIsHidden').checked;
+
+      if (!title) {
+        showToast('Vui lòng nhập tiêu đề bài viết!', 'warning');
+        return;
+      }
+
+      if (!content) {
+        showToast('Vui lòng nhập nội dung chi tiết bài viết!', 'warning');
+        return;
+      }
+
+      const payload = {
+        title,
+        slug,
+        category,
+        readTime,
+        author,
+        authorAvatar,
+        coverImage,
+        summary,
+        content,
+        isFeatured,
+        isHidden
+      };
+
+      const btn = document.getElementById('btnSaveBlog');
+      const btnText = document.getElementById('btnSaveText');
+      btn.disabled = true;
+      btnText.textContent = isEdit ? 'Đang cập nhật...' : 'Đang tạo bài viết...';
+
+      try {
+        const url = isEdit ? `/api/blogs/${id}` : '/api/blogs';
+        const method = isEdit ? 'PUT' : 'POST';
+
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || (isEdit ? 'Cập nhật bài viết thành công!' : 'Tạo bài viết mới thành công!'), 'success');
+          closeBlogModal();
+          // Reload trang sau 600ms để cập nhật bảng mượt mà
+          setTimeout(() => window.location.reload(), 600);
+        } else {
+          showToast(data.message || 'Có lỗi xảy ra', 'error');
+          btn.disabled = false;
+          btnText.textContent = isEdit ? 'Lưu Cập Nhật' : 'Đăng Bài Viết';
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+        btn.disabled = false;
+        btnText.textContent = isEdit ? 'Lưu Cập Nhật' : 'Đăng Bài Viết';
+      }
+    }
+
+    // Toggle Visibility
+    async function toggleBlogVisibility(id) {
+      try {
+        const btn = document.getElementById(`btn-vis-${id}`);
+        if (btn) btn.disabled = true;
+
+        const res = await fetch(`/api/blogs/${id}/visibility`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          const b = data.data;
+          const isHidden = !!b.isHidden;
+          showToast(data.message, isHidden ? 'warning' : 'success');
+
+          // Cập nhật giao diện dòng bảng ngay lập tức
+          const row = document.getElementById(`blog-row-${id}`);
+          if (row) {
+            row.setAttribute('data-hidden', isHidden ? 'true' : 'false');
+          }
+
+          // Cập nhật Badge
+          const badge = document.getElementById(`badge-vis-${id}`);
+          if (badge) {
+            if (isHidden) {
+              badge.textContent = 'Đang ẩn';
+              badge.style.background = '#FEF2F2';
+              badge.style.color = '#DC2626';
+              badge.style.borderColor = '#FECACA';
+            } else {
+              badge.textContent = 'Công khai';
+              badge.style.background = '#ECFDF5';
+              badge.style.color = '#059669';
+              badge.style.borderColor = '#A7F3D0';
+            }
+          }
+
+          // Cập nhật Nút bấm
+          if (btn) {
+            btn.title = isHidden ? 'Công khai bài viết' : 'Tạm ẩn bài viết';
+            btn.innerHTML = isHidden 
+              ? '<i data-lucide="eye" style="width: 15px; height: 15px;"></i>' 
+              : '<i data-lucide="eye-off" style="width: 15px; height: 15px;"></i>';
+            btn.disabled = false;
+          }
+
+          // Cập nhật KPI thống kê trực tiếp
+          updateKpiCounters();
+          if (window.lucide) window.lucide.createIcons();
+        } else {
+          showToast(data.message || 'Lỗi khi thay đổi trạng thái', 'error');
+          if (btn) btn.disabled = false;
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+        const btn = document.getElementById(`btn-vis-${id}`);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // Delete Blog (Move to Trash)
+    async function deleteBlog(id, title) {
+      const confirmed = window.confirm(`Bạn có chắc chắn muốn chuyển bài viết "${title}" vào Thùng Rác không?\n\n(Bài viết sẽ được lưu trữ an toàn trong Thùng Rác, bạn có thể Khôi Phục bất cứ lúc nào)`);
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch(`/api/blogs/${id}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || `Đã chuyển bài viết "${title}" vào Thùng Rác thành công!`, 'success');
+          const row = document.getElementById(`blog-row-${id}`);
+          if (row) {
+            transformBlogRowToTrashMode(row, id, title);
+            updateKpiCounters();
+            filterBlogs();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi chuyển bài viết vào thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+      }
+    }
+
+    // Restore Blog
+    async function restoreBlog(id, title) {
+      try {
+        const res = await fetch(`/api/blogs/${id}/restore`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || `Đã khôi phục bài viết "${title}" thành công!`, 'success');
+          const row = document.getElementById(`blog-row-${id}`);
+          if (row) {
+            transformBlogRowToActiveMode(row, id, title, data.data);
+            updateKpiCounters();
+            filterBlogs();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục bài viết', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+      }
+    }
+
+    // Permanent Delete Blog
+    async function permanentDeleteBlog(id, title) {
+      const confirmed = window.confirm(`CẢNH BÁO: Bạn có chắc chắn muốn XÓA VĨNH VIỄN bài viết "${title}"?\n\nDữ liệu sẽ bị xóa hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas và KHÔNG THỂ KHÔI PHỤC!`);
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch(`/api/blogs/${id}?permanent=true`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || `Đã xóa vĩnh viễn bài viết "${title}"!`, 'success');
+          const row = document.getElementById(`blog-row-${id}`);
+          if (row) {
+            row.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(20px)';
+            setTimeout(() => {
+              row.remove();
+              updateKpiCounters();
+              filterBlogs();
+            }, 300);
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn bài viết', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+      }
+    }
+
+    // Empty Trash Blogs
+    async function emptyTrashBlogsConfirm() {
+      const confirmed = window.confirm('CẢNH BÁO DỌN SẠCH THÙNG RÁC:\n\nBạn có chắc chắn muốn XÓA VĨNH VIỄN TOÀN BỘ bài viết trong Thùng Rác?\nHành động này sẽ xóa sạch vĩnh viễn và không thể khôi phục!');
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch('/api/blogs/trash/empty', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch Thùng Rác thành công!', 'success');
+          const trashRows = document.querySelectorAll('.blog-row[data-is-deleted="true"]');
+          trashRows.forEach(r => r.remove());
+          updateKpiCounters();
+          filterBlogs();
+        } else {
+          showToast(data.message || 'Lỗi khi dọn sạch thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+      }
+    }
+
+    // Transform row to Trash Mode
+    function transformBlogRowToTrashMode(row, id, title) {
+      row.setAttribute('data-is-deleted', 'true');
+      row.style.background = '#FFF5F5';
+
+      const coverWrap = row.querySelector('.cover-wrap');
+      if (coverWrap) coverWrap.style.opacity = '0.6';
+
+      const titleWrap = row.cells[1]?.firstElementChild;
+      if (titleWrap) {
+        titleWrap.innerHTML = `
+          <span class="blog-title-text" style="font-size: 0.9375rem; font-weight: 700; color: #94A3B8; text-decoration: line-through; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+            ${title}
+          </span>
+        `;
+      }
+      const summaryDiv = row.cells[1]?.children[1];
+      if (summaryDiv && !summaryDiv.classList.contains('blog-meta-tags')) {
+        summaryDiv.style.color = '#94A3B8';
+      }
+      const metaTags = row.querySelector('.blog-meta-tags');
+      if (metaTags) {
+        metaTags.innerHTML = `
+          <span style="font-size: 0.72rem; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
+            <i data-lucide="trash-2" style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;"></i>
+            Đã lưu vào Thùng Rác
+          </span>
+        `;
+      }
+
+      if (row.cells[2]) {
+        const catBadge = row.cells[2].querySelector('.badge');
+        if (catBadge) {
+          catBadge.style.background = '#F1F5F9';
+          catBadge.style.color = '#64748B';
+          catBadge.style.borderColor = '#CBD5E1';
+        }
+      }
+
+      if (row.cells[3]) {
+        const authorCell = row.cells[3].querySelector('.author-cell');
+        if (authorCell) authorCell.style.opacity = '0.7';
+      }
+
+      if (row.cells[4]) {
+        const viewsWrap = row.cells[4].firstElementChild;
+        if (viewsWrap) viewsWrap.style.color = '#94A3B8';
+      }
+
+      if (row.cells[5]) {
+        row.cells[5].innerHTML = `
+          <span class="badge" id="badge-vis-${id}" style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
+            Đã xóa tạm
+          </span>
+        `;
+      }
+
+      if (row.cells[6]) {
+        row.cells[6].innerHTML = `
+          <div class="action-group" style="display: flex; gap: 6px; justify-content: flex-end;">
+            <button class="btn btn-sm" type="button" onclick="restoreBlog('${id}', '${title.replace(/'/g, "\\'")}')" title="Khôi phục bài viết" style="padding: 7px 12px; border-radius: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+              <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>
+              Khôi phục
+            </button>
+            <button class="btn btn-sm" type="button" onclick="permanentDeleteBlog('${id}', '${title.replace(/'/g, "\\'")}')" title="Xóa vĩnh viễn khỏi MongoDB" style="padding: 7px 12px; border-radius: 6px; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+              <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+              Xóa vĩnh viễn
+            </button>
+          </div>
+        `;
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Transform row to Active Mode
+    function transformBlogRowToActiveMode(row, id, title, blog) {
+      row.setAttribute('data-is-deleted', 'false');
+      row.style.background = '';
+
+      const slug = blog ? blog.slug : (row.getAttribute('data-slug') || '');
+      const readTime = blog ? blog.readTime : '4 phút đọc';
+      const isFeatured = blog ? blog.isFeatured : false;
+      const isHidden = blog ? blog.isHidden : (row.getAttribute('data-hidden') === 'true');
+
+      const coverWrap = row.querySelector('.cover-wrap');
+      if (coverWrap) coverWrap.style.opacity = '1';
+
+      const titleWrap = row.cells[1]?.firstElementChild;
+      if (titleWrap) {
+        titleWrap.innerHTML = `
+          <a href="/blog/${slug}" target="_blank" style="font-size: 0.9375rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="Xem bài viết trên tạp chí">
+            ${title}
+          </a>
+        `;
+      }
+      const summaryDiv = row.cells[1]?.children[1];
+      if (summaryDiv && !summaryDiv.classList.contains('blog-meta-tags')) {
+        summaryDiv.style.color = '#64748B';
+      }
+      const metaTags = row.querySelector('.blog-meta-tags');
+      if (metaTags) {
+        metaTags.innerHTML = `
+          <span style="font-size: 0.72rem; font-family: monospace; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;">
+            <i data-lucide="link" style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;"></i>
+            /blog/${slug}
+          </span>
+          <span style="font-size: 0.72rem; color: #475569; background: #E2E8F0; padding: 2px 6px; border-radius: 4px; font-weight: 600;">
+            <i data-lucide="clock" style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 3px;"></i>
+            ${readTime}
+          </span>
+          ${isFeatured ? '<span style="font-size: 0.72rem; background: #FEF3C7; color: #B45309; padding: 2px 6px; border-radius: 4px; font-weight: 700;">★ Nổi bật</span>' : ''}
+        `;
+      }
+
+      if (row.cells[2]) {
+        const catBadge = row.cells[2].querySelector('.badge');
+        if (catBadge) {
+          catBadge.style.background = '#EFF6FF';
+          catBadge.style.color = '#1D4ED8';
+          catBadge.style.borderColor = '#BFDBFE';
+        }
+      }
+
+      if (row.cells[3]) {
+        const authorCell = row.cells[3].querySelector('.author-cell');
+        if (authorCell) authorCell.style.opacity = '1';
+      }
+
+      if (row.cells[4]) {
+        const viewsWrap = row.cells[4].firstElementChild;
+        if (viewsWrap) viewsWrap.style.color = '#475569';
+      }
+
+      if (row.cells[5]) {
+        row.cells[5].innerHTML = `
+          <span class="badge" id="badge-vis-${id}" style="background: ${isHidden ? '#FEF2F2' : '#ECFDF5'}; color: ${isHidden ? '#DC2626' : '#059669'}; border: 1px solid ${isHidden ? '#FECACA' : '#A7F3D0'}; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
+            ${isHidden ? 'Đang ẩn' : 'Công khai'}
+          </span>
+        `;
+      }
+
+      if (row.cells[6]) {
+        row.cells[6].innerHTML = `
+          <div class="action-group" style="display: flex; gap: 6px; justify-content: flex-end;">
+            <button class="btn btn-sm" type="button" id="btn-vis-${id}" onclick="toggleBlogVisibility('${id}')" title="${isHidden ? 'Công khai bài viết' : 'Tạm ẩn bài viết'}" style="padding: 7px; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1; color: #475569; cursor: pointer; transition: all 0.15s;">
+              <i data-lucide="${isHidden ? 'eye' : 'eye-off'}" style="width: 15px; height: 15px;"></i>
+            </button>
+            <a class="btn btn-sm" href="/blog/${slug}" target="_blank" title="Xem bài viết trên giao diện website" style="padding: 7px; border-radius: 6px; background: #F1F5F9; border: 1px solid #CBD5E1; color: #1E293B; display: inline-flex; align-items: center;">
+              <i data-lucide="external-link" style="width: 15px; height: 15px;"></i>
+            </a>
+            <button class="btn btn-sm" type="button" onclick="openEditBlogModalById('${id}')" title="Chỉnh sửa bài viết" style="padding: 7px; border-radius: 6px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #2563EB; cursor: pointer; transition: all 0.15s;">
+              <i data-lucide="edit-3" style="width: 15px; height: 15px;"></i>
+            </button>
+            <button class="btn btn-sm" type="button" onclick="deleteBlog('${id}', '${title.replace(/'/g, "\\'")}')" title="Chuyển vào Thùng Rác" style="padding: 7px; border-radius: 6px; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; cursor: pointer; transition: all 0.15s;">
+              <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
+            </button>
+          </div>
+        `;
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Filter & Search Engine
+    function setFilterStatus(status) {
+      currentFilterStatus = status;
+
+      const pAll = document.getElementById('pillAll');
+      const pPub = document.getElementById('pillPublished');
+      const pHid = document.getElementById('pillHidden');
+      const pTrash = document.getElementById('pillTrash');
+      const banner = document.getElementById('trashBanner');
+
+      if (banner) {
+        banner.style.display = (status === 'trash') ? 'flex' : 'none';
+      }
+
+      const resetStyle = (el, color) => {
+        if (!el) return;
+        el.style.background = 'transparent';
+        el.style.color = color;
+        el.style.boxShadow = 'none';
+      };
+
+      resetStyle(pAll, '#0F172A');
+      resetStyle(pPub, '#059669');
+      resetStyle(pHid, '#D97706');
+      resetStyle(pTrash, '#DC2626');
+
+      let activeEl = pAll;
+      if (status === 'published') activeEl = pPub;
+      else if (status === 'hidden') activeEl = pHid;
+      else if (status === 'trash') activeEl = pTrash;
+
+      if (activeEl) {
+        activeEl.style.background = '#FFFFFF';
+        activeEl.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+      }
+
+      filterBlogs();
+    }
+
+    function filterBlogs() {
+      const searchInput = document.getElementById('blogSearchInput');
+      const query = removeVietnameseTones(searchInput.value.trim());
+      const categorySelect = document.getElementById('filterCategory');
+      const selectedCat = categorySelect ? categorySelect.value : 'all';
+
+      // Nút xóa tìm kiếm
+      const clearBtn = document.getElementById('btnSearchClear');
+      if (clearBtn) clearBtn.style.display = searchInput.value.length > 0 ? 'block' : 'none';
+
+      const rows = document.querySelectorAll('.blog-row');
+      let visibleCount = 0;
+
+      rows.forEach(row => {
+        const isDeleted = (row.getAttribute('data-is-deleted') === 'true');
+        const isHidden = row.getAttribute('data-hidden') === 'true';
+        const title = row.getAttribute('data-title') || '';
+        const summary = row.getAttribute('data-summary') || '';
+        const author = row.getAttribute('data-author') || '';
+        const category = row.getAttribute('data-category') || '';
+        const slug = row.getAttribute('data-slug') || '';
+
+        // Status match
+        let matchStatus = true;
+        if (currentFilterStatus === 'trash') {
+          matchStatus = isDeleted;
+        } else {
+          if (isDeleted) {
+            matchStatus = false;
+          } else if (currentFilterStatus === 'published') {
+            matchStatus = !isHidden;
+          } else if (currentFilterStatus === 'hidden') {
+            matchStatus = isHidden;
+          }
+        }
+
+        // Category match
+        let matchCat = (selectedCat === 'all' || category === selectedCat);
+
+        // Search match
+        let matchSearch = true;
+        if (query) {
+          const rowText = `${removeVietnameseTones(title)} ${removeVietnameseTones(summary)} ${removeVietnameseTones(author)} ${removeVietnameseTones(category)} ${removeVietnameseTones(slug)}`;
+          matchSearch = rowText.includes(query);
+        }
+
+        if (matchStatus && matchCat && matchSearch) {
+          row.style.display = '';
+          visibleCount++;
+        } else {
+          row.style.display = 'none';
+        }
+      });
+
+      // Hiển thị empty state nếu không có kết quả
+      const emptyContainer = document.getElementById('emptyStateContainer');
+      if (emptyContainer) {
+        emptyContainer.style.display = (visibleCount === 0) ? 'block' : 'none';
+      }
+
+      // Cập nhật text kết quả lọc
+      const matchText = document.getElementById('filterMatchText');
+      if (matchText) {
+        const totalTarget = (currentFilterStatus === 'trash') 
+          ? document.querySelectorAll('.blog-row[data-is-deleted="true"]').length
+          : document.querySelectorAll('.blog-row[data-is-deleted="false"]').length;
+        matchText.textContent = `Đang hiển thị ${visibleCount} trên tổng số ${totalTarget} bài viết`;
+      }
+    }
+
+    function clearSearch() {
+      const searchInput = document.getElementById('blogSearchInput');
+      if (searchInput) searchInput.value = '';
+      const categorySelect = document.getElementById('filterCategory');
+      if (categorySelect) categorySelect.value = 'all';
+      setFilterStatus('all');
+    }
+
+    function updateKpiCounters() {
+      const rows = document.querySelectorAll('.blog-row');
+      let activeTotal = 0;
+      let pub = 0;
+      let hid = 0;
+      let trash = 0;
+
+      rows.forEach(r => {
+        const isDeleted = (r.getAttribute('data-is-deleted') === 'true');
+        if (isDeleted) {
+          trash++;
+        } else {
+          activeTotal++;
+          if (r.getAttribute('data-hidden') === 'true') {
+            hid++;
+          } else {
+            pub++;
+          }
+        }
+      });
+
+      const statTotal = document.getElementById('statTotalBlogs');
+      if (statTotal) statTotal.textContent = `${activeTotal} Bài`;
+
+      const statPub = document.getElementById('statPublishedBlogs');
+      if (statPub) statPub.textContent = `${pub} Bài`;
+
+      const statHid = document.getElementById('statHiddenBlogs');
+      if (statHid) statHid.textContent = `${hid} Bài`;
+
+      const pAll = document.getElementById('pillCountAll');
+      if (pAll) pAll.textContent = activeTotal;
+
+      const pPub = document.getElementById('pillCountPublished');
+      if (pPub) pPub.textContent = pub;
+
+      const pHid = document.getElementById('pillCountHidden');
+      if (pHid) pHid.textContent = hid;
+
+      const pTrash = document.getElementById('pillCountTrash');
+      if (pTrash) pTrash.textContent = trash;
+    }
+
+    // Auto-focus & Lucide icon init & Quill ready
+    document.addEventListener('DOMContentLoaded', () => {
+      initQuillEditor();
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    });
+

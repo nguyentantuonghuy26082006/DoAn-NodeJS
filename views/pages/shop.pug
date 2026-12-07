@@ -14,7 +14,7 @@ block content
         span(style="color: var(--text-main); font-weight: 600;") Tất Cả Phụ Kiện
 
     //- Shop Hero Banner
-    .shop-header(style="margin-bottom: 30px;")
+    .shop-header.wow.fadeInDown(data-wow-duration="0.8s", style="margin-bottom: 30px;")
       h1(style="font-size: 2.25rem; font-weight: 800; margin-bottom: 8px;")
         = activeCategory ? activeCategory.name : 'Tất Cả Phụ Kiện Thời Trang'
       p(style="color: var(--text-muted); max-width: 650px;")
@@ -23,10 +23,16 @@ block content
     //- Main Shop Layout: Sidebar + Product Grid
     .shop-layout
       //- 1. FILTER SIDEBAR
-      aside.filter-sidebar
+      aside.filter-sidebar.wow.fadeInLeft(data-wow-duration="0.8s")
         form#filter-form(action="/shop", method="GET")
           if query && query.search
             input(type="hidden", name="search", value=query.search)
+          if query && query.sort
+            input(type="hidden", name="sort", value=query.sort)
+          if query && query.priceMin
+            input(type="hidden", name="priceMin", value=query.priceMin)
+          if query && query.priceMax
+            input(type="hidden", name="priceMax", value=query.priceMax)
 
           //- Category Filter
           .filter-box
@@ -52,16 +58,16 @@ block content
             .filter-title Khoảng Giá
             .filter-options
               label.checkbox-label
-                input(type="radio", name="priceRange", value="all", checked=(!query || !query.priceMin && !query.priceMax), onchange="window.location.href='/shop' + (query && query.category ? '?category=' + query.category : '')")
+                input(type="radio", name="_priceRangeUi", value="all", checked=(!query || (!query.priceMin && !query.priceMax)), onchange="applyShopPriceFilter('', '')")
                 | Tất cả mức giá
               label.checkbox-label
-                input(type="radio", name="priceRange", value="under200", checked=(query && query.priceMax === '200000'), onchange="window.location.href='/shop?priceMax=200000' + (query && query.category ? '&category=' + query.category : '')")
+                input(type="radio", name="_priceRangeUi", value="under200", checked=(query && !query.priceMin && query.priceMax === '200000'), onchange="applyShopPriceFilter('', '200000')")
                 | Dưới 200.000đ
               label.checkbox-label
-                input(type="radio", name="priceRange", value="200to350", checked=(query && query.priceMin === '200000' && query.priceMax === '350000'), onchange="window.location.href='/shop?priceMin=200000&priceMax=350000' + (query && query.category ? '&category=' + query.category : '')")
+                input(type="radio", name="_priceRangeUi", value="200to350", checked=(query && query.priceMin === '200000' && query.priceMax === '350000'), onchange="applyShopPriceFilter('200000', '350000')")
                 | 200.000đ - 350.000đ
               label.checkbox-label
-                input(type="radio", name="priceRange", value="above350", checked=(query && query.priceMin === '350000'), onchange="window.location.href='/shop?priceMin=350000' + (query && query.category ? '&category=' + query.category : '')")
+                input(type="radio", name="_priceRangeUi", value="above350", checked=(query && query.priceMin === '350000' && !query.priceMax), onchange="applyShopPriceFilter('350000', '')")
                 | Trên 350.000đ
 
           //- Special Promotions Filter
@@ -86,7 +92,7 @@ block content
               | Xóa Tất Cả Bộ Lọc
 
       //- 2. PRODUCT AREA
-      .shop-content
+      .shop-content.wow.fadeInRight(data-wow-duration="0.8s")
         //- Toolbar (Total Count & Sorting Dropdown)
         .shop-toolbar
           .shop-count
@@ -98,18 +104,22 @@ block content
 
           //- Sorting Selector
           .shop-sort
-            form#sort-form(action="/shop", method="GET", style="display: flex; align-items: center; gap: 8px;")
+            form#sort-form.shop-sort-form(action="/shop", method="GET")
               if query
                 each val, key in query
                   if key !== 'sort' && key !== 'page'
                     input(type="hidden", name=key, value=val)
-              label(for="sort-select", style="font-size: 0.875rem; color: var(--text-muted); font-weight: 500;") Sắp xếp:
-              select#sort-select(name="sort", onchange="this.form.submit()")
-                option(value="newest", selected=(!query || query.sort === 'newest')) Mới nhất &amp; Nổi bật
-                option(value="popular", selected=(query && query.sort === 'popular')) Bán chạy nhất
-                option(value="price_asc", selected=(query && (query.sort === 'price_asc' || query.sort === 'price-asc'))) Giá: Thấp đến Cao
-                option(value="price_desc", selected=(query && (query.sort === 'price_desc' || query.sort === 'price-desc'))) Giá: Cao đến Thấp
-                option(value="rating", selected=(query && query.sort === 'rating')) Đánh giá cao nhất
+              label.shop-sort-label(for="sort-select")
+                i(data-lucide="arrow-up-down", style="width: 14px; height: 14px;")
+                span Sắp xếp:
+              .shop-sort-select-wrap
+                select#sort-select.shop-sort-select(name="sort", onchange="this.form.submit()")
+                  option(value="newest", selected=(!query || !query.sort || query.sort === 'newest')) Mới nhất &amp; Nổi bật
+                  option(value="popular", selected=(query && query.sort === 'popular')) Bán chạy nhất
+                  option(value="price_asc", selected=(query && (query.sort === 'price_asc' || query.sort === 'price-asc'))) Giá: Thấp đến Cao
+                  option(value="price_desc", selected=(query && (query.sort === 'price_desc' || query.sort === 'price-desc'))) Giá: Cao đến Thấp
+                  option(value="rating", selected=(query && query.sort === 'rating')) Đánh giá cao nhất
+                i.shop-sort-chevron(data-lucide="chevron-down", style="width: 15px; height: 15px;")
 
         //- Active Filter Badges
         if query && (query.category || query.search || query.priceMin || query.priceMax || query.isSale)
@@ -118,15 +128,24 @@ block content
             if query.search
               span.filter-tag
                 = `Từ khóa: "${query.search}"`
-                a(href="/shop") &times;
+                a(href="javascript:void(0)", onclick="removeShopFilter('search')") &times;
             if activeCategory
               span.filter-tag
                 = `Danh mục: ${activeCategory.name}`
-                a(href="/shop") &times;
+                a(href="javascript:void(0)", onclick="removeShopFilter('category')") &times;
+            if query.priceMin || query.priceMax
+              span.filter-tag
+                if query.priceMin && query.priceMax
+                  = `Giá: ${new Intl.NumberFormat('vi-VN').format(query.priceMin)}đ - ${new Intl.NumberFormat('vi-VN').format(query.priceMax)}đ`
+                else if query.priceMax
+                  = `Giá dưới ${new Intl.NumberFormat('vi-VN').format(query.priceMax)}đ`
+                else
+                  = `Giá từ ${new Intl.NumberFormat('vi-VN').format(query.priceMin)}đ`
+                a(href="javascript:void(0)", onclick="removeShopFilter('price')") &times;
             if query.isSale === 'true'
               span.filter-tag(style="color: var(--accent-coral); border-color: var(--accent-coral);")
-                | Đang giảm giá
-                a(href="/shop") &times;
+                | Đang Flash Sale
+                a(href="javascript:void(0)", onclick="removeShopFilter('isSale')") &times;
 
         //- Product Grid
         if products && products.length
@@ -143,3 +162,30 @@ block content
             h3(style="font-size: 1.25rem; font-weight: 700; margin-bottom: 8px;") Không tìm thấy sản phẩm phù hợp
             p(style="color: var(--text-muted); margin-bottom: 24px;") Hãy thử bỏ bớt bộ lọc hoặc tìm kiếm với từ khóa khác.
             a.btn.btn-primary(href="/shop") Xem Tất Cả Sản Phẩm
+
+  script.
+    function applyShopPriceFilter(minVal, maxVal) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('priceRange');
+      params.delete('page');
+      if (minVal) params.set('priceMin', minVal);
+      else params.delete('priceMin');
+      if (maxVal) params.set('priceMax', maxVal);
+      else params.delete('priceMax');
+      const qs = params.toString();
+      window.location.href = '/shop' + (qs ? '?' + qs : '');
+    }
+
+    function removeShopFilter(kind) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('page');
+      if (kind === 'price') {
+        params.delete('priceMin');
+        params.delete('priceMax');
+        params.delete('priceRange');
+      } else {
+        params.delete(kind);
+      }
+      const qs = params.toString();
+      window.location.href = '/shop' + (qs ? '?' + qs : '');
+    }

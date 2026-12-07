@@ -34,7 +34,13 @@ block content
           .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;")
             .form-group
               label.form-label Số điện thoại
-              input#reg-phone.form-control(type="tel", name="phone", placeholder="0901234567")
+              input#reg-phone.form-control(
+                type="tel",
+                name="phone",
+                placeholder="0901234567",
+                maxlength="10",
+                oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);"
+              )
             .form-group
               label.form-label Mật khẩu (từ 6 ký tự) *
               input#reg-password.form-control(type="password", name="password", placeholder="Tối thiểu 6 ký tự", required)
@@ -89,6 +95,10 @@ block content
         });
         const data = await res.json();
         if (data.success) {
+          try {
+            localStorage.removeItem('atelier_cart');
+            localStorage.removeItem('atelier_applied_voucher');
+          } catch (e) {}
           showToast('Đăng ký tài khoản thành công!', 'success');
           setTimeout(() => { window.location.href = '/profile'; }, 500);
         } else {

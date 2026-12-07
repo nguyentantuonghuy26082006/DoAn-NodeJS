@@ -1,18 +1,33 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { isServerless } = require('../utils/runtimeEnv');
 
-// Đường dẫn thư mục lưu ảnh avatar
-const uploadDir = path.join(__dirname, '../../public/uploads/avatars');
-
-// Tự động tạo thư mục nếu chưa tồn tại
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+function ensureDirSafe(dirPath) {
+  if (isServerless) return;
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
 }
 
-// Cấu hình lưu trữ tệp trên đĩa (Disk Storage)
-const storage = multer.diskStorage({
+function resolveUploadedFileUrl(file, localSubdir) {
+  if (!file) return '';
+  if (file.filename) {
+    return `/uploads/${localSubdir}/${file.filename}`;
+  }
+  if (file.buffer) {
+    const mime = file.mimetype || 'image/png';
+    return `data:${mime};base64,${file.buffer.toString('base64')}`;
+  }
+  return '';
+}
+
+const uploadDir = path.join(__dirname, '../../public/uploads/avatars');
+ensureDirSafe(uploadDir);
+
+const diskAvatarStorage = multer.diskStorage({
   destination: (req, file, cb) => {
+    ensureDirSafe(uploadDir);
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
@@ -23,7 +38,6 @@ const storage = multer.diskStorage({
   }
 });
 
-// Bộ lọc chỉ cho phép tệp hình ảnh
 const fileFilter = (req, file, cb) => {
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
   const ext = path.extname(file.originalname).toLowerCase();
@@ -35,23 +49,22 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-// Cấu hình Multer Upload Middleware cho Avatar (Giới hạn tối đa 5MB)
+const memStorage = multer.memoryStorage();
+
 const uploadAvatar = multer({
-  storage,
+  storage: isServerless ? memStorage : diskAvatarStorage,
   limits: {
-    fileSize: 5 * 1024 * 1024 // 5MB
+    fileSize: isServerless ? 2 * 1024 * 1024 : 5 * 1024 * 1024
   },
   fileFilter
 });
 
-// Thư mục lưu trữ hình ảnh sản phẩm
 const productUploadDir = path.join(__dirname, '../../public/uploads/products');
-if (!fs.existsSync(productUploadDir)) {
-  fs.mkdirSync(productUploadDir, { recursive: true });
-}
+ensureDirSafe(productUploadDir);
 
-const productStorage = multer.diskStorage({
+const diskProductStorage = multer.diskStorage({
   destination: (req, file, cb) => {
+    ensureDirSafe(productUploadDir);
     cb(null, productUploadDir);
   },
   filename: (req, file, cb) => {
@@ -63,14 +76,66 @@ const productStorage = multer.diskStorage({
 });
 
 const uploadProductImage = multer({
-  storage: productStorage,
+  storage: isServerless ? memStorage : diskProductStorage,
   limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB
+    fileSize: isServerless ? 3 * 1024 * 1024 : 10 * 1024 * 1024
+  },
+  fileFilter
+});
+
+const blogUploadDir = path.join(__dirname, '../../public/uploads/blogs');
+ensureDirSafe(blogUploadDir);
+
+const diskBlogStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    ensureDirSafe(blogUploadDir);
+    cb(null, blogUploadDir);
+  },
+  filename: (req, file, cb) => {
+    const timestamp = Date.now();
+    const rand = Math.round(Math.random() * 1e4);
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `blog-${timestamp}-${rand}${ext}`);
+  }
+});
+
+const uploadBlogImage = multer({
+  storage: isServerless ? memStorage : diskBlogStorage,
+  limits: {
+    fileSize: isServerless ? 3 * 1024 * 1024 : 20 * 1024 * 1024
+  },
+  fileFilter
+});
+
+const returnEvidenceDir = path.join(__dirname, '../../public/uploads/returns');
+ensureDirSafe(returnEvidenceDir);
+
+const diskReturnEvidenceStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    ensureDirSafe(returnEvidenceDir);
+    cb(null, returnEvidenceDir);
+  },
+  filename: (req, file, cb) => {
+    const timestamp = Date.now();
+    const rand = Math.round(Math.random() * 1e4);
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `rma-${timestamp}-${rand}${ext}`);
+  }
+});
+
+const uploadReturnImages = multer({
+  storage: isServerless ? memStorage : diskReturnEvidenceStorage,
+  limits: {
+    fileSize: isServerless ? 1 * 1024 * 1024 : 5 * 1024 * 1024,
+    files: 4
   },
   fileFilter
 });
 
 module.exports = {
   uploadAvatar,
-  uploadProductImage
+  uploadProductImage,
+  uploadBlogImage,
+  uploadReturnImages,
+  resolveUploadedFileUrl
 };

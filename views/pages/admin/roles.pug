@@ -1,0 +1,1717 @@
+extends ../../layouts/main
+
+block content
+  style.
+    .role-perm-switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 22px;
+    }
+    .role-perm-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .role-perm-switch .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #CBD5E1;
+      transition: .25s ease;
+      border-radius: 22px;
+    }
+    .role-perm-switch .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .25s ease;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .role-perm-switch input:checked + .slider {
+      background-color: #059669;
+    }
+    .role-perm-switch input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+    .role-perm-switch input:disabled + .slider {
+      background-color: #FCD34D !important;
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+    .role-perm-switch input:disabled + .slider:before {
+      background-color: #78350F !important;
+    }
+    .matrix-row-hover:hover {
+      background-color: #F8FAFC !important;
+    }
+
+  .admin-layout
+    //- Admin Sidebar
+    include ../../partials/admin-sidebar
+
+    //- Main Content
+    main.admin-content(style="padding-bottom: 60px;")
+      
+      //- 1. Header & Actions
+      .admin-page-header
+        div
+          .breadcrumb-trail
+            span Atelier System
+            span.breadcrumb-separator /
+            span.current Quản lý phân quyền
+          h1(style="font-size: 1.625rem; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="shield-check", style="width: 26px; height: 26px; color: #D97706;")
+            | Quản Lý Phân Quyền Nhân Sự Cửa Hàng (RBAC)
+          p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;")
+            | Thiết lập quyền hạn trực tiếp cho từng vai trò nhân viên (Quản Lý, CSKH) và phân bổ chức vụ trong cửa hàng.
+        
+        .header-actions-group(style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;")
+          button.btn.btn-sm(
+            type="button",
+            onclick="openGuideModal()",
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; font-size: 0.8125rem; font-weight: 700; background: #FFFFFF; color: #334155; border-radius: var(--radius-sm); border: 1.5px solid #CBD5E1; cursor: pointer; transition: all 0.2s;"
+          )
+            i(data-lucide="help-circle", style="width: 16px; height: 16px; color: #D97706;")
+            | Cẩm Nang Bàn Giao
+
+          button.btn.btn-sm(
+            type="button",
+            onclick="openCreateRoleModal()",
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; font-size: 0.8125rem; font-weight: 700; background: #EEF2FF; color: #4338CA; border-radius: var(--radius-sm); border: 1.5px solid #C7D2FE; cursor: pointer; transition: all 0.2s;"
+          )
+            i(data-lucide="plus-circle", style="width: 16px; height: 16px; color: #4338CA;")
+            | + Thêm Vai Trò Mới
+
+          button.btn.btn-sm(
+            type="button",
+            onclick="openAddStaffModal('create')",
+            style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: var(--radius-sm); border: none; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2); transition: background 0.2s;"
+          )
+            i(data-lucide="user-plus", style="width: 16px; height: 16px; color: var(--accent-gold);")
+            | + Thêm Nhân Viên Mới
+
+      //- 2. Staff Roles Cards (Only Internal Store Roles: Admin, Manager, Support & Custom Staff Roles)
+      .kpi-grid-premium(style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 22px; gap: 16px;")
+        
+        each r in roles
+          if r.id !== 'user'
+            - const isAdm = (r.id === 'admin')
+            - const roleColor = r.badgeColor || '#4338CA'
+            
+            .kpi-card-premium(style=`--card-accent: ${roleColor}; padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between; border-top: 3.5px solid ${roleColor};`)
+              div
+                .kpi-header-row(style="margin-bottom: 10px;")
+                  .kpi-icon-wrap(style=`width: 40px; height: 40px; background: ${roleColor}15; color: ${roleColor};`)
+                    if r.id === 'admin'
+                      i(data-lucide="shield-check", style="width: 20px; height: 20px;")
+                    else if r.id === 'manager'
+                      i(data-lucide="store", style="width: 20px; height: 20px;")
+                    else if r.id === 'support'
+                      i(data-lucide="headphones", style="width: 20px; height: 20px;")
+                    else
+                      i(data-lucide="user-check", style="width: 20px; height: 20px;")
+
+                  if isAdm
+                    span.kpi-trend-pill.trend-warning(style="font-size: 0.72rem; padding: 3px 10px; font-weight: 800;")= `Toàn quyền ${modules.length}/${modules.length} Phân Hệ`
+                  else
+                    span.kpi-trend-pill(id=`pill-count-${r.id}`, style=`font-size: 0.72rem; padding: 3px 10px; background: ${roleColor}15; color: ${roleColor}; font-weight: 800;`)
+                      = `${r.permissions ? r.permissions.length : 0}/${modules.length} Phân Hệ`
+
+                .kpi-title-sub(style="font-size: 0.75rem; text-transform: uppercase; font-weight: 800; color: #64748B;")= r.name
+                .kpi-main-number(style=`font-size: 1.5rem; color: ${roleColor}; margin: 4px 0 3px; font-weight: 800;`)= `${r.userCount || 0} Nhân sự`
+                .kpi-footnote(style="font-size: 0.75rem; color: #475569; margin-bottom: 16px; min-height: 34px; line-height: 1.4;")= r.description
+
+              //- Clean Action Button
+              div
+                if isAdm
+                  span.badge(style="background: #FEF3C7; color: #92400E; border: 1.5px solid #FCD34D; font-weight: 800; font-size: 0.78rem; padding: 9px 12px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box;")
+                    i(data-lucide="check", style="width: 15px; height: 15px; color: #D97706;")
+                    | Toàn Quyền Quản Trị Hệ Thống
+                else
+                  button.btn.btn-sm(
+                    type="button",
+                    onclick=`openConfigureRoleModal('${r.id}', '${r.name}')`,
+                    title="Cấu hình danh sách phân hệ được phép truy cập",
+                    style=`width: 100%; font-size: 0.8125rem; font-weight: 700; background: ${roleColor}; color: #FFFFFF; border: none; border-radius: 6px; padding: 9px 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: opacity 0.15s;`
+                  )
+                    i(data-lucide="settings-2", style="width: 15px; height: 15px;")
+                    | Cấu Hình Quyền Hạn
+
+      //- 3. Segmented Navigation Tabs
+      .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px 18px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); margin-bottom: 18px;")
+        .toolbar-inner(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;")
+          
+          .segmented-tabs(style="display: flex; background: #F1F5F9; padding: 3px; border-radius: 8px; gap: 4px;")
+            button.tab-btn.active#tabBtnMatrix(type="button", onclick="switchMainTab('matrix')", style="border: none; background: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 8px 18px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06); display: inline-flex; align-items: center; gap: 6px; color: #0F172A;")
+              i(data-lucide="grid", style="width: 15px; height: 15px; color: #D97706;")
+              | Ma Trận Phân Quyền Nhân Sự (Click Bật/Tắt Quyền)
+
+            button.tab-btn#tabBtnPersonnel(type="button", onclick="switchMainTab('personnel')", style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 8px 18px; border-radius: 6px; cursor: pointer; color: #475569; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="briefcase", style="width: 15px; height: 15px; color: #2563EB;")
+              | Đội Ngũ Nhân Viên Cửa Hàng (
+              span#totalStaffCount= staffUsers ? staffUsers.length : 0
+              | )
+
+          div(style="font-size: 0.78rem; color: #047857; font-weight: 700; display: flex; align-items: center; gap: 6px; background: #ECFDF5; padding: 6px 12px; border-radius: 6px; border: 1px solid #A7F3D0;")
+            i(data-lucide="zap", style="width: 15px; height: 15px; color: #059669;")
+            span Phân quyền Realtime: Nhấp Bật/Tắt là hệ thống tự lưu &amp; áp dụng ngay!
+
+      //- ========================================================
+      //- TAB 1: MA TRẬN PHÂN QUYỀN ĐỘNG (INTERACTIVE MATRIX)
+      //- ========================================================
+      #viewTabMatrix(style="display: block;")
+        .admin-card(style="padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+          
+          .matrix-table-header(style="padding: 16px 22px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;")
+            div
+              h2(style="font-size: 1.05rem; font-weight: 800; margin: 0; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+                i(data-lucide="sliders", style="width: 18px; height: 18px; color: #D97706;")
+                | Bảng Cấp Quyền Trực Tiếp Cho Các Vai Trò Nhân Sự Cửa Hàng
+              p(style="font-size: 0.75rem; color: #64748B; margin: 3px 0 0;")
+                | Bấm vào nút gạt (Switch) ở cột bất kỳ để cấp thêm hoặc thu hồi quyền truy cập phân hệ đó cho nhân viên.
+            
+            .matrix-header-actions(style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;")
+              .legend-group(style="display: flex; gap: 12px; font-size: 0.72rem; font-weight: 700;")
+                span(style="color: #047857; display: inline-flex; align-items: center; gap: 5px;")
+                  span(style="width: 10px; height: 10px; border-radius: 50%; background: #059669; display: inline-block;")
+                  | Đã Cấp Quyền
+                span(style="color: #DC2626; display: inline-flex; align-items: center; gap: 5px;")
+                  span(style="width: 10px; height: 10px; border-radius: 50%; background: #DC2626; display: inline-block;")
+                  | Bị Chặn (403)
+
+              button.btn.btn-sm(
+                type="button",
+                onclick="confirmResetDefaultPermissions()",
+                title="Đưa toàn bộ quyền của các vai trò về thiết lập tiêu chuẩn ban đầu của hệ thống",
+                style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 0.78rem; font-weight: 700; background: #FFFFFF; color: #475569; border: 1.5px solid #CBD5E1; border-radius: 6px; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.04);"
+              )
+                i(data-lucide="rotate-ccw", style="width: 13px; height: 13px; color: #D97706;")
+                | ↺ Khôi Phục Quyền Mặc Định
+
+          .table-responsive(style="width: 100%; overflow-x: auto;")
+            table.data-table(style="width: 100%; border-collapse: collapse; min-width: 850px;")
+              thead
+                tr(style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0;")
+                  th(style="width: 260px; padding: 14px 18px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Phân Hệ Chức Năng
+                  th(style="width: 290px; padding: 14px 12px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Mục Đích &amp; Nghiệp Vụ
+                  
+                  //- Only Render Columns for Staff Roles (admin, manager, support, custom)
+                  each r in roles
+                    if r.id !== 'user'
+                      th(style=`width: 160px; text-align: center; padding: 14px 8px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: ${r.badgeColor || '#0F172A'}; background: ${r.badgeColor || '#0F172A'}08;`)
+                        div(style="display: flex; flex-direction: column; align-items: center; gap: 2px;")
+                          span= r.name.split('(')[0]
+                          span(style="font-size: 0.65rem; font-weight: 600; opacity: 0.8;")= `(${r.id.toUpperCase()})`
+
+              tbody
+                each m in modules
+                  tr.matrix-row-hover(style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;")
+                    
+                    //- 1. Module Name & Icon
+                    td(style="padding: 13px 18px; font-weight: 700; color: #0F172A;")
+                      div(style="display: flex; align-items: center; gap: 9px;")
+                        div(style="width: 32px; height: 32px; border-radius: 6px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; color: #475569;")
+                          i(data-lucide=m.icon, style="width: 16px; height: 16px;")
+                        div
+                          div(style="font-size: 0.84rem; font-weight: 800;")= m.name
+                          div(style="font-size: 0.6875rem; color: #94A3B8; font-family: monospace;")= `mod: ${m.id}`
+
+                    //- 2. Description
+                    td(style="padding: 13px 12px; font-size: 0.78rem; color: #475569; line-height: 1.4;")= m.description
+
+                    //- 3. Interactive Switches for Each Staff Role
+                    each r in roles
+                      if r.id !== 'user'
+                        - const hasMod = r.permissions && r.permissions.includes(m.id)
+                        - const isAdm = (r.id === 'admin')
+                        
+                        td(style=`text-align: center; padding: 10px 8px; background: ${r.badgeColor || '#0F172A'}04; vertical-align: middle;`)
+                          div(style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;")
+                            label.role-perm-switch(title=isAdm ? "Super Admin giữ toàn quyền mặc định" : `Click để cấp/thu hồi quyền [${m.name}] cho [${r.name}]`)
+                              input.perm-toggle-checkbox(
+                                type="checkbox",
+                                checked=(isAdm || hasMod),
+                                disabled=isAdm,
+                                id=`chk-${r.id}-${m.id}`,
+                                onchange=`toggleModulePerm('${r.id}', '${m.id}', this.checked, '${r.name}', '${m.name}', this)`
+                              )
+                              span.slider
+
+                            span.badge.badge-perm-status(
+                              id=`status-${r.id}-${m.id}`,
+                              style=(isAdm || hasMod ? "background: #ECFDF5; color: #047857; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;" : "background: #FEF2F2; color: #DC2626; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")
+                            )= (isAdm || hasMod ? "✓ Đã Cấp" : "✕ Bị Chặn")
+
+      //- ========================================================
+      //- TAB 2: ĐỘI NGŨ NHÂN VIÊN CỬA HÀNG (STAFF DIRECTORY)
+      //- ========================================================
+      #viewTabPersonnel(style="display: none;")
+        
+        //- Search & Filter Toolbar
+        .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); margin-bottom: 18px;")
+          .toolbar-inner(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;")
+            
+            //- Segmented Tabs (Hoạt Động / Thùng Rác)
+            .segmented-tabs(style="display: flex; background: #F1F5F9; padding: 3px; border-radius: 8px; gap: 2px;")
+              button.tab-btn.active#tabBtnActiveStaff(
+                type="button",
+                onclick="setStaffTab('active')",
+                style="border: none; background: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06); color: #0F172A; display: inline-flex; align-items: center; gap: 5px;"
+              )
+                i(data-lucide="users", style="width: 14px; height: 14px; color: #4338CA;")
+                | Đang Làm Việc (
+                span#tabActiveStaffCount= staffUsers ? staffUsers.length : 0
+                | )
+              button.tab-btn#tabBtnTrashStaff(
+                type="button",
+                onclick="setStaffTab('trash')",
+                style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #DC2626; display: inline-flex; align-items: center; gap: 5px;"
+              )
+                i(data-lucide="trash-2", style="width: 14px; height: 14px; color: #DC2626;")
+                | Thùng Rác (
+                span#tabTrashStaffCount= trashStaff ? trashStaff.length : 0
+                | )
+
+            //- Search & Role Dropdown
+            .search-and-filters(style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1; justify-content: flex-end;")
+              .search-wrap(style="position: relative; min-width: 240px; max-width: 320px;")
+                i(data-lucide="search", style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #94A3B8; pointer-events: none;")
+                input#rolePersonnelSearch.form-control(
+                  type="text",
+                  placeholder="Tìm nhân viên theo tên, email...",
+                  oninput="applyAllPersonnelFilters()",
+                  style="width: 100%; height: 38px; padding-left: 36px; padding-right: 30px; font-size: 0.84rem; border: 1.5px solid #CBD5E1; border-radius: 6px;"
+                )
+                button#btnRoleSearchClear(
+                  type="button",
+                  onclick="clearRolePersonnelSearch()",
+                  style="display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94A3B8; cursor: pointer; padding: 2px;"
+                )
+                  i(data-lucide="x", style="width: 15px; height: 15px;")
+
+              select#filterPersonnelRole.form-control(
+                onchange="applyAllPersonnelFilters()",
+                style="width: 175px; height: 38px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; cursor: pointer; background: #FFFFFF;"
+              )
+                option(value="all") Tất cả chức vụ
+                each r in roles
+                  if r.id !== 'user'
+                    option(value=r.id)= `${r.name}`
+
+              button.btn.btn-sm.btn-secondary(
+                type="button",
+                onclick="resetRolePersonnelFilters()",
+                style="height: 38px; padding: 0 14px; font-size: 0.8125rem; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;"
+              )
+                i(data-lucide="rotate-ccw", style="width: 14px; height: 14px;")
+                | Đặt Lại
+
+              button.btn.btn-sm(
+                type="button",
+                onclick="openAddStaffModal('create')",
+                style="height: 38px; padding: 0 16px; font-size: 0.8125rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15); white-space: nowrap;"
+              )
+                i(data-lucide="user-plus", style="width: 15px; height: 15px; color: var(--accent-gold);")
+                | + Thêm Nhân Viên Mới
+
+        //- Personnel Table
+        .admin-card(style="padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+          
+          //- Trash Staff Mode Header Banner
+          #trashStaffBanner(style="display: none; background: #FEF2F2; border-bottom: 1px solid #FECACA; padding: 12px 18px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+            div(style="display: flex; align-items: center; gap: 10px; color: #991B1B; font-size: 0.85rem;")
+              i(data-lucide="info", style="width: 20px; height: 20px; flex-shrink: 0; color: #DC2626;")
+              div
+                strong Thùng Rác Nhân Sự &amp; Đã Xóa Tạm: 
+                span Các tài khoản nhân viên tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> để nhân viên tiếp tục làm việc hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+            div(style="display: flex; gap: 8px;")
+              button.btn.btn-sm(
+                type="button",
+                onclick="emptyTrashStaffConfirm()",
+                style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(220, 38, 38, 0.25);"
+              )
+                i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                | Dọn Sạch Thùng Rác Nhân Sự
+
+          .table-responsive(style="width: 100%; overflow-x: auto;")
+            table.data-table#personnelTable(style="width: 100%; border-collapse: collapse; min-width: 980px;")
+              thead
+                tr(style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0;")
+                  th(style="width: 48px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Ảnh
+                  th(style="width: 240px; padding: 12px 14px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Nhân Viên / Email Công Việc
+                  th(style="width: 190px; text-align: center; padding: 12px 8px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Chức Vụ / Quyền Hạn
+                  th(style="width: 280px; padding: 12px 10px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Các Phân Hệ Được Truy Cập
+                  th(style="width: 105px; text-align: center; padding: 12px 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Trạng Thái
+                  th(style="width: 200px; text-align: right; padding: 12px 18px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Thao Tác
+              tbody#personnelTableBody
+                each u in staffUsers
+                  tr.personnel-row(
+                    id=`role-user-row-${u.id}`,
+                    data-id=u.id,
+                    data-name=(u.name || "").toLowerCase(),
+                    data-email=(u.email || "").toLowerCase(),
+                    data-role=u.role,
+                    data-status=(u.status || 'active'),
+                    style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
+                  )
+                    //- 1. Avatar
+                    td(style="padding: 12px 6px; text-align: center;")
+                      img(
+                        src=u.avatar,
+                        alt=u.name,
+                        referrerpolicy="no-referrer",
+                        onerror="this.onerror=null; this.src='/images/default-avatar.svg';",
+                        style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid #E2E8F0; margin: 0 auto; display: block;"
+                      )
+
+                    //- 2. Name & Email & ID
+                    td(style="padding: 12px 14px;")
+                      div(style="font-weight: 800; color: #0F172A; font-size: 0.875rem;")= u.name
+                      div(style="font-size: 0.78rem; color: #64748B; margin-top: 2px;")= u.email
+                      div(style="margin-top: 4px; display: flex; align-items: center; gap: 6px;")
+                        span.badge(style=`background: ${u.badgeColor || '#4338CA'}15; color: ${u.badgeColor || '#4338CA'}; font-size: 0.6875rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;`)
+                          i(data-lucide="briefcase", style="width: 10px; height: 10px;")
+                          = u.roleName || u.role
+                        span(style="font-size: 0.6875rem; color: #94A3B8; font-family: monospace;")= `ID: ${u.id.substring(0, 10)}...`
+
+                    //- 3. Role Select Dropdown
+                    td(style="padding: 12px 8px; text-align: center;")
+                      if u.id === currentUser.id
+                        span.badge(style="background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; font-weight: 800; font-size: 0.72rem; padding: 5px 12px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;")
+                          i(data-lucide="shield-check", style="width: 13px; height: 13px;")
+                          | ADMIN (Chính bạn)
+                      else
+                        select.form-control(
+                          style="width: 175px; margin: 0 auto; padding: 6px 8px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; border: 1.5px solid #CBD5E1; cursor: pointer; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.04);",
+                          onchange=`updateRoleDirect('${u.id}', this.value, '${u.name}')`
+                        )
+                          each r in roles
+                            if r.id !== 'user'
+                              option(value=r.id, selected=(u.role === r.id))= `${r.name}`
+
+                    //- 4. Accessible Modules Pills
+                    td(style="padding: 12px 10px;")
+                      - const matchedRole = roles.find(r => r.id === u.role)
+                      - const userPerms = matchedRole ? (matchedRole.permissions || []) : []
+                      
+                      div(style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;")
+                        if u.role === 'admin'
+                          span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")= `Toàn Bộ ${modules.length}/${modules.length} Phân Hệ`
+                          span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") Phân Quyền RBAC
+                        else if userPerms.length > 0
+                          each permId in userPerms.slice(0, 4)
+                            - const modObj = modules.find(m => m.id === permId)
+                            span.badge(style="background: #EFF6FF; color: #1D4ED8; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")= modObj ? modObj.name : permId
+                          if userPerms.length > 4
+                            button.badge(
+                              type="button",
+                              onclick=`openStaffDetailModal('${u.id}')`,
+                              title=`Bấm để xem danh sách đầy đủ tất cả ${modules.length} phân hệ`,
+                              style="border: 1px solid #CBD5E1; cursor: pointer; background: #F1F5F9; color: #1E293B; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;"
+                            )
+                              = `+${userPerms.length - 4} Quyền`
+                              i(data-lucide="eye", style="width: 11px; height: 11px; color: #2563EB;")
+                        else
+                          span.badge(style="background: #FEF2F2; color: #DC2626; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") Chưa phân quyền
+
+                    //- 5. Status
+                    td(style="padding: 12px 6px; text-align: center;")
+                      if u.status === 'locked'
+                        span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #FECACA;") Tạm Khóa
+                      else
+                        span.badge(style="background: #ECFDF5; color: #047857; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #A7F3D0;") Đang Làm Việc
+
+                    //- 6. Actions
+                    td(style="padding: 12px 18px; text-align: right;")
+                      .btn-group(style="display: inline-flex; gap: 5px; align-items: center;")
+                        //- Eye button: Chi Tiết Phân Hệ
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`openStaffDetailModal('${u.id}')`,
+                          title="Xem chi tiết hồ sơ & toàn bộ 9 phân hệ quyền hạn của nhân viên",
+                          style="padding: 6px 10px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; cursor: pointer;"
+                        )
+                          i(data-lucide="eye", style="width: 13px; height: 13px;")
+                          | Chi Tiết
+
+                        //- Edit button: Sửa
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`openEditStaffModal('${u.id}')`,
+                          title="Chỉnh sửa thông tin hồ sơ, chức vụ & mật khẩu",
+                          style="padding: 6px 10px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; cursor: pointer;"
+                        )
+                          i(data-lucide="edit-3", style="width: 13px; height: 13px;")
+                          | Sửa
+
+                        if u.id !== currentUser.id && u.role !== 'admin'
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`toggleStaffLock('${u.id}', '${(u.name || '').replace(/'/g, "\\'")}', '${u.status || "active"}')`,
+                            title=(u.status === 'locked' ? "Mở khóa tài khoản nhân viên" : "Tạm khóa quyền truy cập của nhân viên"),
+                            style=`padding: 6px 10px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: ${u.status === 'locked' ? '#ECFDF5' : '#FEF3C7'}; color: ${u.status === 'locked' ? '#047857' : '#B45309'}; border: 1px solid ${u.status === 'locked' ? '#A7F3D0' : '#FDE68A'}; cursor: pointer;`
+                          )
+                            if u.status === 'locked'
+                              i(data-lucide="unlock", style="width: 13px; height: 13px;")
+                              | Mở Khóa
+                            else
+                              i(data-lucide="lock", style="width: 13px; height: 13px;")
+                              | Tạm Khóa
+
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`deleteStaffAccount('${u.id}', '${(u.name || '').replace(/'/g, "\\'")}')`,
+                            title="Chuyển tài khoản nhân sự vào Thùng Rác (có thể khôi phục lại)",
+                            style="padding: 6px 10px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; cursor: pointer;"
+                          )
+                            i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                            | Xóa
+                        else
+                          span.badge(style="font-size: 0.72rem; color: #B45309; font-weight: 700; padding: 4px 10px; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 4px;") 🛡️ Admin (Bảo vệ)
+
+                //- Trashed Staff Rows
+                if trashStaff && trashStaff.length
+                  each u in trashStaff
+                    tr.personnel-row.trash-row(
+                      id=`role-user-row-${u.id}`,
+                      data-id=u.id,
+                      data-name=(u.name || "").toLowerCase(),
+                      data-email=(u.email || "").toLowerCase(),
+                      data-role=u.role,
+                      data-status="trash",
+                      style="display: none; border-bottom: 1px solid #FEE2E2; background: #FFFBFB; transition: background 0.15s;"
+                    )
+                      //- 1. Avatar
+                      td(style="padding: 12px 6px; text-align: center;")
+                        img(
+                          src=u.avatar,
+                          alt=u.name,
+                          referrerpolicy="no-referrer",
+                          onerror="this.onerror=null; this.src='/images/default-avatar.svg';",
+                          style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid #FECACA; filter: grayscale(40%); margin: 0 auto; display: block;"
+                        )
+
+                      //- 2. Name & Email & ID
+                      td(style="padding: 12px 14px;")
+                        div(style="font-weight: 800; color: #991B1B; font-size: 0.875rem;")= u.name
+                        div(style="font-size: 0.78rem; color: #B91C1C; margin-top: 2px;")= u.email
+                        div(style="margin-top: 4px; display: flex; align-items: center; gap: 6px;")
+                          span.badge(style="background: #FEE2E2; color: #DC2626; font-size: 0.6875rem; font-weight: 800; padding: 2px 7px; border-radius: 4px;")
+                            = u.roleName || u.role
+                          span(style="font-size: 0.6875rem; color: #94A3B8; font-family: monospace;")= `ID: ${u.id.substring(0, 10)}...`
+
+                      //- 3. Role
+                      td(style="padding: 12px 8px; text-align: center;")
+                        span.badge(style="background: #F1F5F9; color: #475569; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 6px;")= u.roleName || u.role
+
+                      //- 4. Accessible Modules
+                      td(style="padding: 12px 10px;")
+                        - const matchedRole = roles.find(r => r.id === u.role)
+                        - const userPerms = matchedRole ? (matchedRole.permissions || []) : []
+                        div(style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;")
+                          if u.role === 'admin'
+                            span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")= `Toàn Bộ ${modules.length}/${modules.length} Phân Hệ`
+                          else if userPerms.length > 0
+                            each permId in userPerms.slice(0, 3)
+                              - const modObj = modules.find(m => m.id === permId)
+                              span.badge(style="background: #F1F5F9; color: #64748B; font-size: 0.6875rem; font-weight: 600; padding: 2px 7px; border-radius: 4px;")= modObj ? modObj.name : permId
+                            if userPerms.length > 3
+                              button.badge(
+                                type="button",
+                                onclick=`openStaffDetailModal('${u.id}', true)`,
+                                title="Xem chi tiết quyền hạn trước khi xóa",
+                                style="border: 1px solid #CBD5E1; cursor: pointer; background: #F1F5F9; color: #475569; font-size: 0.6875rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;"
+                              )
+                                = `+${userPerms.length - 3} Quyền`
+                                i(data-lucide="eye", style="width: 10px; height: 10px; color: #475569;")
+
+                      //- 5. Status
+                      td(style="padding: 12px 6px; text-align: center;")
+                        span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #FECACA;") Đã Xóa Tạm
+
+                      //- 6. Actions (Khôi Phục & Xóa Vĩnh Viễn)
+                      td(style="padding: 12px 18px; text-align: right;")
+                        .btn-group(style="display: inline-flex; gap: 6px; align-items: center;")
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`restoreStaffAccount('${u.id}', '${(u.name || '').replace(/'/g, "\\'")}')`,
+                            title="Khôi phục tài khoản nhân sự về danh sách hoạt động",
+                            style="padding: 6px 12px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; cursor: pointer;"
+                          )
+                            i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                            | Khôi Phục
+
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`permanentDeleteStaffAccount('${u.id}', '${(u.name || '').replace(/'/g, "\\'")}')`,
+                            title="Xóa vĩnh viễn khỏi cơ sở dữ liệu MongoDB",
+                            style="padding: 6px 10px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: #DC2626; color: #FFFFFF; border: none; cursor: pointer;"
+                          )
+                            i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                            | Xóa Vĩnh Viễn
+
+          //- Empty State when Trash is Empty
+          #emptyTrashStaffMsg(style="display: none; padding: 48px 20px; text-align: center;")
+            div(style="width: 54px; height: 54px; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: #94A3B8;")
+              i(data-lucide="trash-2", style="width: 26px; height: 26px;")
+            h4(style="margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #475569;") Thùng Rác Nhân Sự Trống
+            p(style="margin: 0; font-size: 0.8125rem; color: #94A3B8;") Hiện không có tài khoản nhân sự nào bị xóa tạm thời trong hệ thống.
+
+    //- ========================================================
+    //- MODAL 1: CẨM NANG BÀN GIAO (DỄ HIỂU 100%)
+    //- ========================================================
+    #guideModal.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 600px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        .modal-header(style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #FFFBEB;")
+          div
+            h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #92400E; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="book-open", style="width: 22px; height: 22px; color: #D97706;")
+              | Cẩm Nang Bàn Giao Vận Hành Phân Quyền
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #B45309;") Dành cho Chủ cửa hàng &amp; Quản trị viên để bàn giao mà không cần đào tạo lại.
+          button(type="button", onclick="closeGuideModal()", style="background: none; border: none; font-size: 1.4rem; color: #92400E; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        div(style="padding: 24px; max-height: 75vh; overflow-y: auto;")
+          .guide-item(style="margin-bottom: 18px;")
+            h4(style="margin: 0 0 6px; font-size: 0.9rem; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              span(style="width: 24px; height: 24px; border-radius: 50%; background: #D97706; color: #FFF; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center;") 1
+              | Cách cấp thêm hoặc thu hồi quyền cho một vai trò (1-Click Realtime)
+            p(style="font-size: 0.8125rem; color: #475569; margin: 0; line-height: 1.5; padding-left: 32px;")
+              | Tại bảng <strong>"Ma Trận Phân Quyền Nhân Sự"</strong>, bạn chỉ cần tìm phân hệ muốn cấp và nhấp vào nút gạt (Switch) ở cột của chức danh đó (Quản Lý hoặc CSKH). Nút gạt chuyển màu xanh lá tức là đã cấp quyền, chuyển xám là thu hồi. Quyền hạn lưu ngay lập tức và áp dụng ngay khi nhân viên đăng nhập.
+
+          .guide-item(style="margin-bottom: 18px;")
+            h4(style="margin: 0 0 6px; font-size: 0.9rem; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              span(style="width: 24px; height: 24px; border-radius: 50%; background: #2563EB; color: #FFF; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center;") 2
+              | Cách đổi chức vụ / bổ nhiệm nhân sự mới
+            p(style="font-size: 0.8125rem; color: #475569; margin: 0; line-height: 1.5; padding-left: 32px;")
+              | Tại tab <strong>"Danh Sách Nhân Sự &amp; Cấp Quyền"</strong>, ở cột <em>"Vai Trò Cấp Quyền"</em>, chỉ cần bấm vào menu thả xuống và chọn chức vụ mới cho tài khoản đó (Quản Lý, CSKH, hoặc Quản Trị Viên). Hệ thống sẽ tự động cập nhật ngay trong 1 giây.
+
+          .guide-item
+            h4(style="margin: 0 0 6px; font-size: 0.9rem; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              span(style="width: 24px; height: 24px; border-radius: 50%; background: #059669; color: #FFF; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center;") 3
+              | Phân định ranh giới giữa Admin, Quản Lý và CSKH
+            div(style="font-size: 0.8125rem; color: #475569; margin: 0; line-height: 1.5; padding-left: 32px;")
+              ul(style="margin: 4px 0 0; padding-left: 18px;")
+                li(style="margin-bottom: 4px;")= `Super Admin: Giữ toàn quyền tối cao toàn bộ ${modules.length} phân hệ, tài chính, người dùng và phân quyền.`
+                li(style="margin-bottom: 4px;") <strong>Quản Lý Cửa Hàng:</strong> Phụ trách vận hành kho, sản phẩm, duyệt đơn và bài viết.
+                li <strong>Chăm Sóc Khách Hàng:</strong> Phụ trách duyệt đơn, kiểm tra kho để tư vấn khách và trả lời thư liên hệ.
+
+        .modal-footer(style="display: flex; justify-content: flex-end; padding: 16px 24px; background: #F8FAFC; border-top: 1px solid #E2E8F0;")
+          button.btn.btn-primary(type="button", onclick="closeGuideModal()", style="padding: 10px 22px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFF; border-radius: 6px;") Đã Hiểu, Đóng Hướng Dẫn
+
+    //- ========================================================
+    //- MODAL 2: THÊM TÀI KHOẢN NHÂN VIÊN MỚI (CHỈ DÀNH CHO NHÂN SỰ)
+    //- ========================================================
+    #modalAddStaff.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 520px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        .modal-header(style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div
+            h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="user-plus", style="width: 22px; height: 22px; color: #D97706;")
+              | Thêm Tài Khoản Nhân Viên Mới
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #64748B;") Khởi tạo tài khoản nhân sự nội bộ cửa hàng với chức vụ và phân quyền rõ ràng.
+          button(type="button", onclick="closeAddStaffModal()", style="background: none; border: none; font-size: 1.4rem; color: #64748B; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        form#formCreateStaff(onsubmit="submitCreateStaff(event)", style="padding: 24px;")
+          .form-group(style="margin-bottom: 14px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Họ và tên nhân viên *
+            input#newStaffName.form-control(
+              type="text",
+              required,
+              placeholder="Ví dụ: Hoàng Tuấn Anh",
+              style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+            )
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;")
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Email công việc nội bộ *
+              input#newStaffEmail.form-control(
+                type="email",
+                required,
+                placeholder="nhanvien@atelier.vn",
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+              )
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Mật khẩu ban đầu *
+              input#newStaffPassword.form-control(
+                type="password",
+                required,
+                minlength="6",
+                placeholder="Từ 6 ký tự...",
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+              )
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;")
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Chức vụ phân bổ *
+              select#newStaffRole.form-control(
+                required,
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; background: #FFFFFF;"
+              )
+                // Default to Support for safety
+                option(value="support", selected) 🎧 Chăm Sóc Khách Hàng (Support)
+                option(value="manager") 🏪 Quản Lý Cửa Hàng (Store Manager)
+                option(value="admin") 🛡️ Quản Trị Viên (Super Admin)
+                each r in roles
+                  if r.id !== 'user' && r.id !== 'admin' && r.id !== 'manager' && r.id !== 'support'
+                    option(value=r.id)= `👔 ${r.name}`
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Số điện thoại
+              input#newStaffPhone.form-control(
+                type="tel",
+                placeholder="0901234567",
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+              )
+
+          .form-group(style="margin-bottom: 18px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Chi nhánh / Nơi công tác
+            input#newStaffAddress.form-control(
+              type="text",
+              placeholder="Trụ sở chính Atelier Accessories...",
+              style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+            )
+
+          .modal-footer(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;")
+            button.btn.btn-secondary(type="button", onclick="closeAddStaffModal()", style="padding: 10px 18px; font-size: 0.84rem; font-weight: 600; border-radius: 6px;") Hủy
+            button#btnSubmitNewStaff.btn.btn-primary(type="submit", style="padding: 10px 24px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="check", style="width: 15px; height: 15px; color: var(--accent-gold);")
+              | Tạo Tài Khoản Nhân Viên
+
+    //- ========================================================
+    //- MODAL 2B: CHỈNH SỬA THÔNG TIN NHÂN VIÊN
+    //- ========================================================
+    #editStaffModal.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 540px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        .modal-header(style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div
+            h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="edit-3", style="width: 22px; height: 22px; color: #2563EB;")
+              | Chỉnh Sửa Thông Tin Nhân Viên
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #64748B;") Cập nhật thông tin hồ sơ, chức vụ và mật khẩu nhân sự nội bộ.
+          button(type="button", onclick="closeEditStaffModal()", style="background: none; border: none; font-size: 1.4rem; color: #64748B; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        form#formEditStaff(onsubmit="submitEditStaff(event)", style="padding: 24px;")
+          input#editStaffId(type="hidden")
+
+          .form-group(style="margin-bottom: 14px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Họ và tên nhân viên *
+            input#editStaffName.form-control(
+              type="text",
+              required,
+              style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+            )
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;")
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Email công việc *
+              input#editStaffEmail.form-control(
+                type="email",
+                required,
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+              )
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Số điện thoại
+              input#editStaffPhone.form-control(
+                type="tel",
+                placeholder="0901234567",
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+              )
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;")
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Chức vụ đảm nhiệm *
+              select#editStaffRole.form-control(
+                required,
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; background: #FFFFFF;"
+              )
+                option(value="support") 🎧 Chăm Sóc Khách Hàng (Support)
+                option(value="manager") 🏪 Quản Lý Cửa Hàng (Store Manager)
+                option(value="admin") 🛡️ Quản Trị Viên (Super Admin)
+                each r in roles
+                  if r.id !== 'user' && r.id !== 'admin' && r.id !== 'manager' && r.id !== 'support'
+                    option(value=r.id)= `👔 ${r.name}`
+            .form-group
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Trạng thái
+              select#editStaffStatus.form-control(
+                required,
+                style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; background: #FFFFFF;"
+              )
+                option(value="active") Đang làm việc (Hoạt động)
+                option(value="locked") Tạm khóa tài khoản
+
+          .form-group(style="margin-bottom: 14px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Chi nhánh / Nơi công tác
+            input#editStaffAddress.form-control(
+              type="text",
+              placeholder="Trụ sở chính Atelier Accessories...",
+              style="width: 100%; height: 42px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+            )
+
+          //- Password Reset Box
+          .form-group(style="margin-bottom: 18px; padding: 12px 14px; background: #FFFBEB; border-radius: 8px; border: 1px dashed #FCD34D;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 4px; display: block; color: #92400E;") Đặt lại mật khẩu mới (Tùy chọn)
+            p(style="font-size: 0.75rem; color: #B45309; margin: 0 0 8px;") Chỉ nhập nếu muốn cấp lại mật khẩu đăng nhập mới cho nhân viên này. Để trống nếu giữ nguyên.
+            input#editStaffPassword.form-control(
+              type="password",
+              autocomplete="new-password",
+              placeholder="Nhập mật khẩu mới (từ 6 ký tự)...",
+              minlength="6",
+              style="width: 100%; height: 38px; border-radius: 6px; border: 1.5px solid #FCD34D; padding: 0 12px; font-size: 0.84rem; background: #FFFFFF;"
+            )
+
+          .modal-footer(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;")
+            button.btn.btn-secondary(type="button", onclick="closeEditStaffModal()", style="padding: 10px 18px; font-size: 0.84rem; font-weight: 600; border-radius: 6px;") Hủy
+            button#btnSubmitEditStaff.btn.btn-primary(type="submit", style="padding: 10px 24px; font-size: 0.84rem; font-weight: 700; background: #2563EB; color: #FFFFFF; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="save", style="width: 15px; height: 15px;")
+              | Lưu Thay Đổi
+
+    //- ========================================================
+    //- MODAL 3: CẤU HÌNH TOÀN BỘ QUYỀN CỦA VAI TRÒ
+    //- ========================================================
+    #modalConfigureRole.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 580px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        .modal-header(style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div
+            h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="settings-2", style="width: 22px; height: 22px; color: #4338CA;")
+              span#modalRoleTitle Cấu Hình Quyền Cho Vai Trò
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #64748B;") Đánh dấu các phân hệ cho phép vai trò này truy cập.
+          button(type="button", onclick="closeConfigureRoleModal()", style="background: none; border: none; font-size: 1.4rem; color: #64748B; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        form#formConfigureRole(onsubmit="submitConfigureRole(event)", style="padding: 22px 24px;")
+          input#cfgRoleId(type="hidden")
+          
+          .modules-checkbox-grid(style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; max-height: 380px; overflow-y: auto;")
+            each m in modules
+              label.module-perm-item(style="display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 8px; border: 1.5px solid #E2E8F0; cursor: pointer; transition: all 0.15s; background: #FAFAFA;")
+                input.cfg-module-chk(
+                  type="checkbox",
+                  value=m.id,
+                  id=`cfg-mod-${m.id}`,
+                  style="margin-top: 3px; width: 18px; height: 18px; cursor: pointer; accent-color: #4338CA;"
+                )
+                div
+                  div(style="font-size: 0.84rem; font-weight: 700; color: #0F172A;")= m.name
+                  div(style="font-size: 0.7rem; color: #64748B; line-height: 1.3; margin-top: 2px;")= m.description
+
+          .modal-footer(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;")
+            button.btn.btn-secondary(type="button", onclick="closeConfigureRoleModal()", style="padding: 10px 18px; font-size: 0.84rem; font-weight: 600; border-radius: 6px;") Hủy
+            button.btn.btn-primary(type="submit", style="padding: 10px 24px; font-size: 0.84rem; font-weight: 700; background: #4338CA; color: #FFFFFF; border-radius: 6px; border: none;")
+              i(data-lucide="check", style="width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px;")
+              | Lưu Cấu Hình Quyền
+
+    //- ========================================================
+    //- MODAL 4: TẠO VAI TRÒ MỚI (CUSTOM ROLE)
+    //- ========================================================
+    #modalCreateRole.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 580px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        .modal-header(style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div
+            h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="shield-plus", style="width: 22px; height: 22px; color: #2563EB;")
+              | Thêm Vai Trò Quản Trị Mới
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #64748B;") Định nghĩa chức danh và chọn các phân hệ được phép truy cập.
+          button(type="button", onclick="closeCreateRoleModal()", style="background: none; border: none; font-size: 1.4rem; color: #64748B; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        form#formCreateRole(onsubmit="submitCreateRole(event)", style="padding: 22px 24px;")
+          .form-group(style="margin-bottom: 14px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Tên vai trò hiển thị *
+            input#newRoleName.form-control(
+              type="text",
+              required,
+              placeholder="Ví dụ: Quản Lý Kho Vận, Nhân Viên Marketing, Kế Toán...",
+              style="width: 100%; height: 42px; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem;"
+            )
+
+          .form-row(style="display: flex; gap: 12px; margin-bottom: 14px;")
+            .form-group(style="flex: 1;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Mã vai trò (Role ID) *
+              input#newRoleId.form-control(
+                type="text",
+                required,
+                placeholder="vd: warehouse, marketing, accountant",
+                style="width: 100%; height: 42px; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-size: 0.875rem; font-family: monospace;"
+              )
+
+            .form-group(style="width: 140px;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Màu nhận diện
+              input#newRoleColor(
+                type="color",
+                value="#4F46E5",
+                style="width: 100%; height: 42px; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 4px; cursor: pointer;"
+              )
+
+          .form-group(style="margin-bottom: 16px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 5px; display: block;") Mô tả trách nhiệm
+            textarea#newRoleDesc.form-control(
+              rows="2",
+              placeholder="Tóm tắt trách nhiệm của vai trò này trong hệ thống...",
+              style="width: 100%; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 8px 12px; font-size: 0.84rem; resize: none;"
+            )
+
+          .form-group(style="margin-bottom: 20px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 8px; display: block;") Chọn các phân hệ được phép truy cập:
+            .modules-checkbox-grid(style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 220px; overflow-y: auto;")
+              each m in modules
+                label.module-perm-item(style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; border: 1px solid #E2E8F0; cursor: pointer; background: #FAFAFA;")
+                  input.new-role-mod-chk(
+                    type="checkbox",
+                    value=m.id,
+                    style="width: 16px; height: 16px; cursor: pointer; accent-color: #2563EB;"
+                  )
+                  span(style="font-size: 0.8125rem; font-weight: 600; color: #0F172A;")= m.name
+
+          .modal-footer(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;")
+            button.btn.btn-secondary(type="button", onclick="closeCreateRoleModal()", style="padding: 10px 18px; font-size: 0.84rem; font-weight: 600; border-radius: 6px;") Hủy
+            button.btn.btn-primary(type="submit", style="padding: 10px 24px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 6px; border: none;")
+              i(data-lucide="plus", style="width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px;")
+              | Tạo Vai Trò Mới
+
+    //- ========================================================
+    //- MODAL 6: XEM CHI TIẾT HỒ SƠ & PHÂN HỆ QUYỀN HẠN NHÂN SỰ
+    //- ========================================================
+    #staffDetailModal.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; animation: modalPop 0.2s ease-out;")
+        
+        //- Modal Header
+        .modal-header(style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div(style="display: flex; align-items: center; gap: 10px;")
+            div(style="width: 40px; height: 40px; border-radius: 10px; background: #EEF2FF; display: flex; align-items: center; justify-content: center; color: #4338CA;")
+              i(data-lucide="shield-check", style="width: 22px; height: 22px;")
+            div
+              h3(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A;") Chi Tiết Quyền Hạn &amp; Hồ Sơ Nhân Sự
+              p(style="margin: 2px 0 0; font-size: 0.78rem; color: #64748B;")= `Xem danh sách đầy đủ tất cả ${modules.length} phân hệ quản trị Atelier mà nhân viên có quyền truy cập`
+          button(
+            type="button",
+            onclick="closeStaffDetailModal()",
+            style="background: none; border: none; font-size: 1.5rem; line-height: 1; color: #94A3B8; cursor: pointer; padding: 4px;"
+          ) &times;
+
+        //- Modal Body (Scrollable)
+        .modal-body(style="padding: 20px 24px; overflow-y: auto; flex: 1;")
+          
+          //- Staff Profile Summary Card
+          .staff-profile-card(style="background: linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 100%); border: 1.5px solid #E0E7FF; border-radius: 12px; padding: 16px 18px; margin-bottom: 20px; display: flex; gap: 16px; align-items: center;")
+            img#detailStaffAvatar(
+              src="/images/default-avatar.svg",
+              alt="Avatar",
+              style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2.5px solid #FFFFFF; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);"
+            )
+            div(style="flex: 1;")
+              div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                h4#detailStaffName(style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;") Nguyễn Văn A
+                span#detailStaffRoleBadge.badge(style="background: #4338CA; color: #FFF; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 4px;") Quản Lý Cửa Hàng
+                span#detailStaffStatusBadge.badge(style="background: #ECFDF5; color: #047857; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px;") Đang Làm Việc
+              
+              div(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; margin-top: 8px; font-size: 0.78rem; color: #475569;")
+                div(style="display: flex; align-items: center; gap: 5px;")
+                  i(data-lucide="mail", style="width: 14px; height: 14px; color: #64748B;")
+                  span#detailStaffEmail staff@atelier.vn
+                div(style="display: flex; align-items: center; gap: 5px;")
+                  i(data-lucide="phone", style="width: 14px; height: 14px; color: #64748B;")
+                  span#detailStaffPhone 0901234567
+                div(style="display: flex; align-items: center; gap: 5px;")
+                  i(data-lucide="map-pin", style="width: 14px; height: 14px; color: #64748B;")
+                  span#detailStaffAddress Trụ sở chính Atelier
+                div(style="display: flex; align-items: center; gap: 5px;")
+                  i(data-lucide="fingerprint", style="width: 14px; height: 14px; color: #64748B;")
+                  span#detailStaffId(style="font-family: monospace; font-size: 0.72rem; color: #64748B;") ID: user_123
+
+          //- Permission Overview Header
+          div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;")
+            div
+              h4(style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 6px;")
+                i(data-lucide="layers", style="width: 17px; height: 17px; color: #2563EB;")
+                = `Toàn Bộ ${modules.length} Phân Hệ Quản Trị Hệ Thống`
+              p(style="margin: 2px 0 0; font-size: 0.75rem; color: #64748B;") Quyền hạn thực tế theo vai trò được cấp trong hệ thống Atelier
+            div
+              span#detailPermSummary.badge(style="background: #ECFDF5; color: #047857; font-weight: 800; font-size: 0.78rem; padding: 5px 12px; border-radius: 6px; border: 1px solid #A7F3D0;")
+                = `${modules.length}/${modules.length} Phân Hệ`
+
+          //- Full Modules List (Dynamic)
+          #detailModulesList(style="display: flex; flex-direction: column; gap: 8px;")
+
+        //- Modal Footer
+        .modal-footer(style="padding: 14px 24px; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          button#btnDetailEditRole.btn.btn-sm(
+            type="button",
+            onclick="triggerEditFromDetail()",
+            style="background: #0F172A; color: #FFFFFF; font-weight: 700; font-size: 0.8125rem; padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
+          )
+            i(data-lucide="edit-3", style="width: 14px; height: 14px; color: var(--accent-gold);")
+            | Chỉnh Sửa Hồ Sơ &amp; Chức Vụ
+          button.btn.btn-secondary(
+            type="button",
+            onclick="closeStaffDetailModal()",
+            style="padding: 8px 20px; font-size: 0.8125rem; font-weight: 700; border-radius: 6px; cursor: pointer;"
+          ) Đóng
+
+  //- Interactive Script Logic
+  script.
+    const serverRoles = !{JSON.stringify(roles)};
+    const serverModules = !{JSON.stringify(modules)};
+    const serverStaff = !{JSON.stringify(staffUsers)};
+    const serverTrashStaff = !{JSON.stringify(trashStaff || [])};
+
+    let currentStaffTab = 'active';
+
+    function setStaffTab(tab) {
+      currentStaffTab = tab;
+      const tabActive = document.getElementById('tabBtnActiveStaff');
+      const tabTrash = document.getElementById('tabBtnTrashStaff');
+      const trashBanner = document.getElementById('trashStaffBanner');
+      const activeRows = document.querySelectorAll('.personnel-row:not(.trash-row)');
+      const trashRows = document.querySelectorAll('.personnel-row.trash-row');
+      const emptyTrashMsg = document.getElementById('emptyTrashStaffMsg');
+
+      if (tab === 'trash') {
+        if (tabActive) {
+          tabActive.classList.remove('active');
+          tabActive.style.background = 'transparent';
+          tabActive.style.boxShadow = 'none';
+          tabActive.style.color = '#64748B';
+        }
+        if (tabTrash) {
+          tabTrash.classList.add('active');
+          tabTrash.style.background = '#FEE2E2';
+          tabTrash.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+          tabTrash.style.color = '#B91C1C';
+        }
+        if (trashBanner) trashBanner.style.display = 'flex';
+        activeRows.forEach(r => r.style.display = 'none');
+        
+        if (trashRows.length === 0) {
+          if (emptyTrashMsg) emptyTrashMsg.style.display = 'block';
+        } else {
+          if (emptyTrashMsg) emptyTrashMsg.style.display = 'none';
+          trashRows.forEach(r => r.style.display = '');
+        }
+        const lbl = document.getElementById('staffCountLabel');
+        if (lbl) lbl.textContent = trashRows.length;
+      } else {
+        if (tabTrash) {
+          tabTrash.classList.remove('active');
+          tabTrash.style.background = 'transparent';
+          tabTrash.style.boxShadow = 'none';
+          tabTrash.style.color = '#DC2626';
+        }
+        if (tabActive) {
+          tabActive.classList.add('active');
+          tabActive.style.background = '#FFF';
+          tabActive.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+          tabActive.style.color = '#0F172A';
+        }
+        if (trashBanner) trashBanner.style.display = 'none';
+        if (emptyTrashMsg) emptyTrashMsg.style.display = 'none';
+        trashRows.forEach(r => r.style.display = 'none');
+        applyAllPersonnelFilters();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function switchMainTab(tab) {
+      const btnPersonnel = document.getElementById('tabBtnPersonnel');
+      const btnMatrix = document.getElementById('tabBtnMatrix');
+      const viewPersonnel = document.getElementById('viewTabPersonnel');
+      const viewMatrix = document.getElementById('viewTabMatrix');
+
+      if (tab === 'personnel') {
+        btnPersonnel.classList.add('active');
+        btnPersonnel.style.background = '#FFF';
+        btnPersonnel.style.color = '#0F172A';
+        btnMatrix.classList.remove('active');
+        btnMatrix.style.background = 'transparent';
+        btnMatrix.style.color = '#475569';
+        viewPersonnel.style.display = 'block';
+        viewMatrix.style.display = 'none';
+      } else {
+        btnMatrix.classList.add('active');
+        btnMatrix.style.background = '#FFF';
+        btnMatrix.style.color = '#0F172A';
+        btnPersonnel.classList.remove('active');
+        btnPersonnel.style.background = 'transparent';
+        btnPersonnel.style.color = '#475569';
+        viewPersonnel.style.display = 'none';
+        viewMatrix.style.display = 'block';
+      }
+      lucide.createIcons();
+    }
+
+    // 1. Toggle Module Permission (1-Click Realtime Switch)
+    async function toggleModulePerm(roleId, moduleId, isChecked, roleName, moduleName, inputElem) {
+      const statusLabel = document.getElementById(`status-${roleId}-${moduleId}`);
+      
+      try {
+        const res = await fetch(`/api/roles/${roleId}/toggle-module`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ module: moduleId, enabled: isChecked })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          if (statusLabel) {
+            if (isChecked) {
+              statusLabel.textContent = '✓ Đã Cấp';
+              statusLabel.style.background = '#ECFDF5';
+              statusLabel.style.color = '#047857';
+            } else {
+              statusLabel.textContent = '✕ Bị Chặn';
+              statusLabel.style.background = '#FEF2F2';
+              statusLabel.style.color = '#DC2626';
+            }
+          }
+
+          const pill = document.getElementById(`pill-count-${roleId}`);
+          if (pill && data.data && data.data.permissions) {
+            pill.textContent = `${data.data.permissions.length}/${serverModules.length} Phân Hệ`;
+          }
+
+          const rObj = serverRoles.find(r => r.id === roleId);
+          if (rObj && data.data && data.data.permissions) {
+            rObj.permissions = data.data.permissions;
+          }
+
+          if (typeof showToast === 'function') {
+            showToast(data.message, isChecked ? 'success' : 'warning');
+          }
+        } else {
+          if (inputElem) inputElem.checked = !isChecked;
+          if (typeof showToast === 'function') {
+            showToast(data.message || 'Lỗi khi cập nhật quyền', 'error');
+          }
+        }
+      } catch (err) {
+        if (inputElem) inputElem.checked = !isChecked;
+        if (typeof showToast === 'function') {
+          showToast('Lỗi kết nối máy chủ', 'error');
+        }
+      }
+    }
+
+    // 2. Reset Default Permissions (Feature 1)
+    async function confirmResetDefaultPermissions() {
+      if (!confirm('Bạn có chắc chắn muốn khôi phục ma trận phân quyền về chuẩn mặc định ban đầu của hệ thống? Toàn bộ các quyền tùy chỉnh hiện tại sẽ được đưa về giá trị gốc.')) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/roles/reset-default', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (typeof showToast === 'function') {
+            showToast(data.message, 'success');
+          }
+          setTimeout(() => location.reload(), 600);
+        } else {
+          if (typeof showToast === 'function') {
+            showToast(data.message || 'Lỗi khi khôi phục', 'error');
+          }
+        }
+      } catch (err) {
+        if (typeof showToast === 'function') {
+          showToast('Lỗi kết nối máy chủ', 'error');
+        }
+      }
+    }
+
+    // 3. Configure Role Modal (Edit all permissions for a role)
+    function openConfigureRoleModal(roleId, roleName) {
+      document.getElementById('cfgRoleId').value = roleId;
+      document.getElementById('modalRoleTitle').textContent = `Cấu Hình Quyền: ${roleName}`;
+      
+      const roleObj = serverRoles.find(r => r.id === roleId);
+      const perms = roleObj ? (roleObj.permissions || []) : [];
+
+      serverModules.forEach(m => {
+        const chk = document.getElementById(`cfg-mod-${m.id}`);
+        if (chk) chk.checked = perms.includes(m.id);
+      });
+
+      document.getElementById('modalConfigureRole').style.display = 'flex';
+      lucide.createIcons();
+    }
+
+    function closeConfigureRoleModal() {
+      document.getElementById('modalConfigureRole').style.display = 'none';
+    }
+
+    async function submitConfigureRole(e) {
+      e.preventDefault();
+      const roleId = document.getElementById('cfgRoleId').value;
+      const selected = [];
+      document.querySelectorAll('.cfg-module-chk:checked').forEach(c => selected.push(c.value));
+
+      try {
+        const res = await fetch(`/api/roles/${roleId}/permissions`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ permissions: selected })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, 'success');
+          closeConfigureRoleModal();
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi cấu hình', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 4. Create Custom Role Modal
+    function openCreateRoleModal() {
+      document.getElementById('modalCreateRole').style.display = 'flex';
+      lucide.createIcons();
+    }
+
+    function closeCreateRoleModal() {
+      document.getElementById('modalCreateRole').style.display = 'none';
+    }
+
+    async function submitCreateRole(e) {
+      e.preventDefault();
+      const id = document.getElementById('newRoleId').value.trim();
+      const name = document.getElementById('newRoleName').value.trim();
+      const badgeColor = document.getElementById('newRoleColor').value;
+      const description = document.getElementById('newRoleDesc').value.trim();
+      
+      const permissions = [];
+      document.querySelectorAll('.new-role-mod-chk:checked').forEach(c => permissions.push(c.value));
+
+      if (!id || !name) {
+        showToast('Vui lòng nhập Tên vai trò và Mã vai trò', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/roles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name, badgeColor, description, permissions })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, 'success');
+          closeCreateRoleModal();
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi tạo vai trò', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 5. Guide Modal
+    function openGuideModal() {
+      document.getElementById('guideModal').style.display = 'flex';
+      lucide.createIcons();
+    }
+
+    function closeGuideModal() {
+      document.getElementById('guideModal').style.display = 'none';
+    }
+
+    // 6. Add Staff Modal
+    function openAddStaffModal() {
+      const form = document.getElementById('formCreateStaff');
+      if (form) form.reset();
+      const modal = document.getElementById('modalAddStaff');
+      if (modal) {
+        modal.style.display = 'flex';
+        setTimeout(() => {
+          const nameInput = document.getElementById('newStaffName');
+          if (nameInput) nameInput.focus();
+        }, 100);
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function closeAddStaffModal() {
+      const modal = document.getElementById('modalAddStaff');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitCreateStaff(e) {
+      e.preventDefault();
+      const name = document.getElementById('newStaffName').value.trim();
+      const email = document.getElementById('newStaffEmail').value.trim();
+      const password = document.getElementById('newStaffPassword').value;
+      const role = document.getElementById('newStaffRole').value;
+      const phone = document.getElementById('newStaffPhone').value.trim();
+      const address = document.getElementById('newStaffAddress').value.trim();
+
+      const btn = document.getElementById('btnSubmitNewStaff');
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang khởi tạo...';
+
+      try {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            role,
+            phone,
+            address,
+            status: 'active'
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã tạo tài khoản nhân viên "${name}" với chức vụ ${role.toUpperCase()} thành công!`, 'success');
+          closeAddStaffModal();
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi tạo tài khoản nhân viên', 'error');
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="check"></i> Tạo Tài Khoản Nhân Viên';
+          if (window.lucide) lucide.createIcons();
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="check"></i> Tạo Tài Khoản Nhân Viên';
+      }
+    }
+
+    // 7. Update Staff Role via Dropdown (1-Click)
+    async function updateRoleDirect(userId, newRole, name) {
+      try {
+        const res = await fetch(`/api/users/${userId}/role`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: newRole })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã cập nhật vai trò cho ${name} thành: ${newRole.toUpperCase()}`, 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi cập nhật vai trò', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 8. Staff Status Toggle (Lock / Unlock)
+    async function toggleStaffLock(userId, name, currentStatus) {
+      const willLock = currentStatus !== 'locked';
+      const actionText = willLock ? 'TẠM KHÓA' : 'MỞ KHÓA';
+      if (!confirm(`Bạn có chắc muốn ${actionText} tài khoản của nhân viên [${name}]?`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/users/${userId}/status`, { method: 'PATCH' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || `Đã ${actionText.toLowerCase()} tài khoản nhân viên thành công!`, 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi thao tác trạng thái', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 9. Soft Delete Staff Account to Trash
+    async function deleteStaffAccount(userId, name) {
+      if (!confirm(`Bạn có chắc muốn XÓA nhân viên [${name}]?\nTài khoản sẽ được chuyển vào THÙNG RÁC và có thể khôi phục lại bất kỳ lúc nào.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || `Đã chuyển nhân viên [${name}] vào Thùng Rác!`, 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi xóa nhân sự', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 9b. Restore Staff from Trash
+    async function restoreStaffAccount(userId, name) {
+      if (!confirm(`Khôi phục tài khoản nhân viên [${name}] trở lại danh sách làm việc?`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/users/${userId}/restore`, { method: 'PATCH' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã khôi phục nhân viên [${name}] thành công!`, 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục nhân sự', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 9c. Permanent Delete Staff
+    async function permanentDeleteStaffAccount(userId, name) {
+      if (!confirm(`CẢNH BÁO NGUY HIỂM CAO ĐỘ:\nBạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản nhân viên [${name}] khỏi hệ thống và cơ sở dữ liệu MongoDB Atlas?\nThao tác này KHÔNG THỂ HOÀN TÁC!`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/users/${userId}?permanent=true`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Đã xóa vĩnh viễn tài khoản nhân sự [${name}]!`, 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn nhân sự', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 9d. Empty Staff Trash Bin
+    async function emptyTrashStaffConfirm() {
+      const trashRows = document.querySelectorAll('.personnel-row.trash-row');
+      if (trashRows.length === 0) {
+        showToast('Thùng rác nhân sự hiện đang trống!', 'info');
+        return;
+      }
+      if (!confirm(`CẢNH BÁO CAO ĐỘ: Bạn có chắc muốn DỌN SẠCH THÙNG RÁC (${trashRows.length} nhân sự)? Toàn bộ tài khoản này sẽ bị xóa vĩnh viễn khỏi MongoDB!`)) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/users/trash/empty?scope=staff', { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch thùng rác nhân sự!', 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi khi dọn thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // 9e. Staff Detail Modal Logic (Full 9 modules permissions review)
+    let currentDetailStaffId = null;
+
+    function openStaffDetailModal(userId, isTrash = false) {
+      currentDetailStaffId = userId;
+      let staff = (isTrash ? serverTrashStaff : serverStaff).find(u => u.id === userId);
+      if (!staff) {
+        staff = serverStaff.find(u => u.id === userId) || serverTrashStaff.find(u => u.id === userId);
+      }
+      if (!staff) {
+        showToast('Không tìm thấy thông tin nhân viên', 'error');
+        return;
+      }
+
+      const avatarEl = document.getElementById('detailStaffAvatar');
+      if (avatarEl) {
+        avatarEl.src = staff.avatar || '/images/default-avatar.svg';
+        avatarEl.onerror = () => { avatarEl.src = '/images/default-avatar.svg'; };
+      }
+      document.getElementById('detailStaffName').textContent = staff.name || 'Chưa đặt tên';
+      document.getElementById('detailStaffEmail').textContent = staff.email || 'Chưa có email';
+      document.getElementById('detailStaffPhone').textContent = staff.phone || 'Chưa cập nhật SĐT';
+      document.getElementById('detailStaffAddress').textContent = staff.address || 'Trụ sở chính Atelier';
+      document.getElementById('detailStaffId').textContent = `ID: ${staff.id}`;
+
+      const roleObj = serverRoles.find(r => r.id === staff.role);
+      const roleBadge = document.getElementById('detailStaffRoleBadge');
+      if (roleBadge) {
+        roleBadge.textContent = roleObj ? roleObj.name : staff.role;
+        roleBadge.style.background = roleObj ? roleObj.badgeColor : '#4338CA';
+        roleBadge.style.color = '#FFF';
+      }
+
+      const statusBadge = document.getElementById('detailStaffStatusBadge');
+      if (statusBadge) {
+        if (staff.isDeleted || staff.status === 'deleted') {
+          statusBadge.textContent = 'Đã Xóa Tạm (Thùng Rác)';
+          statusBadge.style.background = '#FEE2E2';
+          statusBadge.style.color = '#991B1B';
+        } else if (staff.status === 'locked') {
+          statusBadge.textContent = 'Tạm Khóa Quyền';
+          statusBadge.style.background = '#FEE2E2';
+          statusBadge.style.color = '#991B1B';
+        } else {
+          statusBadge.textContent = 'Đang Làm Việc';
+          statusBadge.style.background = '#ECFDF5';
+          statusBadge.style.color = '#047857';
+        }
+      }
+
+      const isAdmin = staff.role === 'admin';
+      const perms = isAdmin 
+        ? serverModules.map(m => m.id) 
+        : (roleObj ? (roleObj.permissions || []) : (staff.permissions || []));
+
+      const permSummary = document.getElementById('detailPermSummary');
+      if (permSummary) {
+        permSummary.textContent = `${perms.length}/${serverModules.length} Phân Hệ Được Phép`;
+      }
+
+      const container = document.getElementById('detailModulesList');
+      if (container) {
+        container.innerHTML = '';
+        serverModules.forEach(mod => {
+          const isAllowed = isAdmin || perms.includes(mod.id);
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.alignItems = 'center';
+          row.style.justifyContent = 'space-between';
+          row.style.padding = '10px 14px';
+          row.style.borderRadius = '8px';
+          row.style.border = isAllowed ? '1px solid #BBF7D0' : '1px solid #E2E8F0';
+          row.style.background = isAllowed ? '#F0FDF4' : '#F8FAFC';
+          row.style.gap = '12px';
+
+          const left = document.createElement('div');
+          left.style.display = 'flex';
+          left.style.alignItems = 'center';
+          left.style.gap = '10px';
+
+          const iconBox = document.createElement('div');
+          iconBox.style.width = '34px';
+          iconBox.style.height = '34px';
+          iconBox.style.borderRadius = '6px';
+          iconBox.style.display = 'flex';
+          iconBox.style.alignItems = 'center';
+          iconBox.style.justifyContent = 'center';
+          iconBox.style.flexShrink = '0';
+          iconBox.style.background = isAllowed ? '#DCFCE7' : '#F1F5F9';
+          iconBox.style.color = isAllowed ? '#15803D' : '#94A3B8';
+          iconBox.innerHTML = `<i data-lucide="${mod.icon || 'folder'}" style="width: 17px; height: 17px;"></i>`;
+          left.appendChild(iconBox);
+
+          const textWrap = document.createElement('div');
+          textWrap.innerHTML = `
+            <div style="font-weight: 700; font-size: 0.84rem; color: ${isAllowed ? '#0F172A' : '#64748B'}; display: flex; align-items: center; gap: 6px;">
+              ${mod.name}
+              <span style="font-size: 0.72rem; font-family: monospace; color: #94A3B8; font-weight: 500;">${mod.url || ''}</span>
+            </div>
+            <div style="font-size: 0.75rem; color: #64748B; margin-top: 1px;">${mod.description || ''}</div>
+          `;
+          left.appendChild(textWrap);
+          row.appendChild(left);
+
+          const right = document.createElement('div');
+          if (isAllowed) {
+            right.innerHTML = `
+              <span class="badge" style="background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; font-weight: 700; font-size: 0.72rem; padding: 4px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+                <i data-lucide="check" style="width: 12px; height: 12px;"></i>
+                Được Cấp Phép
+              </span>
+            `;
+          } else {
+            right.innerHTML = `
+              <span class="badge" style="background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; font-weight: 700; font-size: 0.72rem; padding: 4px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+                <i data-lucide="lock" style="width: 12px; height: 12px;"></i>
+                Bị Chặn (403)
+              </span>
+            `;
+          }
+          row.appendChild(right);
+          container.appendChild(row);
+        });
+      }
+
+      const btnEdit = document.getElementById('btnDetailEditRole');
+      if (btnEdit) {
+        if (staff.isDeleted || staff.status === 'deleted') {
+          btnEdit.style.display = 'none';
+        } else {
+          btnEdit.style.display = 'inline-flex';
+        }
+      }
+
+      const modal = document.getElementById('staffDetailModal');
+      if (modal) {
+        modal.style.display = 'flex';
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function closeStaffDetailModal() {
+      const modal = document.getElementById('staffDetailModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function triggerEditFromDetail() {
+      if (currentDetailStaffId) {
+        closeStaffDetailModal();
+        openEditStaffModal(currentDetailStaffId);
+      }
+    }
+
+    // 10. Edit Staff Modal (Update profile & reset password)
+    async function openEditStaffModal(staffId) {
+      try {
+        const res = await fetch(`/api/users/${staffId}`);
+        const result = await res.json();
+        if (!result.success) {
+          showToast(result.message || 'Không tìm thấy dữ liệu nhân viên', 'error');
+          return;
+        }
+        const u = result.data;
+        document.getElementById('editStaffId').value = u.id;
+        document.getElementById('editStaffName').value = u.name || '';
+        document.getElementById('editStaffEmail').value = u.email || '';
+        document.getElementById('editStaffPhone').value = u.phone || '';
+        document.getElementById('editStaffRole').value = u.role || 'support';
+        document.getElementById('editStaffStatus').value = u.status || 'active';
+        document.getElementById('editStaffAddress').value = u.address || '';
+        document.getElementById('editStaffPassword').value = '';
+
+        // Protect Super Admin / current logged in user from demoting or locking self
+        const isSelfOrRoot = (u.id === '#{currentUser ? currentUser.id : ""}' || u.id === 'user_admin');
+        const roleSel = document.getElementById('editStaffRole');
+        const statusSel = document.getElementById('editStaffStatus');
+        if (roleSel) roleSel.disabled = isSelfOrRoot;
+        if (statusSel) statusSel.disabled = isSelfOrRoot;
+
+        const modal = document.getElementById('editStaffModal');
+        if (modal) {
+          modal.style.display = 'flex';
+          if (window.lucide) lucide.createIcons();
+        }
+      } catch (err) {
+        showToast('Lỗi khi tải thông tin nhân viên', 'error');
+      }
+    }
+
+    function closeEditStaffModal() {
+      const modal = document.getElementById('editStaffModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitEditStaff(e) {
+      e.preventDefault();
+      const staffId = document.getElementById('editStaffId').value;
+      const name = document.getElementById('editStaffName').value.trim();
+      const email = document.getElementById('editStaffEmail').value.trim();
+      const phone = document.getElementById('editStaffPhone').value.trim();
+      const address = document.getElementById('editStaffAddress').value.trim();
+      const role = document.getElementById('editStaffRole').value;
+      const status = document.getElementById('editStaffStatus').value;
+      const newPassword = document.getElementById('editStaffPassword').value.trim();
+
+      const btn = document.getElementById('btnSubmitEditStaff');
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang lưu...';
+
+      try {
+        const payload = { name, email, phone, address };
+        if (!document.getElementById('editStaffRole').disabled) payload.role = role;
+        if (!document.getElementById('editStaffStatus').disabled) payload.status = status;
+        if (newPassword) payload.newPassword = newPassword;
+
+        const res = await fetch(`/api/users/${staffId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Cập nhật thông tin nhân viên "${name}" thành công!`, 'success');
+          closeEditStaffModal();
+          setTimeout(() => location.reload(), 600);
+        } else {
+          showToast(data.message || 'Lỗi cập nhật', 'error');
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="save"></i> Lưu Thay Đổi';
+          if (window.lucide) lucide.createIcons();
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="save"></i> Lưu Thay Đổi';
+      }
+    }
+
+    // 11. Staff Filter & Search
+    function applyAllPersonnelFilters() {
+      const q = (document.getElementById('rolePersonnelSearch').value || '').trim().toLowerCase();
+      const role = document.getElementById('filterPersonnelRole').value;
+      const clearBtn = document.getElementById('btnRoleSearchClear');
+
+      if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+
+      const selector = currentStaffTab === 'trash' ? '.personnel-row.trash-row' : '.personnel-row:not(.trash-row)';
+      const rows = document.querySelectorAll(selector);
+      let visibleCount = 0;
+      rows.forEach(r => {
+        const name = r.getAttribute('data-name') || '';
+        const email = r.getAttribute('data-email') || '';
+        const rRole = r.getAttribute('data-role') || '';
+
+        const matchQ = !q || name.includes(q) || email.includes(q);
+        const matchRole = role === 'all' || rRole === role;
+
+        if (matchQ && matchRole) {
+          r.style.display = '';
+          visibleCount++;
+        } else {
+          r.style.display = 'none';
+        }
+      });
+      const lbl = document.getElementById('staffCountLabel');
+      if (lbl) lbl.textContent = visibleCount;
+    }
+
+    function clearRolePersonnelSearch() {
+      document.getElementById('rolePersonnelSearch').value = '';
+      applyAllPersonnelFilters();
+    }
+
+    function resetRolePersonnelFilters() {
+      document.getElementById('rolePersonnelSearch').value = '';
+      document.getElementById('filterPersonnelRole').value = 'all';
+      applyAllPersonnelFilters();
+    }
+
+    // Close modals on clicking overlay background
+    window.addEventListener('click', (e) => {
+      const guideModal = document.getElementById('guideModal');
+      const addStaffModal = document.getElementById('modalAddStaff');
+      const editStaffModal = document.getElementById('editStaffModal');
+      const configModal = document.getElementById('modalConfigureRole');
+      const createRoleModal = document.getElementById('modalCreateRole');
+      const staffDetailModal = document.getElementById('staffDetailModal');
+      if (e.target === guideModal) closeGuideModal();
+      if (e.target === addStaffModal) closeAddStaffModal();
+      if (e.target === editStaffModal) closeEditStaffModal();
+      if (e.target === configModal) closeConfigureRoleModal();
+      if (e.target === createRoleModal) closeCreateRoleModal();
+      if (e.target === staffDetailModal) closeStaffDetailModal();
+    });
+
+    // Close modals on Escape key
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeGuideModal();
+        closeAddStaffModal();
+        closeEditStaffModal();
+        closeConfigureRoleModal();
+        closeCreateRoleModal();
+        closeStaffDetailModal();
+      }
+    });

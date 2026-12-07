@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCountdownTimer();
   initGallerySwitcher();
   initCartInteractions();
+  initWishlistInteractions();
   initLookbookHotspots();
   initColorSwatches();
   initQuantitySpinners();
@@ -123,23 +124,54 @@ function initGallerySwitcher() {
   });
 }
 
-// Cart System (LocalStorage + Backend sync)
-function getCart() {
+// Cart System (Strict Per-Account MongoDB Sync + Guest-Only LocalStorage)
+const GUEST_CART_KEY = 'atelier_cart_guest';
+const GUEST_VOUCHER_KEY = 'atelier_voucher_guest';
+
+function purgeLegacySharedCartKeys() {
   try {
-    return JSON.parse(localStorage.getItem('atelier_cart')) || [];
+    localStorage.removeItem('atelier_cart');
+    localStorage.removeItem('atelier_applied_voucher');
+  } catch (e) {}
+}
+purgeLegacySharedCartKeys();
+
+function getCurrentUserId() {
+  return String(window.__ATELIER_USER_ID__ || '').trim();
+}
+
+function isAuthenticatedUser() {
+  return Boolean(getCurrentUserId());
+}
+
+function getVoucherStorageKey() {
+  const uid = getCurrentUserId();
+  return uid ? `atelier_voucher_${uid}` : GUEST_VOUCHER_KEY;
+}
+
+function readGuestCartFromStorage() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUEST_CART_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
   } catch (e) {
     return [];
   }
 }
 
-function saveCart(cart) {
-  localStorage.setItem('atelier_cart', JSON.stringify(cart));
-  updateCartBadge();
+let activeCartItems = isAuthenticatedUser()
+  ? (Array.isArray(window.__ATELIER_SERVER_CART__) ? window.__ATELIER_SERVER_CART__.slice() : [])
+  : readGuestCartFromStorage();
+
+function getCart() {
+  if (!isAuthenticatedUser()) {
+    activeCartItems = readGuestCartFromStorage();
+  }
+  return Array.isArray(activeCartItems) ? activeCartItems.slice() : [];
 }
 
 function updateCartBadge() {
   const cart = getCart();
-  const totalQty = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const totalQty = cart.reduce((sum, item) => sum + (parseInt(item.quantity, 10) || 1), 0);
   const badges = document.querySelectorAll('.cart-count-badge');
   badges.forEach(badge => {
     badge.textContent = totalQty;
@@ -147,40 +179,255 @@ function updateCartBadge() {
   });
 }
 
+async function refreshCartFromServer() {
+  purgeLegacySharedCartKeys();
+  if (!isAuthenticatedUser()) {
+    activeCartItems = readGuestCartFromStorage();
+    updateCartBadge();
+    return getCart();
+  }
+  try {
+    const res = await fetch('/api/cart', { cache: 'no-store' });
+    if (res.status === 401) {
+      window.__ATELIER_USER_ID__ = '';
+      activeCartItems = readGuestCartFromStorage();
+      updateCartBadge();
+      return getCart();
+    }
+    const json = await res.json();
+    if (json && json.success && json.data && Array.isArray(json.data.items)) {
+      activeCartItems = json.data.items;
+      updateCartBadge();
+    }
+  } catch (e) {}
+  return getCart();
+}
+
+function saveCart(cart) {
+  const cleanCart = Array.isArray(cart) ? cart.slice() : [];
+  activeCartItems = cleanCart;
+  updateCartBadge();
+  if (isAuthenticatedUser()) {
+    const p = fetch('/api/cart', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ items: cleanCart })
+    })
+      .then(r => r.json())
+      .then(json => {
+        if (json && json.success && json.data && Array.isArray(json.data.items)) {
+          activeCartItems = json.data.items;
+          updateCartBadge();
+        }
+        return { ok: true, cart: activeCartItems };
+      })
+      .catch(() => ({ ok: false, cart: activeCartItems }));
+    window.__ATELIER_LAST_CART_SYNC__ = p;
+    return p;
+  }
+  try {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cleanCart));
+  } catch (e) {}
+  return Promise.resolve({ ok: true, cart: cleanCart });
+}
+
 function addToCart(product) {
-  if (!product || !product.id) return;
+  if (!product || !product.id) return Promise.resolve({ ok: false });
 
   // Strict price validation: NEVER allow 0 VND or NaN
-  let price = Number(product.price);
+  const price = Number(product.price);
   if (isNaN(price) || price <= 0) {
     showToast('Lỗi: Giá sản phẩm không hợp lệ, không thể thêm vào giỏ hàng!', 'error');
     console.error('addToCart blocked invalid price:', product);
-    return;
+    return Promise.resolve({ ok: false });
   }
   product.price = price;
-
-  // Strict integer quantity validation
   product.quantity = Math.max(1, parseInt(product.quantity, 10) || 1);
+  product.color = product.color || 'Tiêu chuẩn';
+  product.size = product.size ? String(product.size).trim() : '';
 
-  const cart = getCart();
-  const existing = cart.find(item => item.id === product.id && item.color === product.color);
+  if (isAuthenticatedUser()) {
+    const syncPromise = fetch('/api/cart/items', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.image || '',
+        color: product.color,
+        size: product.size,
+        variantId: product.variantId || '',
+        quantity: product.quantity
+      })
+    })
+      .then(async res => {
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          showToast((json && json.message) || 'Không thể thêm sản phẩm vào giỏ hàng!', 'error');
+          return { ok: false, message: json && json.message };
+        }
+        activeCartItems = Array.isArray(json.data?.items) ? json.data.items : activeCartItems;
+        updateCartBadge();
+        showToast(json.message || `Đã thêm ${product.quantity}x "${product.name}" vào giỏ hàng!`, 'success');
+        return { ok: true, cart: activeCartItems };
+      })
+      .catch(() => {
+        showToast('Lỗi kết nối máy chủ khi cập nhật giỏ hàng!', 'error');
+        return { ok: false };
+      });
+    window.__ATELIER_LAST_CART_SYNC__ = syncPromise;
+    return syncPromise;
+  }
+
+  const cart = readGuestCartFromStorage();
+  const existing = cart.find(item =>
+    item.id === product.id &&
+    String(item.color || 'Tiêu chuẩn') === String(product.color || 'Tiêu chuẩn') &&
+    String(item.size || '') === String(product.size || '') &&
+    String(item.variantId || '') === String(product.variantId || '')
+  );
   if (existing) {
     const prevQty = parseInt(existing.quantity, 10) || 0;
     existing.quantity = prevQty + product.quantity;
-    // Always preserve or repair valid price
     existing.price = price;
   } else {
     cart.push(product);
   }
-  saveCart(cart);
+  activeCartItems = cart;
+  try {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cart));
+  } catch (e) {}
+  updateCartBadge();
   showToast(`Đã thêm ${product.quantity}x "${product.name}" vào giỏ hàng!`, 'success');
+  const resolved = Promise.resolve({ ok: true, cart });
+  window.__ATELIER_LAST_CART_SYNC__ = resolved;
+  return resolved;
 }
+
+async function updateCartItemQty(index, delta) {
+  const cart = getCart();
+  const target = cart[index];
+  if (!target) return { ok: false, cart };
+  const curQty = parseInt(target.quantity, 10) || 1;
+  const nextQty = curQty + Number(delta || 0);
+
+  if (isAuthenticatedUser()) {
+    try {
+      const endpoint = '/api/cart/items';
+      const method = nextQty <= 0 ? 'DELETE' : 'PATCH';
+      const payload = nextQty <= 0
+        ? { productId: target.productId || target.id, color: target.color || '', size: target.size || '', variantId: target.variantId || '', index }
+        : { productId: target.productId || target.id, color: target.color || '', size: target.size || '', variantId: target.variantId || '', index, quantity: nextQty };
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showToast((json && json.message) || 'Không thể cập nhật số lượng!', 'error');
+        return { ok: false, cart: activeCartItems };
+      }
+      activeCartItems = Array.isArray(json.data?.items) ? json.data.items : [];
+      updateCartBadge();
+      return { ok: true, cart: activeCartItems };
+    } catch (e) {
+      showToast('Lỗi kết nối máy chủ khi cập nhật giỏ hàng!', 'error');
+      return { ok: false, cart: activeCartItems };
+    }
+  }
+
+  if (nextQty <= 0) {
+    cart.splice(index, 1);
+  } else {
+    target.quantity = nextQty;
+  }
+  await saveCart(cart);
+  return { ok: true, cart };
+}
+
+async function removeCartItem(index) {
+  const cart = getCart();
+  const target = cart[index];
+  if (!target) return { ok: false, cart };
+
+  if (isAuthenticatedUser()) {
+    try {
+      const res = await fetch('/api/cart/items', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: target.productId || target.id,
+          color: target.color || '',
+          size: target.size || '',
+          variantId: target.variantId || '',
+          index
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showToast((json && json.message) || 'Không thể xóa sản phẩm!', 'error');
+        return { ok: false, cart: activeCartItems };
+      }
+      activeCartItems = Array.isArray(json.data?.items) ? json.data.items : [];
+      updateCartBadge();
+      return { ok: true, cart: activeCartItems };
+    } catch (e) {
+      showToast('Lỗi kết nối máy chủ khi xóa sản phẩm!', 'error');
+      return { ok: false, cart: activeCartItems };
+    }
+  }
+
+  cart.splice(index, 1);
+  await saveCart(cart);
+  return { ok: true, cart };
+}
+
+async function clearCart() {
+  purgeLegacySharedCartKeys();
+  try {
+    localStorage.removeItem(getVoucherStorageKey());
+    if (!isAuthenticatedUser()) localStorage.removeItem(GUEST_CART_KEY);
+  } catch (e) {}
+  activeCartItems = [];
+  updateCartBadge();
+
+  if (isAuthenticatedUser()) {
+    try {
+      await fetch('/api/cart', { method: 'DELETE', keepalive: true });
+    } catch (e) {}
+  }
+}
+
+window.getCart = getCart;
+window.saveCart = saveCart;
+window.addToCart = addToCart;
+window.updateCartItemQty = updateCartItemQty;
+window.removeCartItem = removeCartItem;
+window.clearCart = clearCart;
+window.refreshCartFromServer = refreshCartFromServer;
+window.getVoucherStorageKey = getVoucherStorageKey;
 
 function initCartInteractions() {
   updateCartBadge();
 
-  // Quick Add buttons on product cards
-  document.querySelectorAll('.quick-add-btn').forEach(btn => {
+  // Clear client session cart artifacts immediately when clicking Logout
+  document.querySelectorAll('a[href="/logout"]').forEach(link => {
+    link.addEventListener('click', () => {
+      purgeLegacySharedCartKeys();
+      try {
+        localStorage.removeItem(getVoucherStorageKey());
+        localStorage.removeItem(GUEST_CART_KEY);
+      } catch (e) {}
+      activeCartItems = [];
+    });
+  });
+
+  // Quick Add buttons on product cards (links without button tag navigate directly to Choose Size)
+  document.querySelectorAll('button.quick-add-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       const card = btn.closest('.product-card');
@@ -197,6 +444,8 @@ function initCartInteractions() {
         price: cleanPrice,
         image: card.dataset.image,
         color: card.dataset.color || 'Tiêu chuẩn',
+        size: card.dataset.size || '',
+        variantId: card.dataset.variantId || '',
         quantity: 1
       };
       addToCart(product);
@@ -207,9 +456,17 @@ function initCartInteractions() {
   const detailAddBtn = document.getElementById('detail-add-to-cart');
   if (detailAddBtn) {
     detailAddBtn.addEventListener('click', () => {
-      const activeColor = document.querySelector('.variant-btn.active');
+      const activeColor = document.querySelector('.variant-btn.active') || document.querySelector('.variant-color-btn.active');
+      const activeSizeBtn = document.querySelector('#pdp-size-grid .pdp-size-pill.active');
       const qtyInput = document.querySelector('.qty-input');
-      const cleanColor = detailAddBtn.dataset.color || (activeColor ? (activeColor.dataset.name || activeColor.textContent.trim()) : 'Tiêu chuẩn');
+      const cleanColor = detailAddBtn.dataset.color || (activeColor ? (activeColor.dataset.colorName || activeColor.dataset.name || activeColor.textContent.trim()) : 'Tiêu chuẩn');
+      const cleanSize = detailAddBtn.dataset.size || (activeSizeBtn ? (activeSizeBtn.dataset.sizeName || activeSizeBtn.textContent.trim()) : '');
+      const requiresSize = detailAddBtn.dataset.requiresSize === 'true';
+
+      if (requiresSize && !cleanSize) {
+        showToast('Vui lòng chọn kích thước (size) phù hợp trước khi thêm vào giỏ hàng!', 'warning');
+        return;
+      }
       
       // Multi-layer price resolution:
       // 1. From button dataset.price
@@ -243,12 +500,20 @@ function initCartInteractions() {
         price: resolvedPrice,
         image: detailAddBtn.dataset.image,
         color: cleanColor,
+        size: cleanSize,
+        variantId: detailAddBtn.dataset.variantId || (activeColor ? (activeColor.dataset.variantId || activeColor.dataset.id || '') : ''),
         quantity: cleanQty
       };
       addToCart(product);
     });
   }
 }
+
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    refreshCartFromServer();
+  }
+});
 
 // Interactive Lookbook Hotspots
 function initLookbookHotspots() {
@@ -287,6 +552,48 @@ function initColorSwatches() {
         if (dot.dataset.img) {
           const mainImg = parent.querySelector('.primary-img');
           if (mainImg) mainImg.src = dot.dataset.img;
+          parent.dataset.image = dot.dataset.img;
+        }
+        if (dot.dataset.color) {
+          parent.dataset.color = dot.dataset.color;
+        }
+        if (dot.dataset.variantId !== undefined) {
+          parent.dataset.variantId = dot.dataset.variantId;
+        }
+        if (dot.dataset.price) {
+          const vPrice = Number(dot.dataset.price) || 0;
+          const vOrig = Number(dot.dataset.orig) || vPrice;
+          const vDisc = (vOrig > vPrice && vPrice > 0)
+            ? Math.max(1, Math.floor(((vOrig - vPrice) / vOrig) * 100 + 1e-9))
+            : 0;
+          const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + ' đ';
+
+          const curEl = parent.querySelector('.current-price');
+          const origEl = parent.querySelector('.original-price');
+          const rateEl = parent.querySelector('.discount-rate');
+          const badgeEl = parent.querySelector('.js-card-discount-badge');
+
+          if (curEl && vPrice > 0) curEl.textContent = fmt(vPrice);
+          if (origEl && rateEl) {
+            if (vOrig > vPrice && vDisc > 0) {
+              origEl.textContent = fmt(vOrig);
+              origEl.style.display = '';
+              rateEl.textContent = `-${vDisc}%`;
+              rateEl.style.display = '';
+            } else {
+              origEl.style.display = 'none';
+              rateEl.style.display = 'none';
+            }
+          }
+          if (badgeEl) {
+            if (vDisc > 0) {
+              badgeEl.textContent = `-${vDisc}%`;
+              badgeEl.style.display = '';
+            } else {
+              badgeEl.style.display = 'none';
+            }
+          }
+          if (vPrice > 0) parent.dataset.price = String(vPrice);
         }
       }
     });
@@ -304,13 +611,23 @@ function initColorSwatches() {
 // Quantity Spinner (+ / -)
 function initQuantitySpinners() {
   document.querySelectorAll('.qty-spinner').forEach(spinner => {
+    if (spinner.dataset.spinnerInit === 'true') return;
+
     const minus = spinner.querySelector('.qty-minus');
     const plus = spinner.querySelector('.qty-plus');
     const input = spinner.querySelector('.qty-input');
     if (!input) return;
 
+    // Nếu nút bấm đã có thuộc tính onclick riêng (ví dụ ở trang chi tiết sản phẩm), bỏ qua không gắn thêm listener để tránh bị tăng gấp đôi (+2)
+    if ((minus && minus.hasAttribute('onclick')) || (plus && plus.hasAttribute('onclick'))) {
+      return;
+    }
+
+    spinner.dataset.spinnerInit = 'true';
+
     if (minus) {
-      minus.addEventListener('click', () => {
+      minus.addEventListener('click', (e) => {
+        e.preventDefault();
         let val = parseInt(input.value, 10) || 1;
         if (val > 1) {
           input.value = val - 1;
@@ -319,10 +636,18 @@ function initQuantitySpinners() {
       });
     }
     if (plus) {
-      plus.addEventListener('click', () => {
+      plus.addEventListener('click', (e) => {
+        e.preventDefault();
         let val = parseInt(input.value, 10) || 1;
-        input.value = val + 1;
-        input.dispatchEvent(new Event('change'));
+        const max = parseInt(input.getAttribute('max'), 10) || 999;
+        if (val < max) {
+          input.value = val + 1;
+          input.dispatchEvent(new Event('change'));
+        } else {
+          if (typeof showToast === 'function') {
+            showToast(`Sản phẩm chỉ còn tối đa ${max} cái trong kho!`, 'info');
+          }
+        }
       });
     }
   });
@@ -360,6 +685,36 @@ function showToast(message, type = 'info') {
 function initToasts() {
   // Expose to window
   window.showToast = showToast;
+  
+  // Fast Demo Role Switcher
+  window.switchDemoFast = async function(role) {
+    let creds = { email: 'admin@atelier.vn', pass: 'Admin@123' };
+    if (role === 'manager') creds = { email: 'manager@atelier.vn', pass: 'Manager@123' };
+    if (role === 'support') creds = { email: 'support@atelier.vn', pass: 'Support@123' };
+    if (role === 'user') creds = { email: 'user@atelier.vn', pass: 'User@123' };
+
+    showToast(`Đang chuyển đổi sang vai trò ${role.toUpperCase()}...`, 'info');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: creds.email, password: creds.pass })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Đã chuyển sang ${role.toUpperCase()} thành công!`, 'success');
+        setTimeout(() => {
+          if (role === 'support') window.location.href = '/admin/orders';
+          else if (role === 'user') window.location.href = '/';
+          else window.location.href = '/admin/roles';
+        }, 500);
+      } else {
+        showToast(data.message || 'Lỗi khi chuyển vai trò', 'error');
+      }
+    } catch (e) {
+      showToast('Lỗi kết nối máy chủ', 'error');
+    }
+  };
 }
 
 // Mobile Navigation Drawer Toggle
@@ -589,3 +944,168 @@ function initAdminSidebar() {
     }
   });
 }
+
+// Global Handler for VIP Club / Newsletter Subscription across all pages
+async function handleNewsletterSubscribe(event, form, source) {
+  if (event) event.preventDefault();
+  const input = form.querySelector('input[type="email"]');
+  if (!input) return;
+
+  const email = input.value.trim();
+  if (!email) {
+    if (typeof showToast === 'function') showToast('Vui lòng nhập địa chỉ email của bạn!', 'error');
+    return;
+  }
+
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span>Đang gửi...</span>';
+  }
+
+  try {
+    const res = await fetch('/api/newsletter/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, source: source || 'Website' })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      const msg = data.isNew
+        ? `👑 Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi của bạn: ${data.voucherCode} (Giảm 100K).`
+        : `👑 Bạn đã là thành viên VIP của Atelier! Mã ưu đãi của bạn: ${data.voucherCode}.`;
+
+      if (typeof showToast === 'function') {
+        showToast(msg, 'success');
+      } else {
+        alert(msg);
+      }
+      form.reset();
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(data.message || 'Không thể đăng ký lúc này. Vui lòng thử lại!', 'error');
+      } else {
+        alert(data.message || 'Đăng ký thất bại!');
+      }
+    }
+  } catch (err) {
+    console.error('Newsletter error:', err);
+    if (typeof showToast === 'function') {
+      showToast('Có lỗi kết nối mạng. Vui lòng thử lại!', 'error');
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnText;
+    }
+  }
+}
+window.handleNewsletterSubscribe = handleNewsletterSubscribe;
+
+// Per-Account Wishlist (MongoDB Atlas persistent, strict user isolation)
+function initWishlistInteractions() {
+  let activeWishlistIds = Array.isArray(window.__ATELIER_WISHLIST_IDS__)
+    ? window.__ATELIER_WISHLIST_IDS__.map(id => String(id))
+    : [];
+
+  function syncUI() {
+    const idSet = new Set(activeWishlistIds.map(String));
+    document.querySelectorAll('.js-wishlist-toggle').forEach(btn => {
+      const pid = String(btn.getAttribute('data-product-id') || '').trim();
+      const isSaved = Boolean(pid && idSet.has(pid));
+      btn.classList.toggle('is-wishlisted', isSaved);
+      btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+      btn.setAttribute('title', isSaved ? 'Bỏ khỏi danh sách yêu thích' : 'Lưu vào danh sách yêu thích');
+      const labelEl = btn.querySelector('.pdp-wishlist-label');
+      if (labelEl) {
+        labelEl.textContent = isSaved ? 'Đã lưu' : 'Yêu thích';
+      }
+    });
+
+    document.querySelectorAll('.wishlist-count-badge').forEach(badge => {
+      const count = activeWishlistIds.length;
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.style.display = count > 0 ? 'flex' : 'none';
+    });
+  }
+
+  function syncFromServer(nextIds) {
+    activeWishlistIds = Array.isArray(nextIds) ? nextIds.map(id => String(id)) : [];
+    window.__ATELIER_WISHLIST_IDS__ = activeWishlistIds.slice();
+    syncUI();
+  }
+
+  async function toggle(productId, triggerBtn) {
+    const pid = String(productId || '').trim();
+    if (!pid) return null;
+
+    if (!window.__ATELIER_USER_ID__) {
+      showToast('Vui lòng đăng nhập để lưu sản phẩm yêu thích.', 'info');
+      const nextTarget = `${window.location.pathname || '/'}${window.location.search || ''}`;
+      setTimeout(() => {
+        window.location.href = `/login?redirect=${encodeURIComponent(nextTarget)}`;
+      }, 450);
+      return null;
+    }
+
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const res = await fetch('/api/wishlist/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: pid })
+      });
+      if (res.status === 401) {
+        showToast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'info');
+        const nextTarget = `${window.location.pathname || '/'}${window.location.search || ''}`;
+        setTimeout(() => {
+          window.location.href = `/login?redirect=${encodeURIComponent(nextTarget)}`;
+        }, 450);
+        return null;
+      }
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Không thể cập nhật danh sách yêu thích.');
+      }
+      const nextIds = (data.data && Array.isArray(data.data.productIds)) ? data.data.productIds : [];
+      syncFromServer(nextIds);
+      showToast(data.message || (data.saved ? 'Đã lưu vào danh sách yêu thích.' : 'Đã bỏ khỏi danh sách yêu thích.'), data.saved ? 'success' : 'info');
+      return data;
+    } catch (err) {
+      showToast(err.message || 'Lỗi kết nối máy chủ.', 'error');
+      return null;
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-wishlist-toggle');
+    if (!btn) return;
+    if (btn.getAttribute('data-wishlist-managed') === 'profile') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const pid = btn.getAttribute('data-product-id') || '';
+    toggle(pid, btn);
+  });
+
+  document.querySelectorAll('a[href="/logout"]').forEach(link => {
+    link.addEventListener('click', () => {
+      syncFromServer([]);
+    });
+  });
+
+  window.AtelierWishlist = {
+    getIds: () => activeWishlistIds.slice(),
+    has: (pid) => activeWishlistIds.includes(String(pid || '').trim()),
+    syncUI,
+    syncFromServer,
+    toggle
+  };
+
+  syncUI();
+}
+

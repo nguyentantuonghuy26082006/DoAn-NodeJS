@@ -1,0 +1,717 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    include ../../partials/admin-sidebar
+
+    main.admin-content(style="padding: 28px 36px 60px; min-width: 0; background: #F8FAFC;")
+      .admin-page-header(style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Đổi Trả &amp; Bảo Hành (RMA)
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="rotate-ccw", style="width: 26px; height: 26px; color: #C5A059;")
+            | Quản Lý Yêu Cầu Đổi Trả &amp; Bảo Hành
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 6px 0 0;")
+            | Tiếp nhận, kiểm tra điều kiện 30 ngày đổi trả / 24 tháng bảo hành (hoặc theo thông số sản phẩm), duyệt, từ chối kèm lý do và hoàn tất xử lý.
+        button.btn(type="button", onclick="loadAdminReturns()", style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #0F172A; font-weight: 700; font-size: 0.84rem; cursor: pointer;")
+          i(data-lucide="refresh-cw", style="width: 15px; height: 15px;")
+          span Làm mới
+
+      //- 5 KPI Cards
+      - const st = stats || { total: 0, pendingCount: 0, approvedCount: 0, completedCount: 0, rejectedCount: 0, cancelledCount: 0 }
+      .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 16px; margin-bottom: 24px;")
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #0F172A; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.76rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Tổng Phiếu
+          #kpiRmaTotal(style="font-size: 1.6rem; font-weight: 800; color: #0F172A; margin-top: 6px;")= st.total
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #D97706; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.76rem; font-weight: 700; color: #B45309; text-transform: uppercase;") Chờ Duyệt
+          #kpiRmaPending(style="font-size: 1.6rem; font-weight: 800; color: #D97706; margin-top: 6px;")= st.pendingCount
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #2563EB; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.76rem; font-weight: 700; color: #1D4ED8; text-transform: uppercase;") Đã Duyệt (Đang Xử Lý)
+          #kpiRmaApproved(style="font-size: 1.6rem; font-weight: 800; color: #2563EB; margin-top: 6px;")= st.approvedCount
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #16A34A; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.76rem; font-weight: 700; color: #15803D; text-transform: uppercase;") Đã Xử Lý
+          #kpiRmaCompleted(style="font-size: 1.6rem; font-weight: 800; color: #16A34A; margin-top: 6px;")= st.completedCount
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #DC2626; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.76rem; font-weight: 700; color: #B91C1C; text-transform: uppercase;") Từ Chối / Khách Hủy
+          #kpiRmaRejected(style="font-size: 1.6rem; font-weight: 800; color: #DC2626; margin-top: 6px;")= (Number(st.rejectedCount) || 0) + (Number(st.cancelledCount) || 0)
+
+      //- Filters Bar
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;")
+        .status-filter-pills(style="display: flex; gap: 6px; flex-wrap: wrap;")
+          button.rma-filter-pill.active(type="button", data-status="", onclick="setStatusFilter(this, '')") Tất cả
+          button.rma-filter-pill(type="button", data-status="pending", onclick="setStatusFilter(this, 'pending')") Chờ duyệt
+          button.rma-filter-pill(type="button", data-status="approved", onclick="setStatusFilter(this, 'approved')") Đã duyệt
+          button.rma-filter-pill(type="button", data-status="completed", onclick="setStatusFilter(this, 'completed')") Đã xử lý
+          button.rma-filter-pill(type="button", data-status="rejected", onclick="setStatusFilter(this, 'rejected')") Từ chối
+          button.rma-filter-pill(type="button", data-status="cancelled", onclick="setStatusFilter(this, 'cancelled')") Khách hủy
+
+        div(style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;")
+          select#rmaFilterType(onchange="loadAdminReturns(1)", style="height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.84rem; background: #FFF;")
+            option(value="") Tất cả hình thức
+            option(value="exchange") Đổi hàng / Đổi size
+            option(value="return_refund") Trả hàng hoàn tiền
+            option(value="warranty") Bảo hành 1 đổi 1
+          input#rmaFilterSearch(type="text", placeholder="Tìm mã RMA, mã đơn, tên / SĐT khách...", onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadAdminReturns(1); }", style="width: 250px; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.84rem;")
+          button.btn(type="button", onclick="loadAdminReturns(1)", style="height: 38px; padding: 0 16px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.84rem; cursor: pointer;") Lọc
+
+      //- Table Container
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden;")
+        div(style="overflow-x: auto;")
+          table(style="width: 100%; border-collapse: collapse; font-size: 0.85rem;")
+            thead(style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; text-align: left;")
+              tr
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Mã Phiếu
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Đơn Hàng Gốc
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Khách Hàng
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Hình Thức &amp; Sản Phẩm
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Thời Hạn
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569;") Trạng Thái
+                th(style="padding: 13px 16px; font-weight: 800; color: #475569; text-align: right;") Thao Tác
+            tbody#adminReturnsTbody
+        #adminReturnsPagination(style="padding: 14px 20px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 0.82rem; color: #64748B;")
+
+      //- Detail & Processing Modal
+      #adminReturnModal(style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px;")
+        .modal-card(style="background: #FFF; border-radius: 14px; width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);")
+          div(style="padding: 16px 24px; background: #0F172A; color: #FFF; display: flex; justify-content: space-between; align-items: center; gap: 12px;")
+            div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+              i(data-lucide="clipboard-check", style="width: 20px; height: 20px; color: #C5A059;")
+              h3#adminModalTitle(style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #FFF;") Chi Tiết Phiếu Đổi Trả / Bảo Hành
+              span#adminModalStatusBadge
+            button(type="button", onclick="closeAdminReturnModal()", style="background: rgba(255,255,255,0.14); color: #FFF; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 1.15rem;") &times;
+          #adminModalBody(style="padding: 22px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 18px;")
+
+  style.
+    .rma-filter-pill {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rma-filter-pill.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+  script(src="/js/vn-banks.js?v=20261201c")
+  script.
+    const CAN_DELETE_RETURN = #{canDeleteReturn ? 'true' : 'false'};
+    let currentFilterStatus = !{JSON.stringify((query && query.status) || '').replace(/</g, '\\u003c')};
+    let currentPage = 1;
+    let cachedRequests = !{JSON.stringify(requests || []).replace(/</g, '\\u003c')};
+    let cachedStats = !{JSON.stringify(stats || {}).replace(/</g, '\\u003c')};
+
+    const STATUS_MAP = {
+      pending: { label: 'Chờ duyệt', bg: '#FEF3C7', color: '#B45309', border: '#FDE68A' },
+      approved: { label: 'Đã duyệt (Đang xử lý)', bg: '#DBEAFE', color: '#1D4ED8', border: '#BFDBFE' },
+      rejected: { label: 'Từ chối', bg: '#FEE2E2', color: '#B91C1C', border: '#FECACA' },
+      completed: { label: 'Đã xử lý', bg: '#DCFCE7', color: '#15803D', border: '#BBF7D0' },
+      cancelled: { label: 'Khách đã hủy', bg: '#F1F5F9', color: '#475569', border: '#E2E8F0' }
+    };
+
+    const TYPE_MAP = {
+      exchange: { label: 'Đổi hàng / Đổi size', bg: '#EFF6FF', color: '#1D4ED8' },
+      return_refund: { label: 'Trả hàng hoàn tiền', bg: '#FEF3C7', color: '#B45309' },
+      warranty: { label: 'Bảo hành 1 đổi 1', bg: '#F3E8FF', color: '#7E22CE' }
+    };
+
+    function esc(v) {
+      return String(v || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtMoney(v) {
+      return new Intl.NumberFormat('vi-VN').format(Number(v) || 0) + 'đ';
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function notify(msg, type) {
+      if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+      else alert(msg);
+    }
+
+    function setStatusFilter(btn, status) {
+      currentFilterStatus = status || '';
+      document.querySelectorAll('.rma-filter-pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadAdminReturns(1);
+    }
+
+    function renderStats(s) {
+      if (!s) return;
+      document.getElementById('kpiRmaTotal').textContent = String(Number(s.total) || 0);
+      document.getElementById('kpiRmaPending').textContent = String(Number(s.pendingCount) || 0);
+      document.getElementById('kpiRmaApproved').textContent = String(Number(s.approvedCount) || 0);
+      document.getElementById('kpiRmaCompleted').textContent = String(Number(s.completedCount) || 0);
+      document.getElementById('kpiRmaRejected').textContent = String((Number(s.rejectedCount) || 0) + (Number(s.cancelledCount) || 0));
+      if (typeof window.syncSidebarReturnsBadge === 'function') window.syncSidebarReturnsBadge();
+    }
+
+    function renderTable(list, pagination) {
+      const tbody = document.getElementById('adminReturnsTbody');
+      const pagEl = document.getElementById('adminReturnsPagination');
+      if (!tbody) return;
+
+      if (!list || !list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:42px 16px;color:#64748B;">Không có yêu cầu đổi trả / bảo hành nào phù hợp bộ lọc.</td></tr>';
+      } else {
+        tbody.innerHTML = list.map(r => {
+          const st = STATUS_MAP[r.status] || STATUS_MAP.pending;
+          const tp = TYPE_MAP[r.requestType] || TYPE_MAP.exchange;
+          const itemsSummary = (r.items || []).map(it => `${esc(it.productName)} (${esc(it.color)}${it.size ? ` • ${esc(it.size)}` : ''}) x${it.quantity}`).join('<br>');
+          return `
+            <tr style="border-bottom: 1px solid #F1F5F9;">
+              <td style="padding: 14px 16px; vertical-align: top;">
+                <strong style="font-family: monospace; color: #0F172A; font-size: 0.9rem;">${esc(r.requestCode)}</strong>
+                <div style="font-size: 0.74rem; color: #64748B; margin-top: 3px;">${fmtDate(r.createdAt)}</div>
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top;">
+                <a href="/admin/orders?search=${encodeURIComponent(r.orderCode)}" style="font-weight: 800; color: #2563EB; text-decoration: none;">${esc(r.orderCode)}</a>
+                ${r.orderSummary ? `<div style="font-size: 0.75rem; color: #64748B; margin-top: 3px;">${fmtMoney(r.orderSummary.totalAmount)}</div>` : ''}
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top;">
+                <div style="font-weight: 700; color: #0F172A;">${esc(r.customerName)}</div>
+                <div style="font-size: 0.75rem; color: #64748B;">${esc(r.customerPhone || '—')} • ${r.customerType === 'member' ? 'Thành viên' : 'Khách lẻ'}</div>
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top; max-width: 280px;">
+                <span style="display:inline-block;background:${tp.bg};color:${tp.color};font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;margin-bottom:5px;">${esc(tp.label)}</span>
+                <div style="font-size: 0.78rem; color: #334155; line-height: 1.45;">${itemsSummary}</div>
+                ${r.requestType === 'return_refund' ? `<div style="font-size: 0.75rem; font-weight: 700; margin-top: 4px; color: ${r.refundStatus === 'refunded' ? '#059669' : '#B45309'};">${r.refundStatus === 'refunded' ? `Đã hoàn: ${fmtMoney(r.refundAmount)}` : `Dự kiến hoàn: ${fmtMoney(r.estimatedRefundAmount)}`}</div>` : ''}
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top;">
+                <span style="font-size: 0.76rem; font-weight: 700; color: ${r.policyEligible ? '#059669' : '#DC2626'};">
+                  ${r.policyEligible ? 'Trong hạn' : 'Quá hạn'} (${Number(r.policyDaysElapsed) || 0} ngày)
+                </span>
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top;">
+                <span style="display:inline-block;background:${st.bg};color:${st.color};border:1px solid ${st.border};font-size:0.74rem;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;">${esc(st.label)}</span>
+              </td>
+              <td style="padding: 14px 16px; vertical-align: top; text-align: right;">
+                <button type="button" onclick="openAdminReturnModal('${esc(r.id)}')" style="background: #0F172A; color: #FFF; border: none; padding: 7px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 700; cursor: pointer;">Xem &amp; Xử lý</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (pagEl && pagination) {
+        pagEl.innerHTML = `
+          <span>Hiển thị trang ${pagination.page} / ${pagination.totalPages} (tổng ${pagination.totalItems} phiếu)</span>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" ${pagination.page <= 1 ? 'disabled' : ''} onclick="loadAdminReturns(${pagination.page - 1})" style="padding: 5px 10px; border: 1px solid #CBD5E1; border-radius: 6px; background: #FFF; cursor: pointer;">Trước</button>
+            <button type="button" ${pagination.page >= pagination.totalPages ? 'disabled' : ''} onclick="loadAdminReturns(${pagination.page + 1})" style="padding: 5px 10px; border: 1px solid #CBD5E1; border-radius: 6px; background: #FFF; cursor: pointer;">Sau</button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function loadAdminReturns(page) {
+      currentPage = page || currentPage || 1;
+      const typeVal = (document.getElementById('rmaFilterType') || {}).value || '';
+      const searchVal = ((document.getElementById('rmaFilterSearch') || {}).value || '').trim();
+      const qs = new URLSearchParams({
+        status: currentFilterStatus || '',
+        requestType: typeVal,
+        search: searchVal,
+        page: String(currentPage),
+        limit: '25'
+      });
+      try {
+        const res = await fetch(`/api/returns/admin?${qs.toString()}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) throw new Error(payload.message || 'Lỗi tải dữ liệu');
+        cachedRequests = payload.data || [];
+        cachedStats = payload.stats || {};
+        renderStats(cachedStats);
+        renderTable(cachedRequests, payload.pagination);
+      } catch (err) {
+        notify(err.message || 'Không thể tải danh sách yêu cầu.', 'error');
+      }
+    }
+
+    function closeAdminReturnModal() {
+      const m = document.getElementById('adminReturnModal');
+      if (m) m.style.display = 'none';
+    }
+
+    async function openAdminReturnModal(id) {
+      try {
+        const res = await fetch(`/api/returns/admin/${encodeURIComponent(id)}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) throw new Error(payload.message || 'Không tải được chi tiết');
+        renderAdminModal(payload.data);
+        document.getElementById('adminReturnModal').style.display = 'flex';
+      } catch (err) {
+        notify(err.message || 'Lỗi tải chi tiết phiếu', 'error');
+      }
+    }
+
+    function renderAdminModal(r) {
+      window.__CURRENT_ADMIN_RETURN__ = r;
+      const st = STATUS_MAP[r.status] || STATUS_MAP.pending;
+      const tp = TYPE_MAP[r.requestType] || TYPE_MAP.exchange;
+      document.getElementById('adminModalTitle').textContent = `Phiếu ${r.requestCode} — ${tp.label}`;
+      document.getElementById('adminModalStatusBadge').innerHTML = `<span style="background:${st.bg};color:${st.color};font-size:0.74rem;font-weight:800;padding:3px 10px;border-radius:999px;">${esc(st.label)}</span>`;
+
+      const itemsHtml = (r.items || []).map(it => `
+        <div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #E2E8F0;border-radius:8px;background:#FFF;">
+          <img src="${esc(it.image || '/images/placeholder-accessory.svg')}" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';" style="width:48px;height:56px;object-fit:cover;border-radius:6px;">
+          <div style="flex:1;">
+            <div style="font-weight:700;color:#0F172A;">${esc(it.productName)}</div>
+            <div style="font-size:0.78rem;color:#64748B;">Phân loại: ${esc(it.color)}${it.size ? ` • Size ${esc(it.size)}` : ''} • SL yêu cầu: <strong>${it.quantity}</strong>/${it.maxOrderedQuantity} • BH: ${it.warrantyMonths} tháng</div>
+            ${it.desiredOption ? `<div style="font-size:0.78rem;color:#1D4ED8;font-weight:700;margin-top:2px;">Khách muốn đổi sang: ${esc(it.desiredOption)}</div>` : ''}
+          </div>
+          <div style="font-weight:700;color:#0F172A;">${fmtMoney(it.price * it.quantity)}</div>
+        </div>
+      `).join('');
+
+      const imagesHtml = (r.evidenceImages || []).length
+        ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+            ${r.evidenceImages.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="width:76px;height:76px;border-radius:8px;overflow:hidden;border:1px solid #CBD5E1;display:block;"><img src="${esc(u)}" style="width:100%;height:100%;object-fit:cover;"></a>`).join('')}
+          </div>`
+        : '<div style="font-size:0.8rem;color:#64748B;">Khách không đính kèm ảnh minh chứng.</div>';
+
+      let actionsHtml = '';
+      if (r.status === 'pending') {
+        actionsHtml = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+            <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:14px;">
+              <strong style="display:block;color:#1E3A8A;margin-bottom:8px;">Duyệt Yêu Cầu</strong>
+              <textarea id="adminApproveNote" rows="2" placeholder="Ghi chú hướng dẫn cho khách (tùy chọn)..." style="width:100%;padding:8px 10px;border:1px solid #93C5FD;border-radius:6px;font-size:0.82rem;margin-bottom:8px;"></textarea>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <button type="button" onclick="document.getElementById('adminApproveNote').value='Đã duyệt đổi hàng tận nhà trong hạn 30 ngày. Bộ phận kho sẽ liên hệ gửi sản phẩm mới.'" style="font-size:0.72rem;padding:3px 8px;border:1px solid #93C5FD;border-radius:6px;background:#FFF;cursor:pointer;">Mẫu duyệt đổi 30 ngày</button>
+                <button type="button" onclick="document.getElementById('adminApproveNote').value='Đã duyệt tiếp nhận bảo hành chính hãng 24 tháng 1 đổi 1. CSKH sẽ liên hệ xác nhận địa chỉ.'" style="font-size:0.72rem;padding:3px 8px;border:1px solid #93C5FD;border-radius:6px;background:#FFF;cursor:pointer;">Mẫu duyệt bảo hành</button>
+              </div>
+              <button type="button" onclick="submitAdminStatus('${esc(r.id)}','approved')" style="width:100%;padding:9px;border:none;border-radius:8px;background:#1D4ED8;color:#FFF;font-weight:800;font-size:0.84rem;cursor:pointer;">Duyệt Yêu Cầu</button>
+            </div>
+            <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:14px;">
+              <strong style="display:block;color:#991B1B;margin-bottom:8px;">Từ Chối Yêu Cầu (Bắt buộc có lý do)</strong>
+              <textarea id="adminRejectReason" rows="2" placeholder="Nhập lý do từ chối (tối thiểu 5 ký tự)..." style="width:100%;padding:8px 10px;border:1px solid #FCA5A5;border-radius:6px;font-size:0.82rem;margin-bottom:8px;"></textarea>
+              <button type="button" onclick="submitAdminStatus('${esc(r.id)}','rejected')" style="width:100%;padding:9px;border:none;border-radius:8px;background:#DC2626;color:#FFF;font-weight:800;font-size:0.84rem;cursor:pointer;">Từ Chối Yêu Cầu</button>
+            </div>
+          </div>
+        `;
+      } else if (r.status === 'approved') {
+        const isRefundReq = r.requestType === 'return_refund';
+        const pmLower = String(r.orderPaymentMethod || (r.orderSummary && r.orderSummary.paymentMethod) || 'cod').toLowerCase();
+        const isVnpayOrder = pmLower === 'vnpay';
+        const orderTotal = Number(r.orderSummary && r.orderSummary.totalAmount) || 0;
+        const orderPriorRefund = Number(r.orderSummary && r.orderSummary.refundedAmount) || 0;
+        const isFullRefundEst = orderTotal > 0 && Number(r.estimatedRefundAmount) >= orderTotal && orderPriorRefund === 0;
+        const defaultChannel = (isVnpayOrder && r.refundMethodPreference === 'vnpay_original') ? 'vnpay_refund' : 'bank_transfer';
+
+        const vnpayAutoBoxHtml = isRefundReq && isVnpayOrder ? `
+          <div style="background:#EFF6FF;border:1.5px solid #93C5FD;border-radius:8px;padding:11px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+              <strong style="font-size:0.8rem;color:#1E3A8A;">Hoàn Tiền Tự Động Qua Cổng VNPAY</strong>
+              <span style="font-size:0.7rem;font-weight:700;padding:2px 7px;border-radius:999px;background:#DBEAFE;color:#1D4ED8;">${isFullRefundEst ? 'Toàn phần (02)' : 'Một phần (03)'}</span>
+            </div>
+            <div style="font-size:0.75rem;color:#1E40AF;line-height:1.45;margin-bottom:8px;">
+              Gửi API hoàn tiền chuẩn <strong>VNPAY 2.1.0</strong> (ký HMAC-SHA512 &amp; xác thực chữ ký phản hồi) cho giao dịch gốc${r.orderSummary && r.orderSummary.paymentBankCode ? ` <strong>${esc(r.orderSummary.paymentBankCode)}</strong>` : ''}. Chỉ chạy khi tài khoản VNPAY Production đã mở quyền Refund API. Nếu chưa mở, hãy quét mã <strong>VietQR</strong> ở trên hoặc hoàn trên <strong>VNPAY Merchant Portal</strong> rồi nhập mã giao dịch bên dưới.
+            </div>
+            <button id="btnVnpayAutoRefund" type="button" onclick="executeAdminVnpayRefund('${esc(r.id)}')" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#1D4ED8;color:#FFF;font-weight:800;font-size:0.82rem;cursor:pointer;">Gửi Lệnh Hoàn Tiền VNPAY Tự Động</button>
+            <div id="vnpayRealErrorBox" style="display:none;margin-top:8px;padding:9px 10px;border-radius:7px;background:#FEF2F2;border:1px solid #FCA5A5;font-size:0.75rem;color:#991B1B;line-height:1.45;"></div>
+          </div>
+        ` : '';
+
+        const refundFieldsHtml = isRefundReq ? `
+          ${vnpayAutoBoxHtml}
+          <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:0.78rem;font-weight:800;color:#92400E;">${isVnpayOrder ? 'Hoặc Ghi Nhận Hoàn Tiền Thủ Công *' : 'Ghi Nhận Giao Dịch Hoàn Tiền *'}</div>
+            <div>
+              <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:3px;">Số tiền hoàn (VNĐ) *</label>
+              <input id="adminRefundAmount" type="number" min="1" step="1000" value="${Number(r.estimatedRefundAmount) || 0}" oninput="syncAdminRefundAmountUI()" style="width:100%;height:36px;padding:0 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.84rem;font-weight:700;background:#FFF;">
+            </div>
+            <div>
+              <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:3px;">Kênh hoàn tiền *</label>
+              <select id="adminRefundChannel" style="width:100%;height:36px;padding:0 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.82rem;background:#FFF;">
+                <option value="bank_transfer" ${defaultChannel === 'bank_transfer' ? 'selected' : ''}>Chuyển khoản ngân hàng (VietQR / Bank)</option>
+                ${isVnpayOrder ? `<option value="vnpay_refund" ${defaultChannel === 'vnpay_refund' ? 'selected' : ''}>Hoàn qua cổng VNPAY (VNPAY Refund)</option>` : ''}
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:3px;">Mã giao dịch hoàn tiền *</label>
+              <input id="adminRefundRef" type="text" maxlength="120" placeholder="VD: FT26335..., VNP-REF-..." style="width:100%;height:36px;padding:0 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.82rem;font-family:monospace;background:#FFF;">
+            </div>
+          </div>
+        ` : '';
+
+        actionsHtml = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+            <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:14px;">
+              <strong style="display:block;color:#065F46;margin-bottom:8px;">Đánh Dấu Đã Xử Lý Hoàn Tất</strong>
+              ${refundFieldsHtml}
+              <textarea id="adminResolutionNote" rows="2" placeholder="Ghi chú kết quả (tùy chọn với hoàn tiền, hoặc ghi rõ kết quả đổi/bảo hành)..." style="width:100%;padding:8px 10px;border:1px solid #6EE7B7;border-radius:6px;font-size:0.82rem;margin-bottom:8px;"></textarea>
+              ${!isRefundReq ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                  <button type="button" onclick="document.getElementById('adminResolutionNote').value='Đã giao hàng đổi thành công cho khách hàng.'" style="font-size:0.72rem;padding:3px 8px;border:1px solid #6EE7B7;border-radius:6px;background:#FFF;cursor:pointer;">Đã giao hàng đổi</button>
+                  <button type="button" onclick="document.getElementById('adminResolutionNote').value='Đã hoàn tất bảo hành 1 đổi 1 cho khách hàng.'" style="font-size:0.72rem;padding:3px 8px;border:1px solid #6EE7B7;border-radius:6px;background:#FFF;cursor:pointer;">Đã bảo hành 1 đổi 1</button>
+                </div>
+              ` : ''}
+              <button type="button" onclick="submitAdminStatus('${esc(r.id)}','completed')" style="width:100%;padding:9px;border:none;border-radius:8px;background:#059669;color:#FFF;font-weight:800;font-size:0.84rem;cursor:pointer;">Đánh Dấu Đã Xử Lý</button>
+            </div>
+            <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:14px;">
+              <strong style="display:block;color:#991B1B;margin-bottom:8px;">Từ Chối Sau Kiểm Tra Thực Tế</strong>
+              <textarea id="adminRejectReason" rows="2" placeholder="Nhập lý do từ chối nếu hàng trả không đạt điều kiện..." style="width:100%;padding:8px 10px;border:1px solid #FCA5A5;border-radius:6px;font-size:0.82rem;margin-bottom:8px;"></textarea>
+              <button type="button" onclick="submitAdminStatus('${esc(r.id)}','rejected')" style="width:100%;padding:9px;border:none;border-radius:8px;background:#DC2626;color:#FFF;font-weight:800;font-size:0.84rem;cursor:pointer;">Từ Chối Phiếu Này</button>
+            </div>
+          </div>
+        `;
+      } else {
+        actionsHtml = `
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;font-size:0.84rem;color:#334155;">
+            <strong>Kết quả cuối cùng:</strong> ${esc(st.label)}
+            ${r.rejectReason ? `<div style="margin-top:6px;color:#B91C1C;"><strong>Lý do từ chối:</strong> ${esc(r.rejectReason)}</div>` : ''}
+            ${r.resolutionNote ? `<div style="margin-top:6px;color:#065F46;"><strong>Kết quả xử lý:</strong> ${esc(r.resolutionNote)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      const historyHtml = (r.history || []).map(h => `
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #E2E8F0;font-size:0.8rem;">
+          <div>
+            <strong style="color:#0F172A;">${esc(h.actionLabel)}</strong>
+            <span style="color:#64748B;"> • ${esc(h.actorName)}</span>
+            ${h.note ? `<div style="color:#334155;margin-top:2px;">${esc(h.note)}</div>` : ''}
+          </div>
+          <span style="color:#94A3B8;white-space:nowrap;">${fmtDate(h.createdAt)}</span>
+        </div>
+      `).join('');
+
+      const txNo = (r.orderSummary && r.orderSummary.paymentTransactionNo) || r.orderPaymentTransactionNo || '';
+      const bankCode = (r.orderSummary && r.orderSummary.paymentBankCode) || r.orderPaymentBankCode || '';
+      const subMethodLabel = (r.orderSummary && r.orderSummary.paymentSubMethodLabel) || '';
+      const vnpayTxnRef = (r.orderSummary && r.orderSummary.vnpayTxnRef) || '';
+      const paidAt = (r.orderSummary && r.orderSummary.paidAt) || r.orderPaidAt || null;
+      const orderRefunded = r.orderSummary ? (Number(r.orderSummary.refundedAmount) || 0) : 0;
+      const qrInfo = r.refundVietQR || null;
+      const showVietQrBox = Boolean(r.requestType === 'return_refund' && r.refundBankName && r.refundAccountNumber);
+
+      const vietQrBoxHtml = showVietQrBox ? `
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #FCD34D;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;">
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:0.8rem;color:#78350F;">
+            <div style="font-weight:800;color:#92400E;">Chuyển Khoản Hoàn Tiền Cho Khách (VietQR)</div>
+            <div>Ngân hàng: <strong>${esc(qrInfo && qrInfo.bankShortName ? qrInfo.bankShortName : r.refundBankName)}</strong>${qrInfo && qrInfo.bankBin ? ` (BIN ${esc(qrInfo.bankBin)})` : ''}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Số TK: <strong style="font-family:monospace;font-size:0.86rem;color:#0F172A;">${esc(r.refundAccountNumber)}</strong></span>
+              <button type="button" onclick="copyRefundText('account')" style="padding:2px 8px;font-size:0.72rem;font-weight:700;border:1px solid #F59E0B;border-radius:6px;background:#FFF;color:#92400E;cursor:pointer;">Copy STK</button>
+            </div>
+            <div>Chủ TK: <strong>${esc(r.refundAccountHolder)}</strong></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Nội dung CK: <strong id="adminRefundQrContentText" style="font-family:monospace;color:#0F172A;">${esc((qrInfo && qrInfo.transferContent) || `HOAN TIEN ${r.requestCode} ${r.orderCode}`)}</strong></span>
+              <button type="button" onclick="copyRefundText('content')" style="padding:2px 8px;font-size:0.72rem;font-weight:700;border:1px solid #F59E0B;border-radius:6px;background:#FFF;color:#92400E;cursor:pointer;">Copy nội dung</button>
+            </div>
+            <div>Số tiền trên QR: <strong id="adminRefundQrAmountText" style="color:#B45309;">${fmtMoney(r.refundStatus === 'refunded' ? r.refundAmount : r.estimatedRefundAmount)}</strong></div>
+          </div>
+          ${qrInfo && qrInfo.supported && qrInfo.qrImageUrl
+            ? `<div style="background:#FFF;border:1px solid #FDE68A;border-radius:10px;padding:8px;text-align:center;">
+                 <img id="adminRefundQrImg" src="${esc(qrInfo.qrImageUrl)}" alt="VietQR Hoàn Tiền" style="width:136px;height:136px;object-fit:contain;display:block;">
+                 <div style="font-size:0.68rem;color:#64748B;margin-top:4px;">Quét bằng app ngân hàng</div>
+               </div>`
+            : `<div style="background:#FFF;border:1px dashed #CBD5E1;border-radius:8px;padding:10px 12px;font-size:0.74rem;color:#64748B;max-width:155px;text-align:center;">Chưa ánh xạ tự động mã BIN cho "${esc(r.refundBankName)}". Vui lòng Copy STK ở bên để chuyển khoản.</div>`}
+        </div>
+      ` : '';
+
+      const buildAdminBankOptionsHtml = () => {
+        const list = Array.isArray(window.ATELIER_VN_BANKS) ? window.ATELIER_VN_BANKS : [];
+        const groups = [
+          { key: 'popular', label: 'Ngân hàng phổ biến' },
+          { key: 'domestic', label: 'Ngân hàng trong nước' },
+          { key: 'digital', label: 'Ngân hàng số' },
+          { key: 'international', label: 'Ngân hàng quốc tế tại VN' },
+          { key: 'ewallet', label: 'Ví điện tử hỗ trợ VietQR' }
+        ];
+        return ['<option value="">-- Chọn ngân hàng nhận hoàn tiền (56 NH) --</option>']
+          .concat(groups.map(g => {
+            const items = list.filter(b => b.group === g.key);
+            if (!items.length) return '';
+            return `<optgroup label="${esc(g.label)}">${items.map(b => `<option value="${esc(b.shortName)}">${esc(b.shortName)} (${esc(b.code)}) — ${esc(b.fullName)}</option>`).join('')}</optgroup>`;
+          }))
+          .join('');
+      };
+
+      const addBankFormHtml = (r.requestType === 'return_refund' && !showVietQrBox && ['pending', 'approved'].includes(r.status)) ? `
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #FCD34D;">
+          <div style="font-size:0.78rem;font-weight:800;color:#92400E;margin-bottom:6px;">Nhập Tài Khoản Ngân Hàng Khách Cung Cấp (Tạo Mã VietQR Chuyển Tiền Thật)</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;">
+            <select id="adminBankNameInput" style="grid-column:1 / -1;height:36px;padding:0 10px;border:1px solid #F59E0B;border-radius:6px;font-size:0.82rem;background:#FFF;color:#0F172A;">
+              ${buildAdminBankOptionsHtml()}
+            </select>
+            <input id="adminBankAccInput" type="text" maxlength="32" placeholder="Số tài khoản nhận..." style="height:36px;padding:0 9px;border:1px solid #F59E0B;border-radius:6px;font-size:0.8rem;font-family:monospace;background:#FFF;">
+            <input id="adminBankHolderInput" type="text" maxlength="100" placeholder="TÊN CHỦ TÀI KHOẢN..." style="height:36px;padding:0 9px;border:1px solid #F59E0B;border-radius:6px;font-size:0.8rem;text-transform:uppercase;background:#FFF;">
+          </div>
+          <button type="button" onclick="saveAdminRefundAccount('${esc(r.id)}')" style="padding:7px 14px;border:none;border-radius:7px;background:#D97706;color:#FFF;font-weight:800;font-size:0.78rem;cursor:pointer;">Lưu STK &amp; Tạo Mã VietQR</button>
+        </div>
+      ` : '';
+
+      const refundInfoBoxHtml = r.requestType === 'return_refund' ? `
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:14px;font-size:0.83rem;line-height:1.5;">
+          <div style="font-weight:800;color:#92400E;margin-bottom:6px;">Thông Tin Hoàn Tiền &amp; Khấu Trừ Voucher</div>
+          <div>Số tiền hoàn dự kiến: <strong style="color:#B45309;font-size:0.95rem;">${fmtMoney(r.estimatedRefundAmount)}</strong>${r.allocatedDiscountAmount > 0 ? ` <span style="color:#78350F;">(đã trừ phân bổ voucher -${fmtMoney(r.allocatedDiscountAmount)})</span>` : ''}</div>
+          <div>Kênh khách chọn: <strong>${r.refundMethodPreference === 'vnpay_original' ? 'Hoàn về thẻ / tài khoản VNPAY gốc (kèm TK ngân hàng dự phòng bên dưới)' : `Chuyển khoản ngân hàng: ${esc(r.refundBankName)} • STK <span style="font-family:monospace;">${esc(r.refundAccountNumber)}</span> • ${esc(r.refundAccountHolder)}`}</strong></div>
+          ${r.refundMethodPreference === 'vnpay_original' && !showVietQrBox ? '<div style="font-size:0.75rem;color:#78350F;margin-top:3px;">Phiếu này được tạo trước khi bắt buộc nhập STK. Nếu muốn chuyển khoản thật ngay cho khách, hãy nhập STK khách bên dưới để tạo mã VietQR, hoặc xử lý hoàn trên VNPAY Merchant Portal theo Mã GD gốc.</div>' : ''}
+          ${vietQrBoxHtml}
+          ${addBankFormHtml}
+          ${r.refundStatus === 'refunded' ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #FCD34D;color:#065F46;font-weight:700;">Đã hoàn thực tế: ${fmtMoney(r.refundAmount)} • ${esc(r.refundChannelLabel)} • Mã GD: <span style="font-family:monospace;">${esc(r.refundTransactionRef)}</span> (${fmtDate(r.refundedAt)})</div>` : ''}
+        </div>
+      ` : '';
+
+      document.getElementById('adminModalBody').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;font-size:0.83rem;">
+            <div style="font-weight:800;color:#0F172A;margin-bottom:6px;">Thông Tin Đơn Gốc</div>
+            <div>Mã đơn: <a href="/admin/orders?search=${encodeURIComponent(r.orderCode)}" style="font-weight:800;color:#2563EB;">${esc(r.orderCode)}</a></div>
+            <div>Khách hàng: <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone || '—')})</div>
+            ${r.orderSummary ? `<div>Tổng đơn: <strong>${fmtMoney(r.orderSummary.totalAmount)}</strong> • TT: <strong>${esc(String(r.orderSummary.paymentMethod || '').toUpperCase())}</strong></div>` : ''}
+            ${bankCode || subMethodLabel ? `<div>Ngân hàng / Kênh gốc: <strong>${esc(bankCode || '—')}</strong>${subMethodLabel ? ` (${esc(subMethodLabel)})` : ''}</div>` : ''}
+            ${txNo ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>Mã GD gốc: <strong style="font-family:monospace;color:#0F172A;">${esc(txNo)}</strong>${paidAt ? ` (${fmtDate(paidAt)})` : ''}</span><button type="button" onclick="copyRefundText('txNo')" style="padding:1px 6px;font-size:0.7rem;font-weight:700;border:1px solid #CBD5E1;border-radius:5px;background:#FFF;color:#334155;cursor:pointer;">Copy</button></div>` : ''}
+            ${vnpayTxnRef ? `<div style="font-size:0.75rem;color:#475569;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>TxnRef VNPAY: <span style="font-family:monospace;">${esc(vnpayTxnRef)}</span></span><button type="button" onclick="copyRefundText('txnRef')" style="padding:1px 6px;font-size:0.68rem;font-weight:700;border:1px solid #CBD5E1;border-radius:5px;background:#FFF;color:#334155;cursor:pointer;">Copy</button></div>` : ''}
+            ${r.orderSummary && Number(r.orderSummary.discountAmount) > 0 ? `<div>Giảm giá đơn gốc: -${fmtMoney(r.orderSummary.discountAmount)}${r.orderSummary.voucherCode ? ` (${esc(r.orderSummary.voucherCode)})` : ''}</div>` : ''}
+            ${orderRefunded > 0 ? `<div style="color:#1D4ED8;font-weight:700;">Đã hoàn trên đơn này: ${fmtMoney(orderRefunded)}</div>` : ''}
+            ${r.orderSummary && r.orderSummary.shippingAddress ? `<div style="color:#64748B;margin-top:3px;">Địa chỉ: ${esc(r.orderSummary.shippingAddress)}</div>` : ''}
+          </div>
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;font-size:0.83rem;">
+            <div style="font-weight:800;color:#0F172A;margin-bottom:6px;">Chính Sách &amp; Lý Do Khách Gửi</div>
+            <div style="font-weight:700;color:${r.policyEligible ? '#059669' : '#DC2626'};margin-bottom:4px;">${esc(r.policySummary)}</div>
+            <div><strong>Nhóm lý do:</strong> ${esc(r.reasonLabel)}</div>
+            <div style="margin-top:3px;color:#334155;"><strong>Mô tả:</strong> ${esc(r.reasonDetail)}</div>
+          </div>
+        </div>
+
+        ${refundInfoBoxHtml}
+
+        <div>
+          <div style="font-weight:800;font-size:0.84rem;color:#0F172A;margin-bottom:8px;">Sản Phẩm Yêu Cầu</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">${itemsHtml}</div>
+        </div>
+
+        <div>
+          <div style="font-weight:800;font-size:0.84rem;color:#0F172A;margin-bottom:4px;">Ảnh Minh Chứng</div>
+          ${imagesHtml}
+        </div>
+
+        ${actionsHtml}
+
+        <div>
+          <div style="font-weight:800;font-size:0.84rem;color:#0F172A;margin-bottom:6px;">Nhật Ký Xử Lý</div>
+          <div>${historyHtml}</div>
+        </div>
+
+        ${CAN_DELETE_RETURN ? `<div style="display:flex;justify-content:flex-end;border-top:1px solid #E2E8F0;padding-top:12px;"><button type="button" onclick="deleteAdminReturn('${esc(r.id)}')" style="background:#FFF;border:1px solid #FCA5A5;color:#DC2626;padding:7px 14px;border-radius:8px;font-size:0.8rem;font-weight:700;cursor:pointer;">Xóa Phiếu Này</button></div>` : ''}
+      `;
+    }
+
+    function copyRefundText(kind) {
+      const r = window.__CURRENT_ADMIN_RETURN__;
+      if (!r) return;
+      let text = '';
+      if (kind === 'account') {
+        text = String(r.refundAccountNumber || '');
+      } else if (kind === 'txNo') {
+        text = String((r.orderSummary && r.orderSummary.paymentTransactionNo) || r.orderPaymentTransactionNo || '');
+      } else if (kind === 'txnRef') {
+        text = String((r.orderSummary && r.orderSummary.vnpayTxnRef) || '');
+      } else {
+        text = String((r.refundVietQR && r.refundVietQR.transferContent) || `HOAN TIEN ${r.requestCode} ${r.orderCode}`);
+      }
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => notify('Đã sao chép: ' + text, 'success')).catch(() => notify(text, 'info'));
+      } else {
+        notify(text, 'info');
+      }
+    }
+
+    async function saveAdminRefundAccount(id) {
+      const bankEl = document.getElementById('adminBankNameInput');
+      const accEl = document.getElementById('adminBankAccInput');
+      const holderEl = document.getElementById('adminBankHolderInput');
+      const refundBankName = bankEl ? bankEl.value.trim() : '';
+      const refundAccountNumber = accEl ? accEl.value.trim() : '';
+      const refundAccountHolder = holderEl ? holderEl.value.trim() : '';
+      if (refundBankName.length < 2 || refundAccountNumber.replace(/[^A-Za-z0-9]/g, '').length < 6 || refundAccountHolder.length < 2) {
+        notify('Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản (ít nhất 6 ký tự) và Tên chủ tài khoản.', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/returns/admin/${encodeURIComponent(id)}/refund-account`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refundBankName, refundAccountNumber, refundAccountHolder })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.data) throw new Error(data.message || 'Không thể lưu tài khoản ngân hàng');
+        notify(data.message || 'Đã lưu tài khoản và tạo mã VietQR.', 'success');
+        renderAdminModal(data.data);
+      } catch (err) {
+        notify(err.message || 'Lỗi lưu tài khoản nhận hoàn tiền', 'error');
+      }
+    }
+
+    function syncAdminRefundAmountUI() {
+      const amtEl = document.getElementById('adminRefundAmount');
+      const qrImg = document.getElementById('adminRefundQrImg');
+      const amtTxt = document.getElementById('adminRefundQrAmountText');
+      if (!amtEl) return;
+      const amt = Math.max(0, Math.round(Number(amtEl.value) || 0));
+      if (amtTxt) amtTxt.textContent = fmtMoney(amt);
+      if (qrImg && qrImg.src) {
+        try {
+          const u = new URL(qrImg.src);
+          u.searchParams.set('amount', String(amt));
+          qrImg.src = u.toString();
+        } catch (e) {}
+      }
+    }
+
+    async function executeAdminVnpayRefund(id) {
+      const amtEl = document.getElementById('adminRefundAmount');
+      const noteEl = document.getElementById('adminResolutionNote');
+      const r = window.__CURRENT_ADMIN_RETURN__ || {};
+      const refundAmount = amtEl ? Math.round(Number(amtEl.value)) : (Number(r.estimatedRefundAmount) || 0);
+      if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+        notify('Số tiền hoàn phải lớn hơn 0.', 'error');
+        if (amtEl) amtEl.focus();
+        return;
+      }
+      if (!confirm(`Xác nhận gửi lệnh hoàn thật ${fmtMoney(refundAmount)} qua cổng VNPAY cho phiếu ${r.requestCode || ''}?`)) return;
+
+      const btn = document.getElementById('btnVnpayAutoRefund');
+      const errBox = document.getElementById('vnpayRealErrorBox');
+      const oldText = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang kết nối VNPAY...';
+      }
+      if (errBox) {
+        errBox.style.display = 'none';
+        errBox.textContent = '';
+      }
+
+      try {
+        const res = await fetch(`/api/returns/admin/${encodeURIComponent(id)}/vnpay-refund`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            refundAmount,
+            resolutionNote: noteEl ? noteEl.value.trim() : ''
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (errBox) {
+            errBox.style.display = 'block';
+            errBox.textContent = data.message || 'Cổng VNPAY từ chối yêu cầu hoàn tiền.';
+          }
+          throw new Error(data.message || 'Gửi lệnh hoàn tiền VNPAY thất bại');
+        }
+        notify(data.message || 'Hoàn tiền VNPAY thành công!', 'success');
+        closeAdminReturnModal();
+        await loadAdminReturns(currentPage);
+      } catch (err) {
+        notify(err.message || 'Lỗi khi gọi API hoàn tiền VNPAY', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = oldText;
+        }
+      }
+    }
+
+    async function submitAdminStatus(id, status) {
+      const payload = { status };
+      if (status === 'approved') {
+        const el = document.getElementById('adminApproveNote');
+        payload.adminNote = el ? el.value.trim() : '';
+      } else if (status === 'rejected') {
+        const el = document.getElementById('adminRejectReason');
+        payload.rejectReason = el ? el.value.trim() : '';
+        if (payload.rejectReason.length < 5) {
+          notify('Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.', 'error');
+          if (el) el.focus();
+          return;
+        }
+      } else if (status === 'completed') {
+        const el = document.getElementById('adminResolutionNote');
+        payload.resolutionNote = el ? el.value.trim() : '';
+        const amtEl = document.getElementById('adminRefundAmount');
+        const chanEl = document.getElementById('adminRefundChannel');
+        const refEl = document.getElementById('adminRefundRef');
+        if (amtEl && chanEl && refEl) {
+          const amt = Number(amtEl.value);
+          const refVal = refEl.value.trim();
+          if (!Number.isFinite(amt) || amt <= 0) {
+            notify('Số tiền hoàn phải lớn hơn 0.', 'error');
+            amtEl.focus();
+            return;
+          }
+          if (refVal.length < 3) {
+            notify('Vui lòng nhập Mã giao dịch hoàn tiền (tối thiểu 3 ký tự).', 'error');
+            refEl.focus();
+            return;
+          }
+          payload.refundAmount = Math.round(amt);
+          payload.refundChannel = chanEl.value;
+          payload.refundTransactionRef = refVal;
+        }
+      }
+
+      try {
+        const res = await fetch(`/api/returns/admin/${encodeURIComponent(id)}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Cập nhật thất bại');
+        notify(data.message || 'Đã cập nhật trạng thái.', 'success');
+        closeAdminReturnModal();
+        await loadAdminReturns(currentPage);
+      } catch (err) {
+        notify(err.message || 'Lỗi cập nhật trạng thái', 'error');
+      }
+    }
+
+    async function deleteAdminReturn(id) {
+      if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn phiếu đổi trả / bảo hành này?')) return;
+      try {
+        const res = await fetch(`/api/returns/admin/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không thể xóa phiếu');
+        notify(data.message || 'Đã xóa phiếu.', 'success');
+        closeAdminReturnModal();
+        await loadAdminReturns(currentPage);
+      } catch (err) {
+        notify(err.message || 'Lỗi khi xóa phiếu', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.rma-filter-pill').forEach(p => {
+        if ((p.getAttribute('data-status') || '') === currentFilterStatus) p.classList.add('active');
+        else p.classList.remove('active');
+      });
+      renderStats(cachedStats);
+      renderTable(cachedRequests, !{JSON.stringify(pagination || { page: 1, totalPages: 1, totalItems: 0 }).replace(/</g, '\\u003c')});
+    });
+

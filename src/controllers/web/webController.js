@@ -1,4 +1,11 @@
 const dbStore = require('../../services/dbStore');
+const paymentService = require('../../services/paymentService');
+const orderWorkflow = require('../../utils/orderWorkflow');
+const checkoutGuardService = require('../../services/checkoutGuardService');
+const sizeCatalog = require('../../utils/sizeCatalog');
+const returnRequestStore = require('../../services/returnRequestStore');
+const wishlistStore = require('../../services/wishlistStore');
+const { getClearAuthCookieOptions } = require('../../utils/runtimeEnv');
 
 // @desc    Render Homepage
 // @route   GET /
@@ -8,7 +15,6 @@ const renderHome = (req, res) => {
   const featuredData = dbStore.getProducts({ isFeatured: true, limit: 8 });
   const bestSellersData = dbStore.getProducts({ sort: 'best_seller', limit: 8 });
   const newArrivalsData = dbStore.getProducts({ sort: 'newest', limit: 8 });
-  const reviews = dbStore.data.reviews ? dbStore.data.reviews.slice(0, 4) : [];
 
   res.render('pages/home', {
     title: 'Atelier Accessories | Đẳng Cấp Phụ Kiện Thời Trang Đương Đại',
@@ -17,7 +23,6 @@ const renderHome = (req, res) => {
     featuredProducts: featuredData.products,
     bestSellerProducts: bestSellersData.products,
     newArrivalProducts: newArrivalsData.products,
-    reviews,
     currentPath: '/',
     query: req.query
   });
@@ -59,7 +64,8 @@ const renderProductDetail = (req, res) => {
   const { slug } = req.params;
   const product = dbStore.getProductBySlug(slug) || dbStore.getProductById(slug);
 
-  if (!product || (product.isHidden && (!req.user || req.user.role !== 'admin'))) {
+  const isStaff = req.user && ['admin', 'manager', 'support'].includes(req.user.role);
+  if (!product || (product.isHidden && !isStaff)) {
     return res.status(404).render('pages/404', {
       title: 'Không Tìm Thấy Sản Phẩm | Atelier Accessories',
       message: 'Sản phẩm bạn đang tìm kiếm hiện đang tạm ẩn hoặc đã ngừng kinh doanh.'
@@ -76,6 +82,11 @@ const renderProductDetail = (req, res) => {
     category,
     reviews,
     relatedProducts,
+    query: req.query || {},
+    sizeCatalog: {
+      presets: sizeCatalog.SIZE_PRESETS,
+      guides: sizeCatalog.SIZE_GUIDE_TABLES
+    },
     currentPath: '/shop'
   });
 };
@@ -92,58 +103,219 @@ const renderCart = (req, res) => {
 // @desc    Render Checkout Page
 // @route   GET /checkout
 const renderCheckout = (req, res) => {
+  dbStore.expireStaleUnpaidOrders({ force: true });
+  const draftOrderCode = paymentService.generateUniqueDraftOrderCode(dbStore.data.orders || []);
+  const vnpCfg = paymentService.getVnpayConfig(req);
+  const checkoutPolicy = checkoutGuardService.getCheckoutPolicyForClient({
+    req,
+    user: req.user || null,
+    customerPhone: (req.user && req.user.phone) || '',
+    orders: dbStore.data.orders || [],
+    restrictions: dbStore.getCheckoutRestrictions()
+  });
   res.render('pages/checkout', {
     title: 'Thanh Toán Đơn Hàng | Atelier Accessories',
+    vietqrConfig: paymentService.getVietQRConfig(),
+    draftOrderCode,
+    isLiveVnpay: vnpCfg.isLiveVnpay,
+    enableVnpayQr: vnpCfg.enableVnpayQr,
+    showVnpayOption: paymentService.isVnpayMethodAvailable(req),
+    atmBanks: paymentService.SUPPORTED_ATM_BANKS,
+    checkoutPolicy,
     currentPath: '/checkout'
+  });
+};
+
+// @desc    Render Dedicated VietQR / Payment Page
+// @route   GET /payment/:orderCode
+const renderPaymentPage = async (req, res) => {
+  const { orderCode } = req.params;
+  const order = await dbStore.ensureOrderLoaded({ orderCode });
+
+  if (!order) {
+    return res.status(404).render('pages/404', {
+      title: 'Không Tìm Thấy Đơn Hàng | Atelier Accessories',
+      message: `Không tìm thấy thông tin đơn hàng "${orderCode}".`
+    });
+  }
+
+  if (order.paymentStatus === 'paid') {
+    return res.redirect(`/order-success?orderCode=${encodeURIComponent(order.orderCode)}`);
+  }
+
+  const paymentError = req.query.status === 'failed'
+    ? {
+        code: req.query.code || '99',
+        message: req.query.message || paymentService.getVnpayResponseMessage(req.query.code)
+      }
+    : null;
+  const isConfirmingPayment = req.query.status === 'confirming';
+  const confirmingTxnRef = String(req.query.txnRef || '').trim();
+
+  const isAutoWebhookConfigured = Boolean(
+    (process.env.SEPAY_API_KEY || '').trim() ||
+    (process.env.PAYOS_CHECKSUM_KEY || '').trim()
+  );
+
+  const vnpCfg = paymentService.getVnpayConfig(req);
+  const guardCfg = checkoutGuardService.getCheckoutGuardConfig();
+  const checkoutPolicy = checkoutGuardService.getCheckoutPolicyForClient({
+    req,
+    user: req.user || null,
+    customerPhone: order.customerPhone || '',
+    orders: dbStore.data.orders || [],
+    restrictions: dbStore.getCheckoutRestrictions()
+  });
+  return res.render('pages/payment', {
+    title: `Thanh Toán Đơn Hàng ${order.orderCode} | Atelier Accessories`,
+    order,
+    workflow: orderWorkflow.classifyOrder(order),
+    vietqr: paymentService.buildVietQRInfo(order),
+    paymentError,
+    isConfirmingPayment,
+    confirmingTxnRef,
+    paymentToken: paymentService.signOrderPaymentToken(order),
+    expiresAtIso: order.paymentExpiresAt ? new Date(order.paymentExpiresAt).toISOString() : '',
+    isAutoWebhookConfigured,
+    isLiveVnpay: vnpCfg.isLiveVnpay,
+    enableVnpayQr: vnpCfg.enableVnpayQr,
+    showVnpayOption: paymentService.isVnpayMethodAvailable(req),
+    atmBanks: paymentService.SUPPORTED_ATM_BANKS,
+    paymentAttemptsCount: Array.isArray(order.paymentAttempts) ? order.paymentAttempts.length : 0,
+    maxPaymentAttempts: guardCfg.maxPaymentAttemptsPerOrder,
+    checkoutPolicy,
+    currentPath: '/payment'
+  });
+};
+
+// @desc    Render VNPAY / Domestic ATM & NAPAS QR Payment Gateway Portal (redirects to external VNPAY when live merchant keys are set)
+// @route   GET /payment/vnpay-gateway
+const renderVnpayGateway = (req, res) => {
+  const cfg = paymentService.getVnpayConfig(req);
+  if (cfg.isLiveVnpay) {
+    return res.redirect('/checkout');
+  }
+
+  const rawQuery = req.query || {};
+  const isValidSig = paymentService.verifyVnpaySignature(rawQuery, cfg.hashSecret);
+  const orderCode = paymentService.extractOrderCodeFromTxnRef(rawQuery.vnp_TxnRef);
+
+  if (!isValidSig || !orderCode) {
+    return res.status(400).render('pages/404', {
+      title: 'Phiên Thanh Toán Không Hợp Lệ | Atelier Accessories',
+      message: 'Liên kết thanh toán VNPAY không hợp lệ hoặc chữ ký bảo mật đã bị thay đổi.'
+    });
+  }
+
+  const order = dbStore.getOrderById(orderCode);
+  if (!order) {
+    return res.status(404).render('pages/404', {
+      title: 'Không Tìm Thấy Đơn Hàng | Atelier Accessories',
+      message: `Đơn hàng "${orderCode}" không tồn tại trên hệ thống.`
+    });
+  }
+
+  if (order.paymentStatus === 'paid') {
+    return res.redirect(`/order-success?orderCode=${encodeURIComponent(order.orderCode)}&payment=vnpay_success`);
+  }
+
+  if (order.orderStatus === 'cancelled') {
+    return res.redirect(`/payment/${encodeURIComponent(order.orderCode)}?status=failed&code=99&message=${encodeURIComponent('Đơn hàng đã bị hủy.')}`);
+  }
+
+  if (paymentService.isOrderPaymentExpired(order, rawQuery)) {
+    const expiredMsg = paymentService.getVnpayResponseMessage('11');
+    dbStore.cancelOrder(order.id);
+    dbStore.updateOrderPayment(order.id, {
+      paymentErrorMessage: `${expiredMsg} (Mã lỗi 11)`
+    });
+    return res.redirect(`/payment/${encodeURIComponent(order.orderCode)}?status=failed&code=11&message=${encodeURIComponent(expiredMsg)}`);
+  }
+
+  const reqBank = paymentService.normalizeVnpayBankCode(rawQuery.vnp_BankCode || 'VNBANK');
+  const initialChannel = reqBank === 'VNPAYQR' ? 'VNPAYQR' : 'VNBANK';
+  const defaultBankCode = (initialChannel === 'VNBANK' && reqBank !== 'VNBANK' && paymentService.SUPPORTED_ATM_BANKS.some(b => b.code === reqBank))
+    ? reqBank
+    : 'TECHCOMBANK';
+  const lockedOtpEmail = String((req.user && req.user.email) || order.customerEmail || '').trim();
+
+  return res.render('pages/vnpay-gateway', {
+    title: `Cổng Thanh Toán VNPAY - ${order.orderCode} | Atelier Accessories`,
+    order,
+    gatewayQuery: rawQuery,
+    banks: paymentService.SUPPORTED_ATM_BANKS,
+    initialChannel,
+    defaultBankCode,
+    defaultOtpEmail: lockedOtpEmail,
+    isOtpEmailLocked: Boolean(lockedOtpEmail),
+    vietqr: paymentService.buildVietQRInfo(order),
+    paymentExpiresAtIso: order.paymentExpiresAt ? new Date(order.paymentExpiresAt).toISOString() : '',
+    currentPath: '/payment'
   });
 };
 
 // @desc    Render Order Success
 // @route   GET /order-success
-const renderOrderSuccess = (req, res) => {
-  const { orderCode } = req.query;
-  const order = dbStore.getOrderById(orderCode);
+const renderOrderSuccess = async (req, res) => {
+  const { orderCode, payment } = req.query;
+  const order = orderCode ? await dbStore.ensureOrderLoaded({ orderCode }) : null;
+
+  if (order && ['cancelled', 'expired'].includes(order.orderStatus)) {
+    return res.redirect(`/track-order?code=${encodeURIComponent(order.orderCode)}`);
+  }
+
+  if (order && order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid') {
+    return res.redirect(`/payment/${encodeURIComponent(order.orderCode)}`);
+  }
 
   res.render('pages/order-success', {
     title: 'Đặt Hàng Thành Công | Atelier Accessories',
     order,
-    orderCode
+    orderCode,
+    paymentFlag: payment || '',
+    vietqr: order ? paymentService.buildVietQRInfo(order) : null
   });
 };
 
-// @desc    Render Track Order Page (Public)
+// @desc    Render Track Order Page (Verified Ownership & Masked PII)
 // @route   GET /track-order
-const renderTrackOrder = (req, res) => {
+const renderTrackOrder = async (req, res) => {
   try {
-    const { code, phone, query } = req.query;
-    const initialQuery = code || phone || query || '';
+    const { resolveAndVerifyTrackedOrder } = require('../../utils/orderTrackingHelper');
+    const code = String(req.query?.orderCode || req.query?.code || req.query?.query || '').trim();
+    const phone = String(req.query?.phone || '').trim();
 
     let initialOrder = null;
-    if (initialQuery) {
-      const allOrders = dbStore.getAllOrders();
-      const cleanQ = initialQuery.toLowerCase().replace(/\s+/g, '');
-      const digits = cleanQ.replace(/[^\d]/g, '');
-
-      initialOrder = allOrders.find(o => 
-        (o.orderCode && o.orderCode.toLowerCase() === cleanQ) ||
-        (o.id && o.id.toLowerCase() === cleanQ)
-      );
-
-      // If not matched by code, try by phone
-      if (!initialOrder && digits.length >= 8) {
-        initialOrder = allOrders.find(o => {
-          if (!o.customerPhone) return false;
-          const p = o.customerPhone.replace(/[^\d]/g, '');
-          return p === digits || p.endsWith(digits) || digits.endsWith(p);
-        });
+    let initialReturnRequests = [];
+    let verifyNotice = '';
+    if (code) {
+      const verification = resolveAndVerifyTrackedOrder({
+        orderCode: code,
+        phone,
+        user: req.user || null
+      });
+      if (verification.ok) {
+        initialOrder = verification.order;
+        if (initialOrder.orderStatus === 'completed') {
+          initialReturnRequests = await returnRequestStore
+            .getRequestsForOrder(initialOrder.orderCode)
+            .catch(() => []);
+        }
+      } else {
+        verifyNotice = verification.message || '';
       }
     }
 
     res.render('pages/track-order', {
       title: 'Tra Cứu Đơn Hàng | Atelier Accessories',
       currentPath: '/track-order',
-      initialQuery,
-      initialOrder
+      initialOrderCode: code,
+      initialPhone: '',
+      verifiedGuestPhone: initialOrder && phone ? phone : '',
+      initialOrder,
+      initialReturnRequests,
+      verifyNotice,
+      isAuthenticated: Boolean(req.user)
     });
   } catch (error) {
     console.error('Error rendering track order page:', error);
@@ -157,7 +329,10 @@ const renderTrackOrder = (req, res) => {
 // @desc    Render Login Page
 // @route   GET /login
 const renderLogin = (req, res) => {
-  if (req.user) return res.redirect('/profile');
+  if (req.user) {
+    const target = dbStore.getDefaultWorkspaceForRole(req.user.role);
+    return res.redirect(target);
+  }
   let errorMessage = null;
   if (req.query.locked) {
     errorMessage = 'Tài khoản của bạn đã bị khóa bởi Quản trị viên. Vui lòng liên hệ bộ phận hỗ trợ.';
@@ -175,7 +350,10 @@ const renderLogin = (req, res) => {
 // @desc    Render Register Page
 // @route   GET /register
 const renderRegister = (req, res) => {
-  if (req.user) return res.redirect('/profile');
+  if (req.user) {
+    const target = dbStore.getDefaultWorkspaceForRole(req.user.role);
+    return res.redirect(target);
+  }
   let errorMessage = null;
   if (req.query.error) {
     errorMessage = decodeURIComponent(req.query.error);
@@ -200,15 +378,54 @@ const renderForgotPassword = (req, res) => {
 
 // @desc    Render User Profile & Order History
 // @route   GET /profile
-const renderProfile = (req, res) => {
+const renderProfile = async (req, res) => {
   const { getMembershipTier } = require('../../utils/membershipHelper');
-  const orders = dbStore.getOrdersByUserId(req.user.id);
+  const rawOrders = dbStore.getOrdersByUserId(req.user.id);
+  const seenCodes = new Set();
+  const orders = [];
+  for (const o of rawOrders) {
+    const key = String(o.orderCode || o.id || '');
+    if (key && seenCodes.has(key)) continue;
+    if (key) seenCodes.add(key);
+    orders.push({
+      ...o,
+      workflow: orderWorkflow.classifyOrder(o)
+    });
+  }
+  const customerOrderCounts = orderWorkflow.computeCustomerOrderCounts(orders);
   const membershipTier = getMembershipTier(req.user, orders);
+  const checkoutPolicy = checkoutGuardService.getCheckoutPolicyForClient({
+    req,
+    user: req.user,
+    customerPhone: req.user.phone || '',
+    orders: dbStore.data.orders || [],
+    restrictions: dbStore.getCheckoutRestrictions()
+  });
+
+  const returnRequests = await returnRequestStore.getRequestsForUser(req.user.id).catch(() => []);
+  const returnsByOrderCode = {};
+  for (const r of returnRequests) {
+    const code = String(r.orderCode || '').toUpperCase();
+    if (!code) continue;
+    if (!returnsByOrderCode[code]) returnsByOrderCode[code] = [];
+    returnsByOrderCode[code].push(r);
+  }
+
+  const wishlist = await wishlistStore
+    .getUserWishlist(req.user.id)
+    .catch(() => ({ userId: req.user.id, count: 0, productIds: [], items: [] }));
+  res.locals.initialWishlistIds = wishlist.productIds || [];
+
   res.render('pages/profile', {
     title: 'Hồ Sơ Của Tôi | Atelier Accessories',
     user: req.user,
     orders,
+    customerOrderCounts,
     membershipTier,
+    checkoutPolicy,
+    returnRequests,
+    returnsByOrderCode,
+    wishlist,
     currentPath: '/profile'
   });
 };
@@ -216,8 +433,11 @@ const renderProfile = (req, res) => {
 // @desc    Logout Web SSR
 // @route   GET /logout
 const logoutWeb = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.clearCookie('token', getClearAuthCookieOptions(req));
+  res.clearCookie('token', { path: '/' });
   res.clearCookie('token');
-  res.redirect('/');
+  res.redirect('/login?logged_out=1');
 };
 
 // @desc    Render About Page
@@ -243,10 +463,45 @@ const renderContact = (req, res) => {
 // @desc    Render Fashion Journal / Blog Page
 // @route   GET /blog
 const renderBlog = (req, res) => {
-  const blogs = dbStore.getBlogPosts();
+  const { category, search, sort } = req.query;
+  const filterCat = (category && category !== 'all' && category !== 'Tất Cả Bài Viết') ? category : undefined;
+
+  const blogs = dbStore.getBlogPosts({
+    category: filterCat,
+    search: search ? String(search).trim() : undefined,
+    sort: sort || 'newest',
+    includeHidden: false
+  });
+
+  const allPublicBlogs = dbStore.getBlogPosts({ includeHidden: false });
+  const rawCategories = allPublicBlogs.map(b => b.category).filter(Boolean);
+  const categories = ['Tất Cả Bài Viết', ...Array.from(new Set(rawCategories))];
+
+  // Pick cover story (either first featured or first in list)
+  let coverStory = null;
+  let gridBlogs = blogs;
+
+  if (!search && (!filterCat || filterCat === 'all')) {
+    const featuredIndex = blogs.findIndex(b => b.isFeatured);
+    if (featuredIndex !== -1) {
+      coverStory = blogs[featuredIndex];
+      gridBlogs = blogs.filter((_, idx) => idx !== featuredIndex);
+    } else if (blogs.length > 0) {
+      coverStory = blogs[0];
+      gridBlogs = blogs.slice(1);
+    }
+  }
+
   res.render('pages/blog', {
     title: 'Tạp Chí Thời Trang & Mẹo Phối Đồ | Atelier Journal',
     blogs,
+    coverStory,
+    gridBlogs,
+    allBlogsCount: allPublicBlogs.length,
+    categories,
+    selectedCategory: category || 'all',
+    searchQuery: search || '',
+    selectedSort: sort || 'newest',
     currentPath: '/blog'
   });
 };
@@ -255,14 +510,19 @@ const renderBlog = (req, res) => {
 // @route   GET /blog/:slug
 const renderBlogDetail = (req, res) => {
   const { slug } = req.params;
-  const blog = dbStore.getBlogPostBySlug(slug);
+  const isAdmin = req.user && ['admin', 'manager'].includes(req.user.role);
+  const blog = dbStore.getBlogPostBySlug(slug, isAdmin);
   if (!blog) {
     return res.status(404).render('pages/404', {
       title: 'Không Tìm Thấy Bài Viết | Atelier Journal',
-      message: 'Bài viết bạn đang tìm không tồn tại hoặc đã bị gỡ bỏ.'
+      message: 'Bài viết bạn đang tìm không tồn tại hoặc đã bị tạm ẩn.'
     });
   }
-  const relatedBlogs = dbStore.getBlogPosts().filter(b => b.slug !== slug).slice(0, 2);
+
+  // Tăng lượt xem bài viết
+  dbStore.incrementBlogViews(blog.id);
+
+  const relatedBlogs = dbStore.getBlogPosts({ includeHidden: false }).filter(b => b.slug !== slug && b.id !== blog.id).slice(0, 2);
   const featuredProducts = dbStore.getProducts({ isFeatured: true, limit: 3 }).products;
 
   res.render('pages/blog-detail', {
@@ -291,6 +551,8 @@ module.exports = {
   renderProductDetail,
   renderCart,
   renderCheckout,
+  renderPaymentPage,
+  renderVnpayGateway,
   renderOrderSuccess,
   renderTrackOrder,
   renderLogin,

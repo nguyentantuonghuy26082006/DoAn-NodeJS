@@ -1,0 +1,717 @@
+//- Shared Customer Modal for Return / Exchange / Warranty Requests (ATELIER Editorial System)
+#atelierReturnModal(style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(17, 17, 17, 0.56); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px;")
+  .atelier-rma-dialog
+    header.atelier-rma-header
+      .atelier-rma-header-main
+        .atelier-rma-eyebrow
+          span Hậu mãi chính hãng
+          span#rmaModalOrderCode.atelier-rma-order-tag ORD-00000
+        h3.atelier-rma-title Yêu cầu đổi trả &amp; bảo hành
+        p.atelier-rma-subpolicy Đổi trả miễn phí trong 30 ngày · Bảo hành 1 đổi 1 lên đến 24 tháng
+      button.atelier-rma-close(type="button", onclick="AtelierReturnModal.close()", aria-label="Đóng") &times;
+
+    form#rmaModalForm(onsubmit="AtelierReturnModal.submit(event)")
+      .atelier-rma-body
+        #rmaEligibilityNotice.atelier-rma-notice(style="display: none;")
+        #rmaAllBlockedNotice.atelier-rma-blocked-banner(style="display: none;")
+        #rmaModalError.atelier-rma-error(style="display: none;")
+
+        //- 01. Request Type
+        section.atelier-rma-section
+          .atelier-rma-step-head
+            span.atelier-rma-step-num 01
+            label.atelier-rma-step-label Hình thức hỗ trợ *
+          .atelier-rma-type-grid
+            label.rma-type-card.atelier-rma-type-card.is-active(data-type="exchange")
+              input(type="radio", name="rmaRequestType", value="exchange", checked, onchange="AtelierReturnModal.onTypeChange(this.value)")
+              .atelier-rma-type-top
+                span.atelier-rma-radio-dot
+                strong.atelier-rma-type-name Đổi hàng / Đổi size
+              span.atelier-rma-type-desc Trong 30 ngày, còn nguyên tem hộp
+            label.rma-type-card.atelier-rma-type-card(data-type="return_refund")
+              input(type="radio", name="rmaRequestType", value="return_refund", onchange="AtelierReturnModal.onTypeChange(this.value)")
+              .atelier-rma-type-top
+                span.atelier-rma-radio-dot
+                strong.atelier-rma-type-name Trả hàng hoàn tiền
+              span.atelier-rma-type-desc Trong 30 ngày, lỗi hoặc chưa phù hợp
+            label.rma-type-card.atelier-rma-type-card(data-type="warranty")
+              input(type="radio", name="rmaRequestType", value="warranty", onchange="AtelierReturnModal.onTypeChange(this.value)")
+              .atelier-rma-type-top
+                span.atelier-rma-radio-dot
+                strong.atelier-rma-type-name Bảo hành 1 đổi 1
+              span.atelier-rma-type-desc Lỗi khóa kéo, chỉ khâu, phần cứng
+
+        //- 02. Select Order Items
+        section.atelier-rma-section
+          .atelier-rma-step-head
+            span.atelier-rma-step-num 02
+            label.atelier-rma-step-label Chọn sản phẩm trong đơn *
+          #rmaItemsList.atelier-rma-items-list
+
+        //- 02b. Refund Info (Shown only when requestType === 'return_refund')
+        section#rmaRefundSection.atelier-rma-refund-panel(style="display: none;")
+          .atelier-rma-refund-summary
+            div
+              .atelier-rma-refund-title Thông tin nhận hoàn tiền
+              #rmaRefundEstimateDetail.atelier-rma-refund-breakdown
+            .atelier-rma-refund-amount-wrap
+              span.atelier-rma-refund-amount-label Dự kiến hoàn
+              span#rmaEstimatedRefundText.atelier-rma-refund-amount 0đ
+
+          #rmaVnpayPrefWrap.atelier-rma-pref-wrap(style="display: none;")
+            label.atelier-rma-field-label Hình thức nhận hoàn tiền ưu tiên (đơn VNPAY)
+            .atelier-rma-pref-grid
+              label.atelier-rma-pref-card.is-active(data-pref="bank_transfer")
+                input(type="radio", name="rmaRefundMethodPref", value="bank_transfer", checked, onchange="AtelierReturnModal.onRefundPrefChange(this.value)")
+                .atelier-rma-pref-top
+                  span.atelier-rma-radio-dot
+                  strong Chuyển khoản ngân hàng
+                span.atelier-rma-pref-sub Nhận tiền nhanh qua VietQR
+              label.atelier-rma-pref-card(data-pref="vnpay_original")
+                input(type="radio", name="rmaRefundMethodPref", value="vnpay_original", onchange="AtelierReturnModal.onRefundPrefChange(this.value)")
+                .atelier-rma-pref-top
+                  span.atelier-rma-radio-dot
+                  strong Hoàn về thẻ VNPAY gốc
+                span.atelier-rma-pref-sub Qua cổng VNPAY (3–15 ngày)
+
+          #rmaBankFieldsHint.atelier-rma-bank-hint Tài khoản ngân hàng nhận hoàn tiền (shop chuyển khoản trực tiếp qua VietQR):
+          #rmaBankFieldsWrap.atelier-rma-bank-grid
+            .atelier-rma-field.atelier-rma-field-full
+              label.atelier-rma-field-label(for="rmaRefundBankName") Ngân hàng nhận tiền *
+              #rmaBankPicker.atelier-bank-picker
+                input#rmaRefundBankName.atelier-rma-input.atelier-bank-input(
+                  type="text",
+                  autocomplete="off",
+                  maxlength="100",
+                  placeholder="Tìm nhanh theo tên hoặc mã ngân hàng (VD: Vietcombank, MB, Shinhan, Timo...)",
+                  onfocus="AtelierReturnModal.openBankDropdown()",
+                  oninput="AtelierReturnModal.onBankInput(this.value)",
+                  onkeydown="AtelierReturnModal.onBankKeydown(event)"
+                )
+                button#rmaBankToggleBtn.atelier-bank-toggle(type="button", tabindex="-1", onclick="AtelierReturnModal.toggleBankDropdown()", aria-label="Mở danh sách ngân hàng")
+                  svg(width="16", height="16", viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round")
+                    polyline(points="6 9 12 15 18 9")
+                #rmaBankDropdown.atelier-bank-dropdown(style="display: none;")
+
+            .atelier-rma-field
+              label.atelier-rma-field-label(for="rmaRefundAccountNumber") Số tài khoản *
+              input#rmaRefundAccountNumber.atelier-rma-input.atelier-rma-mono(type="text", maxlength="32", placeholder="Nhập số tài khoản...")
+
+            .atelier-rma-field
+              label.atelier-rma-field-label(for="rmaRefundAccountHolder") Tên chủ tài khoản *
+              input#rmaRefundAccountHolder.atelier-rma-input.atelier-rma-upper(type="text", maxlength="100", placeholder="VD: NGUYEN VAN A")
+
+        //- 03. Reason & Detail
+        section.atelier-rma-section
+          .atelier-rma-step-head
+            span.atelier-rma-step-num 03
+            label.atelier-rma-step-label(for="rmaReasonSelect") Lý do &amp; mô tả tình trạng *
+          .atelier-rma-field-stack
+            select#rmaReasonSelect.atelier-rma-select
+            .atelier-rma-field
+              .atelier-rma-textarea-head
+                label.atelier-rma-field-label(for="rmaReasonDetail") Mô tả chi tiết *
+                span#rmaDetailCounter.atelier-rma-counter 0 / 1500
+              textarea#rmaReasonDetail.atelier-rma-textarea(rows="3", maxlength="1500", required, placeholder="Mô tả rõ tình trạng sản phẩm (ví dụ: chật size, muốn đổi sang 115cm hoặc khóa kéo bị kẹt từ lúc mở hộp)...", oninput="AtelierReturnModal.updateCounter(this.value)")
+
+        //- 04. Evidence Photos
+        section.atelier-rma-section
+          .atelier-rma-step-head
+            span.atelier-rma-step-num 04
+            label.atelier-rma-step-label Ảnh minh chứng (Tùy chọn, tối đa 4 ảnh)
+          .atelier-rma-upload-row
+            label.atelier-rma-upload-btn(for="rmaEvidenceInput")
+              i(data-lucide="camera", style="width: 15px; height: 15px; color: #A17A36;")
+              span Chọn ảnh chụp sản phẩm
+            input#rmaEvidenceInput(type="file", accept="image/jpeg,image/png,image/webp,image/gif", multiple, style="display: none;", onchange="AtelierReturnModal.handleFilesSelected(this)")
+            span.atelier-rma-upload-hint Hỗ trợ JPG, PNG, WEBP (tối đa 5MB/ảnh)
+          #rmaEvidencePreview.atelier-rma-preview-list
+
+      footer.atelier-rma-footer
+        button.atelier-rma-btn-secondary(type="button", onclick="AtelierReturnModal.close()") Đóng
+        button#rmaSubmitBtn.atelier-rma-btn-primary(type="submit")
+          i(data-lucide="send", style="width: 15px; height: 15px; color: #E2C78E;")
+          span Gửi Yêu Cầu Đổi Trả / Bảo Hành
+
+style.
+  .atelier-rma-dialog {
+    background: #FFFFFF;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 740px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(17, 17, 17, 0.22);
+    border: 1px solid #E5E7EB;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+    color: #111111;
+  }
+  .atelier-rma-header {
+    padding: 20px 26px 16px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #ECEAE4;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .atelier-rma-header-main {
+    min-width: 0;
+  }
+  .atelier-rma-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8A692C;
+    margin-bottom: 4px;
+  }
+  .atelier-rma-order-tag {
+    background: #F6F3EC;
+    color: #111111;
+    border: 1px solid #E2D9C5;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .atelier-rma-title {
+    margin: 0;
+    font-family: var(--font-editorial, 'Playfair Display', Georgia, serif);
+    font-size: 1.42rem;
+    font-weight: 700;
+    color: #111111;
+    line-height: 1.25;
+  }
+  .atelier-rma-subpolicy {
+    margin: 4px 0 0;
+    font-size: 0.78rem;
+    color: #64748B;
+    line-height: 1.4;
+  }
+  .atelier-rma-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid #E5E7EB;
+    background: #FFFFFF;
+    color: #475569;
+    font-size: 1.2rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .atelier-rma-close:hover {
+    background: #F4F3EF;
+    color: #111111;
+    border-color: #CBD5E1;
+  }
+  #rmaModalForm {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .atelier-rma-body {
+    padding: 20px 26px 26px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .atelier-rma-notice {
+    padding: 10px 14px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .atelier-rma-blocked-banner {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #F6F3EC;
+    border: 1px solid #DED4BE;
+    border-left: 3px solid #A17A36;
+    color: #4A3815;
+    font-size: 0.81rem;
+    line-height: 1.5;
+  }
+  .atelier-rma-error {
+    padding: 11px 14px;
+    border-radius: 9px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #B91C1C;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .atelier-rma-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .atelier-rma-step-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .atelier-rma-step-num {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #8A692C;
+    background: #F6F3EC;
+    border: 1px solid #E7DEC8;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+  .atelier-rma-step-label {
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #111111;
+    margin: 0;
+  }
+  .atelier-rma-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .atelier-rma-type-card,
+  .atelier-rma-pref-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1.5px solid #E5E7EB;
+    background: #FFFFFF;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .atelier-rma-type-card input[type="radio"],
+  .atelier-rma-pref-card input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .atelier-rma-type-card:hover,
+  .atelier-rma-pref-card:hover {
+    border-color: #9CA3AF;
+  }
+  .atelier-rma-type-card.is-active,
+  .atelier-rma-pref-card.is-active {
+    border-color: #111111;
+    background: #FAFAF8;
+    box-shadow: 0 1px 0 0 #111111;
+  }
+  .atelier-rma-type-top,
+  .atelier-rma-pref-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: #111111;
+  }
+  .atelier-rma-radio-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    border: 1.5px solid #94A3B8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: #FFFFFF;
+  }
+  .atelier-rma-type-card.is-active .atelier-rma-radio-dot,
+  .atelier-rma-pref-card.is-active .atelier-rma-radio-dot {
+    border-color: #111111;
+    border-width: 5px;
+  }
+  .atelier-rma-type-desc,
+  .atelier-rma-pref-sub {
+    font-size: 0.74rem;
+    color: #64748B;
+    padding-left: 23px;
+    line-height: 1.38;
+  }
+  .atelier-rma-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .atelier-rma-refund-panel {
+    background: #FAFAF8;
+    border: 1px solid #E5E4DE;
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .atelier-rma-refund-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #EAE8E1;
+  }
+  .atelier-rma-refund-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #111111;
+    letter-spacing: 0.02em;
+  }
+  .atelier-rma-refund-breakdown {
+    font-size: 0.77rem;
+    color: #64748B;
+    margin-top: 3px;
+    line-height: 1.45;
+  }
+  .atelier-rma-refund-amount-wrap {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .atelier-rma-refund-amount-label {
+    display: block;
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748B;
+  }
+  .atelier-rma-refund-amount {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #8A692C;
+    font-variant-numeric: tabular-nums;
+  }
+  .atelier-rma-pref-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .atelier-rma-pref-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .atelier-rma-bank-hint {
+    font-size: 0.76rem;
+    color: #475569;
+    line-height: 1.45;
+  }
+  .atelier-rma-bank-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .atelier-rma-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .atelier-rma-field-full {
+    grid-column: 1 / -1;
+  }
+  .atelier-rma-field-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #334155;
+    margin: 0;
+  }
+  .atelier-rma-input,
+  .atelier-rma-select,
+  .atelier-rma-textarea {
+    width: 100%;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #111111;
+    font-size: 0.85rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .atelier-rma-input,
+  .atelier-rma-select {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .atelier-rma-textarea {
+    padding: 10px 12px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .atelier-rma-input:focus,
+  .atelier-rma-select:focus,
+  .atelier-rma-textarea:focus {
+    border-color: #111111;
+    box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08);
+    outline: none;
+  }
+  .atelier-rma-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.02em;
+  }
+  .atelier-rma-upper {
+    text-transform: uppercase;
+  }
+  .atelier-bank-picker {
+    position: relative;
+  }
+  .atelier-bank-input {
+    padding-right: 38px;
+  }
+  .atelier-bank-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .atelier-bank-toggle:hover {
+    background: #F1F5F9;
+    color: #111111;
+  }
+  .atelier-bank-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 270px;
+    overflow-y: auto;
+    z-index: 60;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+    padding: 8px;
+  }
+  .atelier-bank-chips-wrap {
+    padding: 4px 4px 8px;
+    border-bottom: 1px solid #F1F5F9;
+    margin-bottom: 6px;
+  }
+  .atelier-bank-chips-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #8A692C;
+    margin-bottom: 6px;
+  }
+  .atelier-bank-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .atelier-bank-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid #E5E7EB;
+    background: #FAFAF8;
+    color: #111111;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+  .atelier-bank-chip:hover {
+    border-color: #111111;
+    background: #F3F0E8;
+  }
+  .atelier-bank-group-label {
+    padding: 6px 8px 4px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748B;
+  }
+  .atelier-bank-option {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+  .atelier-bank-option:hover,
+  .atelier-bank-option.is-highlighted {
+    background: #F6F3EC;
+  }
+  .atelier-bank-option-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .atelier-bank-option-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #111111;
+  }
+  .atelier-bank-option-full {
+    font-size: 0.72rem;
+    color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .atelier-bank-code-badge {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid #E5E7EB;
+    background: #FFFFFF;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #475569;
+  }
+  .atelier-bank-empty {
+    padding: 12px 10px;
+    font-size: 0.78rem;
+    color: #64748B;
+    text-align: center;
+  }
+  .atelier-rma-field-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .atelier-rma-textarea-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .atelier-rma-counter {
+    font-size: 0.72rem;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+  }
+  .atelier-rma-upload-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .atelier-rma-upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    background: #FAFAF8;
+    border: 1px dashed #9CA3AF;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #111111;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .atelier-rma-upload-btn:hover {
+    border-color: #111111;
+    background: #F4F2EC;
+  }
+  .atelier-rma-upload-hint {
+    font-size: 0.74rem;
+    color: #64748B;
+  }
+  .atelier-rma-preview-list {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .atelier-rma-footer {
+    padding: 14px 26px;
+    background: #FAFAF8;
+    border-top: 1px solid #ECEAE4;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .atelier-rma-btn-secondary {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid #D1D5DB;
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .atelier-rma-btn-secondary:hover {
+    background: #F8FAFC;
+    color: #111111;
+  }
+  .atelier-rma-btn-primary {
+    padding: 10px 22px;
+    border-radius: 8px;
+    border: none;
+    background: #111111;
+    color: #FFFFFF;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .atelier-rma-btn-primary:hover:not(:disabled) {
+    background: #27272A;
+  }
+  .atelier-rma-btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  @media (max-width: 640px) {
+    .atelier-rma-type-grid,
+    .atelier-rma-pref-grid,
+    .atelier-rma-bank-grid {
+      grid-template-columns: 1fr;
+    }
+    .atelier-rma-header,
+    .atelier-rma-body,
+    .atelier-rma-footer {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+  }

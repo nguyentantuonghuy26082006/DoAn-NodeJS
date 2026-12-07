@@ -40,9 +40,23 @@ block content
         h3(style="font-size: 1.25rem; font-weight: 800; margin-bottom: 20px;") Tóm Tắt Đơn Hàng
 
         // Coupon Box
-        .coupon-box(style="margin-bottom: 20px; display: flex; gap: 8px;")
-          input#coupon-input.form-control(type="text", placeholder="Mã giảm giá (ví dụ: ATELIER10)", style="text-transform: uppercase;")
-          button.btn.btn-secondary(type="button", onclick="applyCoupon()") Áp dụng
+        .coupon-box(style="margin-bottom: 8px; display: flex; gap: 8px;")
+          input#coupon-input.form-control(type="text", placeholder="Mã giảm giá (ví dụ: ATELIER100)", style="text-transform: uppercase;")
+          button#coupon-btn.btn.btn-secondary(type="button", onclick="applyCoupon()") Áp dụng
+
+        #applied-voucher-badge(style="display: none; align-items: center; justify-content: space-between; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 7px 12px; margin-bottom: 12px; font-size: 0.8125rem; color: #065F46;")
+          span
+            i(data-lucide="tag", style="width: 14px; height: 14px; display: inline-block; vertical-align: middle; margin-right: 4px;")
+            strong#badge-code ATELIER100
+            | : -<span id="badge-discount">100.000</span>₫
+          button(type="button", onclick="removeCoupon()", style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 0.75rem; text-decoration: underline; padding: 0;") Bỏ mã
+
+        //- Available Vouchers Suggestion List
+        #cart-available-vouchers(style="display: none; margin-bottom: 16px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 5px;")
+            i(data-lucide="ticket", style="width: 13px; height: 13px; color: var(--accent-gold);")
+            | Mã Ưu Đãi Hiện Có (Bấm để chọn nhanh):
+          #cart-vouchers-list(style="display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow-y: auto;")
 
         .summary-row
           span Tạm tính:
@@ -51,7 +65,7 @@ block content
           span Phí vận chuyển:
           span#summary-shipping(style="font-weight: 700; color: var(--accent-emerald);") Miễn phí
         .summary-row#discount-row(style="display: none; color: var(--accent-coral);")
-          span Giảm giá voucher:
+          span Giảm giá voucher (<span id="summary-voucher-name"></span>):
           span#summary-discount -0đ
         .summary-row.total
           span Tổng thanh toán:
@@ -66,7 +80,28 @@ block content
           | Bảo mật thông tin thanh toán tuyệt đối 100%
 
   script.
-    let appliedDiscount = 0;
+    const CURRENT_USER_EMAIL = '#{currentUser ? currentUser.email : ""}';
+
+    function getCartVoucherKey() {
+      return typeof getVoucherStorageKey === 'function' ? getVoucherStorageKey() : 'atelier_voucher_guest';
+    }
+
+    function getAppliedVoucher() {
+      try {
+        return JSON.parse(localStorage.getItem(getCartVoucherKey()) || 'null');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setAppliedVoucher(voucher) {
+      const k = getCartVoucherKey();
+      if (!voucher) {
+        localStorage.removeItem(k);
+      } else {
+        localStorage.setItem(k, JSON.stringify(voucher));
+      }
+    }
 
     function renderCartTable() {
       const cart = getCart();
@@ -99,10 +134,10 @@ block content
         tr.innerHTML = `
           <td>
             <div class="cart-item-info">
-              <img class="cart-item-thumb" src="${item.image}" alt="${item.name}">
+              <img class="cart-item-thumb" src="${item.image || '/images/placeholder-accessory.svg'}" alt="${item.name}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';">
               <div>
                 <a href="#" style="font-weight: 700; font-size: 0.9375rem; display: block; margin-bottom: 4px;">${item.name}</a>
-                <span style="font-size: 0.8125rem; color: var(--text-muted);">Phân loại: ${item.color || 'Tiêu chuẩn'}</span>
+                <span style="font-size: 0.8125rem; color: var(--text-muted);">Phân loại: ${item.color || 'Tiêu chuẩn'}${item.size ? ` &bull; <strong style="color: #B45309;">Size ${item.size}</strong>` : ''}</span>
               </div>
             </div>
           </td>
@@ -146,36 +181,80 @@ block content
         summaryShipping.textContent = new Intl.NumberFormat('vi-VN').format(shippingFee) + 'đ';
       }
 
-      const total = Math.max(0, subtotal + shippingFee - appliedDiscount);
+      // Check applied voucher from localStorage
+      let appliedVoucher = getAppliedVoucher();
+      let discountAmount = 0;
+      const discountRow = document.getElementById('discount-row');
+      const summaryDiscount = document.getElementById('summary-discount');
+      const summaryVoucherName = document.getElementById('summary-voucher-name');
+      const voucherBadge = document.getElementById('applied-voucher-badge');
+      const badgeCode = document.getElementById('badge-code');
+      const badgeDiscount = document.getElementById('badge-discount');
+
+      if (appliedVoucher && appliedVoucher.code) {
+        // If subtotal no longer satisfies minOrder
+        if (appliedVoucher.minOrder && subtotal < appliedVoucher.minOrder) {
+          const reqMin = appliedVoucher.minOrder;
+          setAppliedVoucher(null);
+          appliedVoucher = null;
+          showToast(`Đơn hàng dưới ${new Intl.NumberFormat('vi-VN').format(reqMin)}₫, mã giảm giá đã tự động hủy.`, 'info');
+        } else {
+          // Re-calculate dynamic discount for both percent (with optional maxDiscount) and fixed vouchers
+          if (appliedVoucher.type === 'percent' && Number(appliedVoucher.value) > 0) {
+            let calc = Math.round((subtotal * Number(appliedVoucher.value)) / 100);
+            if (Number(appliedVoucher.maxDiscount) > 0) {
+              calc = Math.min(calc, Number(appliedVoucher.maxDiscount));
+            }
+            appliedVoucher.discount = Math.min(subtotal, calc);
+            setAppliedVoucher(appliedVoucher);
+          } else if (appliedVoucher.type === 'fixed' && Number(appliedVoucher.value) > 0) {
+            appliedVoucher.discount = Math.min(subtotal, Number(appliedVoucher.value));
+            setAppliedVoucher(appliedVoucher);
+          } else if (appliedVoucher.code === 'ATELIER10') {
+            appliedVoucher.discount = Math.min(subtotal, Math.min(150000, Math.round(subtotal * 0.1)));
+            setAppliedVoucher(appliedVoucher);
+          }
+          discountAmount = appliedVoucher.discount || 0;
+        }
+      }
+
+      if (appliedVoucher && discountAmount > 0) {
+        discountRow.style.display = 'flex';
+        summaryVoucherName.textContent = appliedVoucher.code;
+        summaryDiscount.textContent = '-' + new Intl.NumberFormat('vi-VN').format(discountAmount) + 'đ';
+
+        if (voucherBadge) {
+          voucherBadge.style.display = 'flex';
+          badgeCode.textContent = appliedVoucher.code;
+          badgeDiscount.textContent = new Intl.NumberFormat('vi-VN').format(discountAmount);
+        }
+      } else {
+        discountRow.style.display = 'none';
+        if (voucherBadge) voucherBadge.style.display = 'none';
+      }
+
+      const total = Math.max(0, subtotal + shippingFee - discountAmount);
       summaryTotal.textContent = new Intl.NumberFormat('vi-VN').format(total) + 'đ';
 
       lucide.createIcons();
     }
 
-    function changeQty(index, delta) {
-      const cart = getCart();
-      if (!cart[index]) return;
-      let qty = parseInt(cart[index].quantity, 10) || 1;
-      qty += delta;
-      if (qty <= 0) {
-        cart.splice(index, 1);
-      } else {
-        cart[index].quantity = qty;
+    async function changeQty(index, delta) {
+      await updateCartItemQty(index, delta);
+      renderCartTable();
+    }
+
+    async function removeItem(index) {
+      const res = await removeCartItem(index);
+      renderCartTable();
+      if (!res || res.ok !== false) {
+        showToast('Đã xóa sản phẩm khỏi giỏ hàng', 'info');
       }
-      saveCart(cart);
-      renderCartTable();
     }
 
-    function removeItem(index) {
-      const cart = getCart();
-      cart.splice(index, 1);
-      saveCart(cart);
-      renderCartTable();
-      showToast('Đã xóa sản phẩm khỏi giỏ hàng', 'info');
-    }
-
-    function applyCoupon() {
-      const code = document.getElementById('coupon-input').value.trim().toUpperCase();
+    async function applyCoupon() {
+      const codeInput = document.getElementById('coupon-input');
+      const code = codeInput.value.trim().toUpperCase();
       const cart = getCart();
       const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
@@ -184,31 +263,177 @@ block content
         return;
       }
 
-      if (code === 'ATELIER100') {
-        if (subtotal < 399000) {
-          showToast('Voucher ATELIER100 chỉ áp dụng cho đơn hàng từ 399.000đ trở lên!', 'error');
-          return;
+      const btn = document.getElementById('coupon-btn');
+      btn.disabled = true;
+      btn.textContent = 'Kiểm tra...';
+
+      try {
+        const res = await fetch('/api/orders/verify-voucher', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            subtotal,
+            email: CURRENT_USER_EMAIL || ''
+          })
+        });
+
+        const data = await res.json();
+        if (data.success && data.valid) {
+          setAppliedVoucher({
+            code: data.code,
+            name: data.name,
+            type: data.type,
+            value: data.value,
+            maxDiscount: data.maxDiscount || 0,
+            discount: data.discount,
+            minOrder: data.minOrder,
+            targetAudience: data.targetAudience || 'all',
+            requiresEmail: !!data.requiresEmail
+          });
+          showToast(data.message, 'success');
+          renderCartTable();
+        } else {
+          showToast(data.message || 'Mã giảm giá không hợp lệ', 'error');
+          loadAvailableVouchers();
         }
-        appliedDiscount = 100000;
-        document.getElementById('discount-row').style.display = 'flex';
-        document.getElementById('summary-discount').textContent = '-100.000đ';
-        showToast('Áp dụng voucher thành viên mới 100.000đ thành công!', 'success');
-        renderCartTable();
-      } else if (code === 'ATELIER10') {
-        if (subtotal < 299000) {
-          showToast('Mã ATELIER10 chỉ áp dụng cho đơn hàng từ 299.000đ trở lên!', 'error');
-          return;
-        }
-        appliedDiscount = Math.round(subtotal * 0.1);
-        document.getElementById('discount-row').style.display = 'flex';
-        document.getElementById('summary-discount').textContent = '-' + new Intl.NumberFormat('vi-VN').format(appliedDiscount) + 'đ';
-        showToast('Áp dụng mã giảm giá 10% thành công!', 'success');
-        renderCartTable();
-      } else {
-        showToast('Mã giảm giá không hợp lệ hoặc đã hết hạn!', 'error');
+      } catch (err) {
+        showToast('Lỗi kết nối kiểm tra mã giảm giá', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Áp dụng';
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function removeCoupon() {
+      setAppliedVoucher(null);
+      const input = document.getElementById('coupon-input');
+      if (input) input.value = '';
+      showToast('Đã hủy áp dụng mã giảm giá', 'info');
       renderCartTable();
+    }
+
+    async function loadAvailableVouchers() {
+      try {
+        const res = await fetch('/api/vouchers/available', { cache: 'no-store' });
+        const result = await res.json();
+        const box = document.getElementById('cart-available-vouchers');
+        const list = document.getElementById('cart-vouchers-list');
+        if (!box || !list) return;
+
+        if (!result.success || !Array.isArray(result.data) || result.data.length === 0) {
+          list.innerHTML = '';
+          box.style.display = 'none';
+          return;
+        }
+
+        const fmt = n => new Intl.NumberFormat('vi-VN').format(n);
+        list.innerHTML = result.data.map(v => {
+          const valLabel = v.type === 'percent'
+            ? `Giảm ${v.value}%${v.maxDiscount > 0 ? ` (tối đa ${fmt(v.maxDiscount)}₫)` : ''}`
+            : `Giảm ${fmt(v.value)}₫`;
+          const minLabel = v.minOrderValue > 0 ? `Đơn từ ${fmt(v.minOrderValue)}₫` : 'Mọi đơn hàng';
+          const limitLabel = v.perUserLimit > 0
+            ? (v.perUserLimit === 1 ? '1 lượt/khách' : `Còn ${v.remainingUserUses}/${v.perUserLimit} lượt`)
+            : '';
+          const audTag = v.targetAudience === 'subscriber'
+            ? '<span style="background:#FEF3C7;color:#92400E;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">VIP Mail</span>'
+            : (v.targetAudience === 'logged_in'
+              ? '<span style="background:#EEF2FF;color:#4338CA;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">Thành viên</span>'
+              : '');
+          const limitTag = limitLabel
+            ? `<span style="background:#F1F5F9;color:#475569;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:600;">${limitLabel}</span>`
+            : '';
+          const actionText = v.requiresLogin ? 'Đăng nhập để dùng' : 'Dùng ngay';
+
+          return `
+            <div onclick="pickCartVoucher('${v.code}', ${Boolean(v.requiresLogin)})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#0F172A';this.style.background='#F1F5F9';" onmouseout="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-family:monospace;font-size:0.8rem;color:#0F172A;">${v.code}</strong>
+                  ${audTag}
+                  ${limitTag}
+                </div>
+                <div style="font-size:0.72rem;color:#475569;">${valLabel} &bull; ${minLabel}</div>
+              </div>
+              <span style="font-size:0.72rem;font-weight:700;color:${v.requiresLogin ? '#64748B' : '#2563EB'};white-space:nowrap;">${actionText}</span>
+            </div>
+          `;
+        }).join('');
+
+        box.style.display = 'block';
+        if (window.lucide) lucide.createIcons();
+      } catch (e) {}
+    }
+
+    async function verifyStoredCartVoucher() {
+      const applied = getAppliedVoucher();
+      if (!applied || !applied.code) return;
+      const cart = getCart();
+      if (!cart || cart.length === 0) return;
+
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      try {
+        const res = await fetch('/api/orders/verify-voucher', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: applied.code,
+            subtotal,
+            email: CURRENT_USER_EMAIL || ''
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.valid) {
+          setAppliedVoucher({
+            code: data.code,
+            name: data.name,
+            type: data.type,
+            value: data.value,
+            maxDiscount: data.maxDiscount || 0,
+            discount: data.discount,
+            minOrder: data.minOrder,
+            targetAudience: data.targetAudience || 'all',
+            requiresEmail: !!data.requiresEmail
+          });
+          renderCartTable();
+        } else {
+          setAppliedVoucher(null);
+          const input = document.getElementById('coupon-input');
+          if (input && input.value.trim().toUpperCase() === applied.code) {
+            input.value = '';
+          }
+          renderCartTable();
+          loadAvailableVouchers();
+          if (data.message) showToast(data.message, 'info');
+        }
+      } catch (e) {}
+    }
+
+    function pickCartVoucher(code, requiresLogin = false) {
+      if (requiresLogin) {
+        window.location.href = '/login?redirect=/cart';
+        return;
+      }
+      const input = document.getElementById('coupon-input');
+      if (input) {
+        input.value = code;
+        applyCoupon();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof refreshCartFromServer === 'function') await refreshCartFromServer();
+      renderCartTable();
+      loadAvailableVouchers();
+      verifyStoredCartVoucher();
+    });
+
+    window.addEventListener('pageshow', async (e) => {
+      if (e.persisted) {
+        if (typeof refreshCartFromServer === 'function') await refreshCartFromServer();
+        renderCartTable();
+        loadAvailableVouchers();
+        verifyStoredCartVoucher();
+      }
     });

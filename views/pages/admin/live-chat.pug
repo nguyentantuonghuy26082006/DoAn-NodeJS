@@ -1,0 +1,1241 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    //- Admin Sidebar
+    include ../../partials/admin-sidebar
+
+    //- Main Content Area
+    main.admin-content(style="padding: 28px 36px 50px; min-width: 0; background: #F8FAFC;")
+      //- Header
+      .admin-page-header(style="margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Chat Trực Tuyến (CSKH)
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="messages-square", style="width: 26px; height: 26px; color: #C5A059;")
+            | Trung Tâm Chat Trực Tuyến Với Khách Hàng
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 6px 0 0;")
+            | Tiếp nhận, phân công, chuyển giao và nhắn tin 2 chiều thời gian thực với cả Thành viên lẫn Khách vãng lai.
+        div(style="display: flex; align-items: center; gap: 10px;")
+          span#liveChatSyncPill(style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 0.76rem; font-weight: 700;")
+            span#liveChatSyncDot(style="width: 7px; height: 7px; border-radius: 50%; background: #10B981;")
+            span#liveChatSyncText Sẵn sàng đồng bộ mỗi 2.5s
+          button.btn.btn-sm(type="button", onclick="reloadLiveChatList(true)", style="background: #FFF; border: 1px solid #CBD5E1; color: #334155; font-weight: 700; font-size: 0.8rem; padding: 7px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+            i(data-lucide="refresh-cw", style="width: 14px; height: 14px;")
+            | Làm mới
+
+      //- 5 KPI Metric Cards
+      - const _st = liveChatStats || {}
+      .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 22px;")
+        .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px; border-left: 4px solid #0F172A;")
+          .kpi-label(style="font-size: 0.74rem; color: #64748B; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;") Tổng Hội Thoại
+          .kpi-value#lcKpiTotal(style="font-size: 1.45rem; font-weight: 800; color: #0F172A;")= _st.total || 0
+          .kpi-sub#lcKpiMix(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;")= `${_st.registeredCount || 0} thành viên • ${_st.guestCount || 0} khách vãng lai`
+
+        .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px; border-left: 4px solid #F59E0B;")
+          .kpi-label(style="font-size: 0.74rem; color: #B45309; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;") Chờ Tiếp Nhận
+          .kpi-value#lcKpiPending(style="font-size: 1.45rem; font-weight: 800; color: #B45309;")= _st.pending || 0
+          .kpi-sub(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;") Khách đang chờ phản hồi đầu tiên
+
+        .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px; border-left: 4px solid #10B981;")
+          .kpi-label(style="font-size: 0.74rem; color: #047857; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;") Đang Hỗ Trợ
+          .kpi-value#lcKpiOpen(style="font-size: 1.45rem; font-weight: 800; color: #047857;")= _st.open || 0
+          .kpi-sub(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;") Đã có nhân sự phụ trách
+
+        .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px; border-left: 4px solid #E11D48;")
+          .kpi-label(style="font-size: 0.74rem; color: #BE123C; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;") Tin Chưa Đọc
+          .kpi-value#lcKpiUnread(style="font-size: 1.45rem; font-weight: 800; color: #BE123C;")= _st.totalUnreadMessages || 0
+          .kpi-sub#lcKpiUnreadConv(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;")= `Từ ${_st.unreadConversations || 0} cuộc trò chuyện`
+
+        .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px; border-left: 4px solid #64748B;")
+          .kpi-label(style="font-size: 0.74rem; color: #475569; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;") Đã Đóng / Khóa
+          .kpi-value#lcKpiClosed(style="font-size: 1.45rem; font-weight: 800; color: #334155;")= (_st.closed || 0) + (_st.locked || 0)
+          .kpi-sub#lcKpiClosedSub(style="font-size: 0.72rem; color: #64748B; margin-top: 2px;")= `${_st.closed || 0} hoàn tất • ${_st.locked || 0} đã khóa hẳn`
+
+      //- 2-Pane Split Inbox Workspace
+      .live-chat-workspace(style="display: grid; grid-template-columns: 360px 1fr; gap: 18px; height: calc(100vh - 295px); min-height: 540px;")
+        //- LEFT PANE: Filter + Conversation List + Pagination
+        aside.admin-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 2px 6px rgba(15,23,42,0.04);")
+          div(style="padding: 14px; border-bottom: 1px solid #E2E8F0; display: flex; flex-direction: column; gap: 10px;")
+            div(style="position: relative;")
+              i(data-lucide="search", style="position: absolute; left: 11px; top: 10px; width: 15px; height: 15px; color: #94A3B8;")
+              input#lcSearchInput(
+                type="text",
+                placeholder="Tìm tên khách, SĐT, email, nội dung...",
+                oninput="onFilterChanged()",
+                style="width: 100%; height: 36px; padding: 0 12px 0 34px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; font-size: 0.82rem; outline: none;"
+              )
+            div(style="display: flex; gap: 6px; flex-wrap: wrap;")
+              button.lc-filter-btn.is-active(type="button", data-status="all", onclick="setStatusFilter('all')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #0F172A; background: #0F172A; color: #FFF; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Tất cả
+              button.lc-filter-btn(type="button", data-status="pending", onclick="setStatusFilter('pending')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Chờ
+              button.lc-filter-btn(type="button", data-status="open", onclick="setStatusFilter('open')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Đang mở
+              button.lc-filter-btn(type="button", data-status="unread", onclick="setStatusFilter('unread')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Chưa đọc
+              button.lc-filter-btn(type="button", data-status="closed", onclick="setStatusFilter('closed')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Đã đóng
+              button.lc-filter-btn(type="button", data-status="locked", onclick="setStatusFilter('locked')", style="padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-size: 0.72rem; font-weight: 700; cursor: pointer;") Đã khóa
+            select#lcCustomerTypeFilter(onchange="onFilterChanged()", style="height: 33px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; font-size: 0.78rem; color: #334155; padding: 0 10px; font-weight: 600;")
+              option(value="all") Tất cả đối tượng khách
+              option(value="registered") Thành viên có tài khoản
+              option(value="guest") Khách vãng lai (chưa đăng nhập)
+
+          #lcConversationList(style="flex: 1; overflow-y: auto; padding: 8px;")
+            if conversations && conversations.length
+              each c in conversations
+                .lc-conv-item(data-id=c.id, onclick=`selectConversation('${c.id}')`, style="padding: 12px; border-radius: 10px; border: 1px solid #F1F5F9; margin-bottom: 6px; cursor: pointer; background: #FFF; transition: all 0.15s;")
+                  div(style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px;")
+                    strong(style="font-size: 0.85rem; color: #0F172A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;")= c.customerName
+                    if c.unreadByAdmin > 0
+                      span(style="background: #E11D48; color: #FFF; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px;")= c.unreadByAdmin
+                  div(style="font-size: 0.76rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;")= c.lastMessageText || 'Bắt đầu hội thoại'
+            else
+              div(style="padding: 48px 16px; text-align: center; color: #94A3B8; font-size: 0.84rem;")
+                | Chưa có cuộc trò chuyện trực tuyến nào.
+
+          #lcListFooter(style="padding: 9px 12px; border-top: 1px solid #E2E8F0; background: #F8FAFC; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;")
+            span#lcListCountText(style="font-size: 0.72rem; color: #64748B; font-weight: 600;")
+              = `Hiển thị ${conversations ? conversations.length : 0} / ${(liveChatPagination && liveChatPagination.totalItems) || (conversations ? conversations.length : 0)}`
+            button#lcBtnLoadMoreConvs(type="button", onclick="loadMoreConversations()", style="display: none; padding: 4px 10px; border-radius: 7px; border: 1px solid #CBD5E1; background: #FFF; color: #0F172A; font-size: 0.72rem; font-weight: 700; cursor: pointer;")
+              | Tải thêm hội thoại cũ
+
+        //- RIGHT PANE: Active Conversation Thread
+        section.admin-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 2px 6px rgba(15,23,42,0.04);")
+          #lcEmptyThread(style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94A3B8; padding: 32px; text-align: center;")
+            i(data-lucide="message-circle-more", style="width: 48px; height: 48px; color: #CBD5E1; margin-bottom: 12px;")
+            h3(style="margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #334155;") Chọn một cuộc trò chuyện để bắt đầu
+            p(style="margin: 0; font-size: 0.84rem; max-width: 380px;") Chọn khách hàng hoặc khách vãng lai ở danh sách bên trái để xem lịch sử nhắn tin, tiếp nhận xử lý và phản hồi trực tiếp. (Hệ thống không tự đánh dấu đã đọc trước khi bạn mở xem.)
+
+          #lcActiveThread(style="display: none; flex: 1; min-height: 0; flex-direction: column;")
+            //- Thread Header
+            #lcThreadHeader(style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0; background: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;")
+              div(style="min-width: 0;")
+                div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                  h3#lcDetailCustomerName(style="margin: 0; font-size: 1rem; font-weight: 800; color: #0F172A;") Khách hàng
+                  span#lcDetailTypeBadge(style="font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;")
+                  span#lcDetailStatusBadge(style="font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;")
+                div#lcDetailMetaRow(style="margin-top: 5px; font-size: 0.76rem; color: #64748B; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+              div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                button#lcBtnAssign.btn.btn-sm(type="button", onclick="assignActiveConversation()", style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; font-size: 0.78rem; padding: 6px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+                  i(data-lucide="user-check", style="width: 14px; height: 14px;")
+                  span#lcBtnAssignText Tiếp nhận
+                #lcTransferGroup(style="display: none; align-items: center; gap: 6px; flex-wrap: wrap;")
+                  select#lcTransferSelect(aria-label="Chọn nhân sự chuyển giao", style="height: 31px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #0F172A; font-size: 0.75rem; font-weight: 600; padding: 0 8px; max-width: 175px;")
+                  button#lcBtnTransfer.btn.btn-sm(type="button", onclick="transferActiveConversation()", style="background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; font-weight: 700; font-size: 0.75rem; padding: 5px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;")
+                    i(data-lucide="arrow-right-left", style="width: 13px; height: 13px;")
+                    span Chuyển giao
+                  button#lcBtnRelease.btn.btn-sm(type="button", onclick="releaseActiveConversation()", style="background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; font-weight: 700; font-size: 0.75rem; padding: 5px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;")
+                    i(data-lucide="undo-2", style="width: 13px; height: 13px;")
+                    span Trả hàng chờ
+                button#lcBtnToggleStatus.btn.btn-sm(type="button", onclick="toggleActiveStatus()", style="background: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; font-weight: 700; font-size: 0.78rem; padding: 6px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+                  i(data-lucide="check-circle-2", style="width: 14px; height: 14px;")
+                  span#lcBtnToggleStatusText Hoàn tất
+                if canLockConversation
+                  button#lcBtnLockToggle.btn.btn-sm(type="button", onclick="toggleLockConversation()", style="background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; font-weight: 700; font-size: 0.78rem; padding: 6px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+                    i#lcBtnLockIcon(data-lucide="lock", style="width: 14px; height: 14px;")
+                    span#lcBtnLockText Khóa hẳn
+                if canDeleteConversation
+                  button#lcBtnDelete.btn.btn-sm(type="button", onclick="deleteActiveConversation()", title="Xóa cuộc trò chuyện (Admin/Manager)", style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; font-weight: 700; font-size: 0.78rem; padding: 6px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;")
+                    i(data-lucide="trash-2", style="width: 14px; height: 14px;")
+
+            //- Ownership / Loading Banners
+            #lcOwnershipBanner(style="display: none; padding: 8px 18px; border-bottom: 1px solid #FED7AA; background: #FFF7ED; color: #9A3412; font-size: 0.77rem; font-weight: 600;")
+            #lcThreadLoadingBanner(style="display: none; padding: 7px 18px; border-bottom: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; font-size: 0.76rem; font-weight: 700;")
+              | Đang tải dữ liệu cuộc trò chuyện — các nút thao tác tạm khóa để tránh gửi nhầm khách...
+
+            //- Load Older Messages Bar
+            #lcLoadOlderMsgsWrap(style="display: none; padding: 8px 16px; border-bottom: 1px solid #E2E8F0; background: #F8FAFC; justify-content: center;")
+              button#lcLoadOlderMsgsBtn(type="button", onclick="loadOlderMessages()", style="padding: 4px 14px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 0.74rem; font-weight: 700; cursor: pointer;")
+                | Tải thêm tin nhắn cũ hơn
+
+            //- Thread Messages
+            #lcMessagesContainer(style="flex: 1; overflow-y: auto; padding: 18px 20px; background: #F8FAFC; display: flex; flex-direction: column; gap: 12px;")
+
+            //- Quick Replies Strip
+            div(style="padding: 8px 16px; border-top: 1px solid #F1F5F9; background: #FFF; display: flex; gap: 6px; overflow-x: auto;")
+              button.lc-quick-chip(type="button", onclick="insertQuickReply('Dạ chào bạn, ATELIER đã tiếp nhận thông tin và đang kiểm tra hỗ trợ cho mình ngay ạ.')", style="flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.73rem; font-weight: 600; cursor: pointer;") Chào &amp; tiếp nhận
+              button.lc-quick-chip(type="button", onclick="insertQuickReply('Dạ bạn cho mình xin Mã đơn hàng hoặc SĐT đặt hàng để CSKH kiểm tra chi tiết cho bạn nhé.')", style="flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.73rem; font-weight: 600; cursor: pointer;") Xin mã đơn / SĐT
+              button.lc-quick-chip(type="button", onclick="insertQuickReply('Dạ mẫu này bên shop hiện vẫn còn sẵn hàng, bạn có thể đặt trực tiếp trên web hoặc nhắn địa chỉ để shop hỗ trợ lên đơn ạ.')", style="flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.73rem; font-weight: 600; cursor: pointer;") Báo còn hàng
+              button.lc-quick-chip(type="button", onclick="insertQuickReply('Cảm ơn bạn đã liên hệ ATELIER! Nếu cần hỗ trợ thêm bạn cứ nhắn tại đây nhé.')", style="flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.73rem; font-weight: 600; cursor: pointer;") Cảm ơn &amp; kết thúc
+
+            //- Reply Composer
+            form#lcReplyForm(onsubmit="sendAdminReply(event)", style="padding: 12px 16px; border-top: 1px solid #E2E8F0; background: #FFF; display: flex; gap: 10px; align-items: center;")
+              input#lcReplyInput(
+                type="text",
+                maxlength="1500",
+                placeholder="Nhập tin nhắn trả lời khách hàng (Enter để gửi)...",
+                autocomplete="off",
+                style="flex: 1; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #CBD5E1; background: #F8FAFC; font-size: 0.875rem; outline: none;"
+              )
+              button#lcReplySendBtn(type="submit", style="height: 40px; padding: 0 18px; border-radius: 10px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.84rem; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;")
+                i(data-lucide="send", style="width: 15px; height: 15px; color: #E5C178;")
+                span Gửi
+
+  style.
+    @media (max-width: 960px) {
+      .live-chat-workspace {
+        grid-template-columns: 1fr !important;
+        height: auto !important;
+      }
+      .live-chat-workspace aside {
+        max-height: 320px;
+      }
+      .live-chat-workspace section {
+        min-height: 480px;
+      }
+    }
+
+  - const _srcStaff = (currentStaff && (currentStaff.id || currentStaff.role)) ? currentStaff : (currentUser || {})
+  - const _resolvedStaffRole = String(_srcStaff.role || '')
+  - const _initialCurrentStaff = { id: String(_srcStaff.id || _srcStaff._id || ''), name: String(_srcStaff.name || ''), role: _resolvedStaffRole, isSupervisor: Boolean(_srcStaff.isSupervisor || _resolvedStaffRole === 'admin' || _resolvedStaffRole === 'manager') }
+  script.
+    let currentStaff = !{JSON.stringify(_initialCurrentStaff).replace(/</g, '\\u003c')};
+    let staffOptions = !{JSON.stringify(staffOptions || []).replace(/</g, '\\u003c')};
+    let currentFilterStatus = 'all';
+    let currentListLimit = 30;
+    let listPagination = !{JSON.stringify(liveChatPagination || { page: 1, limit: 30, totalItems: 0, totalPages: 1, hasMore: false }).replace(/</g, '\\u003c')};
+    let cachedList = !{JSON.stringify(conversations || []).replace(/</g, '\\u003c')};
+
+    let selectedConvId = null;
+    let activeConversation = null;
+    let lastMsgSig = '';
+
+    // P0: Per-conversation draft storage + request sequencing + AbortController + action locking
+    const draftsByConvId = new Map();
+    let detailFetchSeq = 0;
+    let detailAbortController = null;
+    let isSwitchingThread = false;
+    let pendingActionCount = 0;
+    let pendingReplyReqId = '';
+    let transferOptionsHtml = '';
+
+    // P1: Paginated messages in active thread
+    let loadedMessagesConvId = null;
+    let loadedMessages = [];
+    let loadedHasMoreMessages = false;
+    let loadedOldestMessageId = '';
+    let isLoadingOlderMessages = false;
+
+    // P2: Connection status tracking
+    let consecutiveSyncErrors = 0;
+
+    function makeReqId() {
+      return `adm_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false, hour: '2-digit', minute: '2-digit' }) +
+        ' ' +
+        d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' });
+    }
+
+    function statusMeta(st) {
+      if (st === 'pending') return { text: 'Chờ tiếp nhận', bg: '#FEF3C7', color: '#B45309' };
+      if (st === 'open') return { text: 'Đang hỗ trợ', bg: '#DCFCE7', color: '#15803D' };
+      if (st === 'locked') return { text: 'Đã khóa hẳn', bg: '#FEE2E2', color: '#B91C1C' };
+      return { text: 'Hoàn tất', bg: '#F1F5F9', color: '#475569' };
+    }
+
+    function syncCurrentStaffFromPayload(data) {
+      if (data && data.currentStaff && data.currentStaff.id) {
+        const r = String(data.currentStaff.role || '');
+        currentStaff = {
+          id: String(data.currentStaff.id),
+          name: String(data.currentStaff.name || ''),
+          role: r,
+          isSupervisor: Boolean(data.currentStaff.isSupervisor || r === 'admin' || r === 'manager')
+        };
+      }
+    }
+
+    function notifyError(msg) {
+      if (typeof showToast === 'function') {
+        showToast(msg, 'error');
+      } else {
+        alert(msg);
+      }
+    }
+
+    function setSyncPillState(state, messageText) {
+      const pill = document.getElementById('liveChatSyncPill');
+      const dot = document.getElementById('liveChatSyncDot');
+      const txt = document.getElementById('liveChatSyncText');
+      if (!pill || !dot || !txt) return;
+
+      if (state === 'offline') {
+        pill.style.background = '#FEF2F2';
+        pill.style.color = '#B91C1C';
+        pill.style.borderColor = '#FECACA';
+        dot.style.background = '#EF4444';
+      } else if (state === 'reconnecting') {
+        pill.style.background = '#FFFBEB';
+        pill.style.color = '#B45309';
+        pill.style.borderColor = '#FDE68A';
+        dot.style.background = '#F59E0B';
+      } else {
+        pill.style.background = '#ECFDF5';
+        pill.style.color = '#065F46';
+        pill.style.borderColor = '#A7F3D0';
+        dot.style.background = '#10B981';
+      }
+      txt.textContent = messageText;
+    }
+
+    function renderListFooter() {
+      const countEl = document.getElementById('lcListCountText');
+      const moreBtn = document.getElementById('lcBtnLoadMoreConvs');
+      const totalItems = Number(listPagination && listPagination.totalItems) || cachedList.length;
+      if (countEl) {
+        countEl.textContent = `Hiển thị ${cachedList.length} / ${totalItems}`;
+      }
+      if (moreBtn) {
+        moreBtn.style.display = listPagination && listPagination.hasMore ? 'inline-flex' : 'none';
+      }
+    }
+
+    function setStatusFilter(st) {
+      currentFilterStatus = st;
+      currentListLimit = 30;
+      document.querySelectorAll('.lc-filter-btn').forEach(btn => {
+        const active = btn.getAttribute('data-status') === st;
+        btn.style.background = active ? '#0F172A' : '#FFF';
+        btn.style.borderColor = active ? '#0F172A' : '#CBD5E1';
+        btn.style.color = active ? '#FFF' : '#475569';
+      });
+      reloadLiveChatList(false);
+    }
+
+    function onFilterChanged() {
+      currentListLimit = 30;
+      reloadLiveChatList(false);
+    }
+
+    function loadMoreConversations() {
+      currentListLimit += 30;
+      reloadLiveChatList(false);
+    }
+
+    function updateKpis(stats) {
+      if (!stats) return;
+      document.getElementById('lcKpiTotal').textContent = stats.total || 0;
+      document.getElementById('lcKpiMix').textContent = `${stats.registeredCount || 0} thành viên • ${stats.guestCount || 0} khách vãng lai`;
+      document.getElementById('lcKpiPending').textContent = stats.pending || 0;
+      document.getElementById('lcKpiOpen').textContent = stats.open || 0;
+      document.getElementById('lcKpiUnread').textContent = stats.totalUnreadMessages || 0;
+      document.getElementById('lcKpiUnreadConv').textContent = `Từ ${stats.unreadConversations || 0} cuộc trò chuyện`;
+      document.getElementById('lcKpiClosed').textContent = (stats.closed || 0) + (stats.locked || 0);
+      const closedSubEl = document.getElementById('lcKpiClosedSub');
+      if (closedSubEl) {
+        closedSubEl.textContent = `${stats.closed || 0} hoàn tất • ${stats.locked || 0} đã khóa hẳn`;
+      }
+      const sideBadge = document.getElementById('sidebarLiveChatBadge');
+      if (sideBadge) {
+        const unread = Number(stats.totalUnreadMessages) || 0;
+        const pending = Number(stats.pending) || 0;
+        const total = unread > 0 ? unread : pending;
+        if (total > 0) {
+          sideBadge.textContent = total > 99 ? '99+' : String(total);
+          sideBadge.style.background = unread > 0 ? '#E11D48' : '#D97706';
+          sideBadge.style.display = 'inline-flex';
+        } else {
+          sideBadge.style.display = 'none';
+        }
+      }
+    }
+
+    function renderConversationList(list) {
+      const container = document.getElementById('lcConversationList');
+      if (!container) return;
+      renderListFooter();
+      if (!Array.isArray(list) || list.length === 0) {
+        container.innerHTML = '<div style="padding: 48px 16px; text-align: center; color: #94A3B8; font-size: 0.84rem;">Không tìm thấy cuộc trò chuyện nào phù hợp.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(c => {
+        const isSelected = selectedConvId === c.id;
+        const sm = statusMeta(c.status);
+        const typePill = c.customerType === 'registered'
+          ? '<span style="background:#EFF6FF;color:#1D4ED8;padding:1px 6px;border-radius:4px;font-size:0.65rem;font-weight:700;">Thành viên</span>'
+          : '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-size:0.65rem;font-weight:700;">Khách vãng lai</span>';
+        const unreadPill = c.unreadByAdmin > 0
+          ? `<span style="background:#E11D48;color:#FFF;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">${c.unreadByAdmin}</span>`
+          : '';
+        const borderCol = isSelected ? '#0F172A' : (c.unreadByAdmin > 0 ? '#FECDD3' : '#F1F5F9');
+        const bgCol = isSelected ? '#F1F5F9' : (c.unreadByAdmin > 0 ? '#FFF1F2' : '#FFFFFF');
+        return `
+          <div class="lc-conv-item" data-id="${esc(c.id)}" onclick="selectConversation('${esc(c.id)}')" style="padding: 12px; border-radius: 10px; border: 1.5px solid ${borderCol}; background: ${bgCol}; margin-bottom: 6px; cursor: pointer;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong style="font-size:0.86rem;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.customerName)}</strong>
+              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                ${unreadPill}
+                <span style="font-size:0.68rem;color:#94A3B8;">${esc(fmtTime(c.lastMessageAt))}</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;">
+              ${typePill}
+              <span style="background:${sm.bg};color:${sm.color};padding:1px 6px;border-radius:4px;font-size:0.65rem;font-weight:700;">${sm.text}</span>
+              ${c.assignedStaffName ? `<span style="font-size:0.67rem;color:#475569;">• ${esc(c.assignedStaffName)}</span>` : ''}
+            </div>
+            <div style="font-size:0.76rem;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ${c.lastMessageSender === 'staff' ? '<strong style="color:#0F172A;">Shop:</strong> ' : ''}${esc(c.lastMessageText || '')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateTransferDropdown(conv) {
+      const sel = document.getElementById('lcTransferSelect');
+      if (!sel) return;
+      const currentOwnerId = conv && conv.assignedStaffId ? String(conv.assignedStaffId) : '';
+      const candidates = staffOptions.filter(s => s && String(s.id) !== currentOwnerId);
+      const optionsHtml = candidates.length === 0
+        ? '<option value="">Không có nhân sự khác</option>'
+        : '<option value="">-- Chọn nhân sự nhận --</option>' +
+          candidates.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.role)})</option>`).join('');
+      if (optionsHtml === transferOptionsHtml) return;
+
+      const selectedStaffId = sel.value;
+      sel.innerHTML = optionsHtml;
+      transferOptionsHtml = optionsHtml;
+      if (candidates.some(staff => String(staff.id) === selectedStaffId)) {
+        sel.value = selectedStaffId;
+      }
+    }
+
+    function updateThreadControlsState() {
+      const conv = activeConversation;
+      const isReady = Boolean(!isSwitchingThread && conv && conv.id === selectedConvId);
+      const isLocked = Boolean(conv && conv.status === 'locked');
+      const ownerId = String(conv && conv.assignedStaffId ? conv.assignedStaffId : '').trim();
+      const myStaffId = String(currentStaff && currentStaff.id ? currentStaff.id : '').trim();
+      const hasOwner = Boolean(ownerId);
+      const isOwner = Boolean(ownerId && myStaffId && ownerId === myStaffId);
+      const isSup = Boolean(
+        currentStaff &&
+        (currentStaff.isSupervisor || currentStaff.role === 'admin' || currentStaff.role === 'manager')
+      );
+      const isOwnedByOther = Boolean(hasOwner && !isOwner);
+      const canActAsOwner = isReady && !isLocked && (!isOwnedByOther || isSup);
+      const busyOrSwitching = !isReady || pendingActionCount > 0;
+
+      const loadingBanner = document.getElementById('lcThreadLoadingBanner');
+      if (loadingBanner) {
+        loadingBanner.style.display = isSwitchingThread ? 'block' : 'none';
+      }
+
+      const ownershipBanner = document.getElementById('lcOwnershipBanner');
+      if (ownershipBanner) {
+        if (isReady && !isLocked && isOwnedByOther) {
+          ownershipBanner.style.display = 'block';
+          if (isSup) {
+            ownershipBanner.style.background = '#EFF6FF';
+            ownershipBanner.style.borderBottomColor = '#BFDBFE';
+            ownershipBanner.style.color = '#1E40AF';
+            ownershipBanner.textContent = `Hội thoại đang do ${conv.assignedStaffName} phụ trách chính. Với quyền Quản lý/Admin, bạn có thể đồng hỗ trợ hoặc chuyển giao.`;
+          } else {
+            ownershipBanner.style.background = '#FFF7ED';
+            ownershipBanner.style.borderBottomColor = '#FED7AA';
+            ownershipBanner.style.color = '#9A3412';
+            ownershipBanner.textContent = `Hội thoại này đang do ${conv.assignedStaffName} phụ trách chính. Bạn chỉ có thể xem lịch sử, không thể tiếp nhận hoặc trả lời xen ngang.`;
+          }
+        } else {
+          ownershipBanner.style.display = 'none';
+        }
+      }
+
+      const btnAssign = document.getElementById('lcBtnAssign');
+      const btnAssignText = document.getElementById('lcBtnAssignText');
+      if (btnAssign) {
+        const showAssign = !isReady || (!isLocked && (!hasOwner || (isOwnedByOther && isSup)));
+        btnAssign.style.display = showAssign ? 'inline-flex' : 'none';
+        if (btnAssignText) {
+          btnAssignText.textContent = hasOwner && isOwnedByOther && isSup ? 'Tiếp nhận thay' : 'Tiếp nhận';
+        }
+        btnAssign.disabled = busyOrSwitching || !canActAsOwner;
+        btnAssign.style.opacity = btnAssign.disabled ? '0.5' : '1';
+      }
+
+      const transferGroup = document.getElementById('lcTransferGroup');
+      const transferSel = document.getElementById('lcTransferSelect');
+      const btnTransfer = document.getElementById('lcBtnTransfer');
+      const btnRelease = document.getElementById('lcBtnRelease');
+      if (transferGroup) {
+        const canTransfer = isReady && !isLocked && (isOwner || isSup);
+        transferGroup.style.display = canTransfer ? 'inline-flex' : 'none';
+        if (transferSel) transferSel.disabled = busyOrSwitching || !canTransfer;
+        if (btnTransfer) {
+          btnTransfer.disabled = busyOrSwitching || !canTransfer;
+          btnTransfer.style.opacity = btnTransfer.disabled ? '0.5' : '1';
+        }
+        if (btnRelease) {
+          btnRelease.style.display = hasOwner ? 'inline-flex' : 'none';
+          btnRelease.disabled = busyOrSwitching || !canTransfer || !hasOwner;
+          btnRelease.style.opacity = btnRelease.disabled ? '0.5' : '1';
+        }
+      }
+
+      const btnToggleStatus = document.getElementById('lcBtnToggleStatus');
+      if (btnToggleStatus) {
+        btnToggleStatus.style.display = !isReady || !isLocked ? 'inline-flex' : 'none';
+        btnToggleStatus.disabled = busyOrSwitching || !canActAsOwner;
+        btnToggleStatus.style.opacity = btnToggleStatus.disabled ? '0.5' : '1';
+      }
+
+      const btnLock = document.getElementById('lcBtnLockToggle');
+      if (btnLock) {
+        btnLock.disabled = busyOrSwitching;
+        btnLock.style.opacity = btnLock.disabled ? '0.5' : '1';
+      }
+
+      const btnDelete = document.getElementById('lcBtnDelete');
+      if (btnDelete) {
+        btnDelete.disabled = busyOrSwitching;
+        btnDelete.style.opacity = btnDelete.disabled ? '0.5' : '1';
+      }
+
+      const replyInp = document.getElementById('lcReplyInput');
+      const replyBtn = document.getElementById('lcReplySendBtn');
+      const canReply = isReady && !isLocked && (!isOwnedByOther || isSup);
+
+      if (replyInp) {
+        replyInp.disabled = !canReply || pendingActionCount > 0;
+        if (isSwitchingThread) {
+          replyInp.placeholder = 'Đang tải cuộc trò chuyện...';
+        } else if (isLocked) {
+          replyInp.value = '';
+          replyInp.placeholder = 'Hội thoại đang bị khóa hẳn — bấm "Mở khóa" để tiếp tục trao đổi...';
+        } else if (isReady && isOwnedByOther && !isSup) {
+          replyInp.placeholder = `Chỉ ${conv.assignedStaffName} đang phụ trách mới được trả lời...`;
+        } else {
+          replyInp.placeholder = 'Nhập tin nhắn trả lời khách hàng (Enter để gửi)...';
+        }
+      }
+      if (replyBtn) {
+        replyBtn.disabled = !canReply || pendingActionCount > 0;
+        replyBtn.style.opacity = replyBtn.disabled ? '0.5' : '1';
+      }
+      document.querySelectorAll('.lc-quick-chip').forEach(chip => {
+        chip.disabled = !canReply || pendingActionCount > 0;
+        chip.style.opacity = chip.disabled ? '0.45' : '1';
+        chip.style.cursor = chip.disabled ? 'not-allowed' : 'pointer';
+      });
+    }
+
+    function mergeActiveMessages(conv, { prependOlder = false } = {}) {
+      if (!conv) {
+        loadedMessagesConvId = null;
+        loadedMessages = [];
+        loadedHasMoreMessages = false;
+        loadedOldestMessageId = '';
+        return;
+      }
+      const incoming = Array.isArray(conv.messages) ? conv.messages : [];
+      if (loadedMessagesConvId !== conv.id) {
+        loadedMessagesConvId = conv.id;
+        loadedMessages = incoming.slice();
+        loadedHasMoreMessages = Boolean(conv.hasMoreMessages);
+        loadedOldestMessageId = conv.oldestMessageId || (loadedMessages[0]?.id || '');
+        return;
+      }
+      if (prependOlder) {
+        const seen = new Set(loadedMessages.map(m => m.id));
+        const older = incoming.filter(m => !seen.has(m.id));
+        loadedMessages = [...older, ...loadedMessages];
+        loadedHasMoreMessages = Boolean(conv.hasMoreMessages);
+        loadedOldestMessageId = conv.oldestMessageId || (loadedMessages[0]?.id || '');
+        return;
+      }
+      const byId = new Map(loadedMessages.map(m => [m.id, m]));
+      for (const m of incoming) byId.set(m.id, m);
+      loadedMessages = Array.from(byId.values()).sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+      if (loadedMessages.length <= incoming.length) {
+        loadedHasMoreMessages = Boolean(conv.hasMoreMessages);
+        loadedOldestMessageId = conv.oldestMessageId || (loadedMessages[0]?.id || '');
+      } else {
+        loadedOldestMessageId = loadedMessages[0]?.id || '';
+      }
+    }
+
+    function renderActiveThread(conv, { forceScroll = false, preserveScroll = false, restoreDraft = false } = {}) {
+      if (conv && selectedConvId && conv.id !== selectedConvId) return;
+
+      activeConversation = conv;
+      const emptyEl = document.getElementById('lcEmptyThread');
+      const activeEl = document.getElementById('lcActiveThread');
+      if (!conv) {
+        emptyEl.style.display = 'flex';
+        activeEl.style.display = 'none';
+        return;
+      }
+      emptyEl.style.display = 'none';
+      activeEl.style.display = 'flex';
+
+      document.getElementById('lcDetailCustomerName').textContent = conv.customerName;
+      const typeBadge = document.getElementById('lcDetailTypeBadge');
+      if (conv.customerType === 'registered') {
+        typeBadge.textContent = 'Tài khoản thành viên';
+        typeBadge.style.background = '#EFF6FF';
+        typeBadge.style.color = '#1D4ED8';
+      } else {
+        typeBadge.textContent = 'Khách vãng lai';
+        typeBadge.style.background = '#FEF3C7';
+        typeBadge.style.color = '#92400E';
+      }
+
+      const sm = statusMeta(conv.status);
+      const stBadge = document.getElementById('lcDetailStatusBadge');
+      stBadge.textContent = sm.text;
+      stBadge.style.background = sm.bg;
+      stBadge.style.color = sm.color;
+
+      const metaParts = [];
+      if (conv.customerPhone) metaParts.push(`<span>SĐT: <strong>${esc(conv.customerPhone)}</strong></span>`);
+      if (conv.customerEmail) metaParts.push(`<span>Email: <strong>${esc(conv.customerEmail)}</strong></span>`);
+      if (conv.customerMeta) {
+        metaParts.push(`<span>Hạng: <strong>${esc(conv.customerMeta.membershipTier)}</strong> (${conv.customerMeta.ordersCount} đơn)</span>`);
+      }
+      if (conv.assignedStaffName) metaParts.push(`<span>Phụ trách: <strong>${esc(conv.assignedStaffName)}</strong></span>`);
+      if (conv.sourcePage) metaParts.push(`<span>Từ trang: <code>${esc(conv.sourcePage)}</code></span>`);
+      document.getElementById('lcDetailMetaRow').innerHTML = metaParts.join(' • ') || '<span>Phiên hỗ trợ trực tuyến</span>';
+
+      document.getElementById('lcBtnToggleStatusText').textContent = conv.status === 'closed' ? 'Mở lại' : 'Hoàn tất';
+
+      const isLocked = conv.status === 'locked';
+      const btnLock = document.getElementById('lcBtnLockToggle');
+      const lockIcon = document.getElementById('lcBtnLockIcon');
+      const lockText = document.getElementById('lcBtnLockText');
+      if (btnLock) {
+        if (isLocked) {
+          btnLock.style.background = '#ECFDF5';
+          btnLock.style.color = '#047857';
+          btnLock.style.borderColor = '#A7F3D0';
+          if (lockIcon) lockIcon.setAttribute('data-lucide', 'unlock');
+          if (lockText) lockText.textContent = 'Mở khóa';
+        } else {
+          btnLock.style.background = '#FEF2F2';
+          btnLock.style.color = '#B91C1C';
+          btnLock.style.borderColor = '#FECACA';
+          if (lockIcon) lockIcon.setAttribute('data-lucide', 'lock');
+          if (lockText) lockText.textContent = 'Khóa hẳn';
+        }
+      }
+
+      populateTransferDropdown(conv);
+
+      if (restoreDraft) {
+        const replyInp = document.getElementById('lcReplyInput');
+        if (replyInp) {
+          replyInp.value = isLocked ? '' : (draftsByConvId.get(conv.id) || '');
+        }
+      }
+
+      updateThreadControlsState();
+
+      const olderWrap = document.getElementById('lcLoadOlderMsgsWrap');
+      if (olderWrap) {
+        olderWrap.style.display = loadedHasMoreMessages ? 'flex' : 'none';
+      }
+
+      const msgs = loadedMessages;
+      const sig = `${conv.id}:${conv.status}:${conv.assignedStaffId || ''}:${msgs.length}:${msgs[0]?.id || ''}:${msgs[msgs.length - 1]?.id || ''}:${loadedHasMoreMessages}`;
+      if (!forceScroll && !preserveScroll && sig === lastMsgSig) return;
+      lastMsgSig = sig;
+
+      const msgBox = document.getElementById('lcMessagesContainer');
+      const prevHeight = msgBox.scrollHeight;
+      const prevTop = msgBox.scrollTop;
+
+      msgBox.innerHTML = msgs.map(m => {
+        const textHtml = esc(m.text).replace(/\n/g, '<br>');
+        const timeStr = esc(fmtTime(m.createdAt));
+        if (m.senderType === 'system') {
+          return `<div style="align-self:center;background:#E2E8F0;color:#475569;padding:4px 12px;border-radius:999px;font-size:0.72rem;font-weight:600;">${textHtml}</div>`;
+        }
+        if (m.senderType === 'customer') {
+          return `
+            <div style="align-self:flex-start;max-width:74%;display:flex;flex-direction:column;gap:4px;">
+              <div style="font-size:0.71rem;color:#64748B;font-weight:700;">${esc(m.senderName || conv.customerName)}</div>
+              <div style="background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;padding:10px 14px;border-radius:14px;border-bottom-left-radius:4px;font-size:0.86rem;line-height:1.5;box-shadow:0 1px 3px rgba(0,0,0,0.03);">${textHtml}</div>
+              <div style="font-size:0.68rem;color:#94A3B8;">${timeStr}</div>
+            </div>
+          `;
+        }
+        return `
+          <div style="align-self:flex-end;max-width:74%;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+            <div style="font-size:0.71rem;color:#1D4ED8;font-weight:700;">${esc(m.senderName || 'CSKH')} (${esc(m.senderRole || 'staff')})</div>
+            <div style="background:#0F172A;color:#FFFFFF;padding:10px 14px;border-radius:14px;border-bottom-right-radius:4px;font-size:0.86rem;line-height:1.5;box-shadow:0 2px 6px rgba(15,23,42,0.12);">${textHtml}</div>
+            <div style="font-size:0.68rem;color:#94A3B8;">${timeStr}</div>
+          </div>
+        `;
+      }).join('');
+
+      if (preserveScroll) {
+        const delta = msgBox.scrollHeight - prevHeight;
+        msgBox.scrollTop = Math.max(0, prevTop + delta);
+      } else {
+        msgBox.scrollTop = msgBox.scrollHeight;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function markActiveConversationReadIfVisible({ forceImmediate = false } = {}) {
+      if (document.hidden || isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) {
+        return;
+      }
+      if (!(Number(activeConversation.unreadByAdmin) > 0) || loadedMessages.length === 0) {
+        return;
+      }
+
+      const msgBox = document.getElementById('lcMessagesContainer');
+      const isNearBottom = !msgBox || (msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight <= 160);
+      if (!forceImmediate && !isNearBottom) {
+        return;
+      }
+
+      const targetId = activeConversation.id;
+      const latestId = loadedMessages[loadedMessages.length - 1].id || '';
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/read`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lastSeenMessageId: latestId })
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) return;
+
+        const updatedConv = payload.data.conversation;
+        if (activeConversation && activeConversation.id === targetId && updatedConv) {
+          activeConversation.unreadByAdmin = updatedConv.unreadByAdmin;
+        }
+        const item = cachedList.find(c => c.id === targetId);
+        if (item && updatedConv) {
+          item.unreadByAdmin = updatedConv.unreadByAdmin;
+          renderConversationList(cachedList);
+        }
+      } catch (e) {
+        console.warn('[LiveChat] Không thể cập nhật đã đọc:', e);
+      }
+    }
+
+    async function reloadLiveChatList(showNotify = false) {
+      try {
+        const search = encodeURIComponent((document.getElementById('lcSearchInput')?.value || '').trim());
+        const customerType = encodeURIComponent(document.getElementById('lcCustomerTypeFilter')?.value || 'all');
+        const res = await fetch(
+          `/api/support-chat/admin/conversations?status=${encodeURIComponent(currentFilterStatus)}&customerType=${customerType}&search=${search}&page=1&limit=${currentListLimit}`,
+          { cache: 'no-store' }
+        );
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) {
+          consecutiveSyncErrors++;
+          setSyncPillState(
+            consecutiveSyncErrors >= 2 ? 'offline' : 'reconnecting',
+            consecutiveSyncErrors >= 2 ? 'Mất kết nối máy chủ — bấm Làm mới' : 'Đang thử kết nối lại...'
+          );
+          if (showNotify) notifyError((payload && payload.message) || 'Không thể tải danh sách hội thoại.');
+          return;
+        }
+
+        consecutiveSyncErrors = 0;
+        const nowTime = new Date().toLocaleTimeString('vi-VN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setSyncPillState('online', `Đã đồng bộ lúc ${nowTime}`);
+
+        syncCurrentStaffFromPayload(payload.data);
+        updateKpis(payload.data.stats);
+        cachedList = payload.data.conversations || [];
+        if (payload.data.pagination) listPagination = payload.data.pagination;
+        renderConversationList(cachedList);
+
+        if (selectedConvId && !isSwitchingThread) {
+          await loadConversationDetail(selectedConvId, { isSwitch: false });
+        }
+        if (showNotify && typeof showToast === 'function') {
+          showToast('Đã cập nhật danh sách hội thoại mới nhất!', 'success');
+        }
+      } catch (e) {
+        consecutiveSyncErrors++;
+        setSyncPillState(
+          consecutiveSyncErrors >= 2 || navigator.onLine === false ? 'offline' : 'reconnecting',
+          consecutiveSyncErrors >= 2 || navigator.onLine === false
+            ? 'Mất kết nối máy chủ — bấm Làm mới để thử lại'
+            : 'Đang thử kết nối lại...'
+        );
+        if (showNotify) notifyError('Lỗi kết nối máy chủ khi làm mới danh sách.');
+      }
+    }
+
+    async function loadConversationDetail(id, { isSwitch = false } = {}) {
+      if (!isSwitch && isSwitchingThread) return;
+
+      const seq = ++detailFetchSeq;
+      if (detailAbortController) {
+        try {
+          detailAbortController.abort();
+        } catch (_) {}
+      }
+      detailAbortController = new AbortController();
+      const signal = detailAbortController.signal;
+
+      try {
+        const res = await fetch(
+          `/api/support-chat/admin/conversations/${encodeURIComponent(id)}?markRead=false&messageLimit=50`,
+          { cache: 'no-store', signal }
+        );
+        if (seq !== detailFetchSeq || id !== selectedConvId) return;
+
+        const payload = await res.json();
+        if (seq !== detailFetchSeq || id !== selectedConvId) return;
+
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          const conv = payload.data.conversation;
+          if (conv.id !== selectedConvId) return;
+          syncCurrentStaffFromPayload(payload.data);
+          isSwitchingThread = false;
+          mergeActiveMessages(conv, { prependOlder: false });
+          renderActiveThread(conv, { forceScroll: isSwitch, restoreDraft: isSwitch });
+          await markActiveConversationReadIfVisible({ forceImmediate: isSwitch });
+        } else if (isSwitch) {
+          isSwitchingThread = false;
+          notifyError((payload && payload.message) || 'Không thể tải nội dung cuộc trò chuyện.');
+          updateThreadControlsState();
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        if (seq !== detailFetchSeq || id !== selectedConvId) return;
+        if (isSwitch) {
+          isSwitchingThread = false;
+          notifyError('Mất kết nối khi tải chi tiết cuộc trò chuyện.');
+          updateThreadControlsState();
+        }
+      }
+    }
+
+    async function loadOlderMessages() {
+      if (isLoadingOlderMessages || isSwitchingThread || !activeConversation || !loadedOldestMessageId) return;
+      const targetId = activeConversation.id;
+      isLoadingOlderMessages = true;
+      const btn = document.getElementById('lcLoadOlderMsgsBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang tải tin nhắn cũ...';
+      }
+      try {
+        const res = await fetch(
+          `/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}?markRead=false&beforeMessageId=${encodeURIComponent(loadedOldestMessageId)}&messageLimit=50`,
+          { cache: 'no-store' }
+        );
+        const payload = await res.json();
+        if (targetId !== selectedConvId) return;
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          mergeActiveMessages(payload.data.conversation, { prependOlder: true });
+          lastMsgSig = '';
+          renderActiveThread(activeConversation, { preserveScroll: true });
+        } else {
+          notifyError((payload && payload.message) || 'Không thể tải tin nhắn cũ hơn.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối khi tải tin nhắn cũ hơn.');
+      } finally {
+        isLoadingOlderMessages = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Tải thêm tin nhắn cũ hơn';
+        }
+      }
+    }
+
+    async function selectConversation(id) {
+      const replyInp = document.getElementById('lcReplyInput');
+      // Save draft strictly to the loaded conversation before leaving it
+      if (!isSwitchingThread && activeConversation && activeConversation.id && activeConversation.status !== 'locked' && replyInp) {
+        draftsByConvId.set(activeConversation.id, replyInp.value || '');
+      }
+
+      const isChanging = selectedConvId !== id;
+      selectedConvId = id;
+      pendingReplyReqId = '';
+
+      if (isChanging) {
+        const transferSel = document.getElementById('lcTransferSelect');
+        if (transferSel) transferSel.value = '';
+      }
+
+      if (isChanging || !activeConversation) {
+        isSwitchingThread = true;
+        activeConversation = null;
+        lastMsgSig = '';
+        loadedMessagesConvId = null;
+        loadedMessages = [];
+        loadedHasMoreMessages = false;
+        loadedOldestMessageId = '';
+
+        if (detailAbortController) {
+          try {
+            detailAbortController.abort();
+          } catch (_) {}
+        }
+
+        if (replyInp) replyInp.value = '';
+        document.getElementById('lcEmptyThread').style.display = 'none';
+        document.getElementById('lcActiveThread').style.display = 'flex';
+        document.getElementById('lcDetailCustomerName').textContent = 'Đang tải hội thoại...';
+        document.getElementById('lcDetailMetaRow').innerHTML = '';
+        const msgBox = document.getElementById('lcMessagesContainer');
+        if (msgBox) {
+          msgBox.innerHTML = '<div style="align-self:center;color:#64748B;font-size:0.84rem;padding:28px;">Đang tải lịch sử cuộc trò chuyện...</div>';
+        }
+        updateThreadControlsState();
+      }
+
+      renderConversationList(cachedList);
+      await loadConversationDetail(id, { isSwitch: true });
+      await reloadLiveChatList(false);
+    }
+
+    function insertQuickReply(text) {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const inp = document.getElementById('lcReplyInput');
+      if (!inp || inp.disabled) return;
+      inp.value = text;
+      draftsByConvId.set(activeConversation.id, text);
+      pendingReplyReqId = '';
+      inp.focus();
+    }
+
+    async function sendAdminReply(ev) {
+      ev.preventDefault();
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      const inp = document.getElementById('lcReplyInput');
+      const text = (inp.value || '').trim();
+      if (!text) return;
+
+      if (!pendingReplyReqId) {
+        pendingReplyReqId = makeReqId();
+      }
+
+      inp.value = '';
+      draftsByConvId.delete(targetId);
+      pendingActionCount++;
+      updateThreadControlsState();
+
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, clientRequestId: pendingReplyReqId })
+        });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          pendingReplyReqId = '';
+          if (selectedConvId === targetId) {
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+        } else {
+          draftsByConvId.set(targetId, text);
+          if (selectedConvId === targetId && activeConversation && activeConversation.id === targetId) {
+            inp.value = text;
+          }
+          notifyError((payload && payload.message) || 'Không gửi được phản hồi.');
+        }
+      } catch (e) {
+        draftsByConvId.set(targetId, text);
+        if (selectedConvId === targetId && activeConversation && activeConversation.id === targetId) {
+          inp.value = text;
+        }
+        notifyError('Lỗi kết nối máy chủ — tin nhắn chưa được gửi.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+        if (selectedConvId === targetId && inp && !inp.disabled) inp.focus();
+      }
+    }
+
+    async function assignActiveConversation() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      const isTakeover = Boolean(
+        activeConversation.assignedStaffId &&
+        activeConversation.assignedStaffId !== currentStaff.id &&
+        currentStaff.isSupervisor
+      );
+
+      if (isTakeover) {
+        const ok = confirm(`Tiếp nhận thay ${activeConversation.assignedStaffName || 'nhân viên hiện tại'} làm người phụ trách chính?`);
+        if (!ok) return;
+      }
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = isTakeover
+          ? await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/transfer`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'transfer', targetStaffId: currentStaff.id })
+            })
+          : await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/assign`, {
+              method: 'PATCH'
+            });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          if (selectedConvId === targetId) {
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã tiếp nhận hội thoại!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không thể tiếp nhận hội thoại.');
+          if (selectedConvId === targetId) {
+            await loadConversationDetail(targetId, { isSwitch: false });
+          }
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi tiếp nhận hội thoại.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    async function transferActiveConversation() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      const sel = document.getElementById('lcTransferSelect');
+      const targetStaffId = sel ? String(sel.value || '').trim() : '';
+      if (!targetStaffId) {
+        notifyError('Vui lòng chọn nhân sự nhận chuyển giao trước.');
+        return;
+      }
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/transfer`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'transfer', targetStaffId })
+        });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          if (selectedConvId === targetId) {
+            sel.value = '';
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã chuyển giao hội thoại!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không thể chuyển giao hội thoại.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi chuyển giao hội thoại.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    async function releaseActiveConversation() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      if (!confirm('Trả cuộc trò chuyện này về hàng chờ CSKH chung để nhân sự khác tiếp nhận?')) return;
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/transfer`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'release' })
+        });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          if (selectedConvId === targetId) {
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã trả hội thoại về hàng chờ!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không thể trả hội thoại về hàng chờ.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi trả về hàng chờ.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    async function toggleActiveStatus() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      const nextStatus = activeConversation.status === 'closed' ? 'open' : 'closed';
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          if (selectedConvId === targetId) {
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã cập nhật trạng thái!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không thể cập nhật trạng thái.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi cập nhật trạng thái.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    async function toggleLockConversation() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      const isLocked = activeConversation.status === 'locked';
+      if (!isLocked) {
+        const ok = confirm('Khóa hẳn cuộc trò chuyện này? Khách hàng sẽ KHÔNG THỂ gửi thêm tin nhắn cho đến khi Quản trị viên mở khóa lại.');
+        if (!ok) return;
+      }
+      const nextStatus = isLocked ? 'open' : 'locked';
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data && payload.data.conversation) {
+          syncCurrentStaffFromPayload(payload.data);
+          if (selectedConvId === targetId) {
+            mergeActiveMessages(payload.data.conversation);
+            renderActiveThread(payload.data.conversation, { forceScroll: true });
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã cập nhật khóa hội thoại!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không có quyền thực hiện thao tác này.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi khóa/mở khóa hội thoại.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    async function deleteActiveConversation() {
+      if (isSwitchingThread || !activeConversation || activeConversation.id !== selectedConvId) return;
+      const targetId = activeConversation.id;
+      if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn cuộc trò chuyện này?')) return;
+
+      pendingActionCount++;
+      updateThreadControlsState();
+      try {
+        const res = await fetch(`/api/support-chat/admin/conversations/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+        const payload = await res.json();
+        if (res.ok && payload.success) {
+          draftsByConvId.delete(targetId);
+          if (selectedConvId === targetId) {
+            selectedConvId = null;
+            activeConversation = null;
+            loadedMessagesConvId = null;
+            loadedMessages = [];
+            loadedHasMoreMessages = false;
+            loadedOldestMessageId = '';
+            lastMsgSig = '';
+            renderActiveThread(null);
+          }
+          await reloadLiveChatList(false);
+          if (typeof showToast === 'function') showToast(payload.message || 'Đã xóa hội thoại!', 'success');
+        } else {
+          notifyError((payload && payload.message) || 'Không thể xóa hội thoại.');
+        }
+      } catch (e) {
+        notifyError('Lỗi kết nối máy chủ khi xóa hội thoại.');
+      } finally {
+        pendingActionCount = Math.max(0, pendingActionCount - 1);
+        updateThreadControlsState();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderConversationList(cachedList);
+      if (window.lucide) lucide.createIcons();
+
+      const replyInp = document.getElementById('lcReplyInput');
+      if (replyInp) {
+        replyInp.addEventListener('input', () => {
+          if (!isSwitchingThread && activeConversation && activeConversation.id === selectedConvId && !replyInp.disabled) {
+            draftsByConvId.set(activeConversation.id, replyInp.value || '');
+            pendingReplyReqId = '';
+          }
+        });
+      }
+
+      const msgBox = document.getElementById('lcMessagesContainer');
+      if (msgBox) {
+        msgBox.addEventListener('scroll', () => {
+          markActiveConversationReadIfVisible({ forceImmediate: false });
+        });
+      }
+
+      window.addEventListener('offline', () => {
+        setSyncPillState('offline', 'Trình duyệt đang ngoại tuyến');
+      });
+
+      window.addEventListener('online', () => {
+        consecutiveSyncErrors = 0;
+        setSyncPillState('reconnecting', 'Đã có mạng — đang đồng bộ lại...');
+        reloadLiveChatList(false);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          markActiveConversationReadIfVisible({ forceImmediate: false });
+        }
+      });
+
+      setInterval(() => {
+        if (document.hidden) return;
+        reloadLiveChatList(false);
+      }, 2500);
+    });

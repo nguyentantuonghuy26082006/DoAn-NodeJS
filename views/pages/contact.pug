@@ -2,7 +2,7 @@ extends ../layouts/main
 
 block content
   // Page Header Banner
-  section.page-hero-banner
+  section.page-hero-banner.wow.fadeInDown(data-wow-duration="0.8s")
     .container
       .breadcrumb
         a(href="/") Trang Chủ
@@ -14,15 +14,15 @@ block content
   // Store Locator Grid
   section.section-padding
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title ĐỊA CHỈ TRẢI NGHIỆM
           h2.section-title 4 Showroom Độc Quyền Atelier
         span(style="color: var(--text-muted); font-size: 0.9375rem;") Mở cửa phục vụ từ 08:30 đến 22:30 hàng ngày
 
       .stores-grid
-        each store in stores
-          .store-card
+        each store, idx in stores
+          .store-card.wow.fadeInUp(data-wow-delay=`${(idx * 0.1).toFixed(2)}s`, data-wow-duration="0.75s")
             .store-img-wrap
               img(src=store.image, alt=store.name)
               span.store-status Đang mở cửa
@@ -48,13 +48,13 @@ block content
     .container
       .contact-split-grid
         // Left Column: Interactive Contact Form
-        .contact-form-column
+        .contact-form-column.wow.fadeInLeft(data-wow-duration="0.85s")
           span.sub-title LIÊN HỆ TRỰC TUYẾN
           h2 Gửi Yêu Cầu Tư Vấn Hoặc Khiếu Nại
           p(style="color: var(--text-muted); margin-bottom: 24px;")
             | Đội ngũ chuyên viên chăm sóc khách hàng của Atelier sẽ phản hồi bạn qua điện thoại hoặc email trong vòng tối đa 2 giờ làm việc.
           
-          form.contact-box-form(onsubmit="event.preventDefault(); showToast('Cảm ơn bạn! Thông tin liên hệ đã được gửi đến bộ phận CSKH.', 'success'); this.reset();")
+          form#contactForm.contact-box-form(action="javascript:void(0);", onsubmit="return handleContactSubmit(event);")
             .form-row
               .form-group
                 label(for="contact-name") Họ và tên của bạn *
@@ -70,21 +70,22 @@ block content
             .form-group
               label(for="contact-topic") Vấn đề cần hỗ trợ
               select#contact-topic
-                option(value="order") Tư vấn chọn size thắt lưng / nón
+                option(value="order") Tra cứu &amp; Hỗ trợ đơn hàng
                 option(value="warranty") Yêu cầu bảo hành / Đổi trả tận nơi
                 option(value="cooperation") Hợp tác kinh doanh &amp; Bán sỉ
                 option(value="feedback") Góp ý dịch vụ &amp; Khiếu nại
+                option(value="general") Yêu cầu tư vấn khác
 
             .form-group
               label(for="contact-message") Nội dung chi tiết *
               textarea#contact-message(rows="4", placeholder="Mô tả chi tiết câu hỏi hoặc yêu cầu của bạn...", required)
 
-            button.btn.btn-lg.btn-primary.btn-block(type="submit")
+            button#btnContactSubmit.btn.btn-lg.btn-primary.btn-block(type="submit")
               i(data-lucide="send", style="width: 16px; height: 16px;")
-              | Gửi Tin Nhắn Ngay
+              span#btnContactText Gửi Tin Nhắn Ngay
 
         // Right Column: Flagship Map Embed & Support Channels
-        .contact-info-column
+        .contact-info-column.wow.fadeInRight(data-wow-duration="0.85s", data-wow-delay="0.15s")
           .contact-support-card
             h3 Kênh Hỗ Trợ Nhanh 24/7
             .support-items
@@ -119,3 +120,65 @@ block content
               allowfullscreen="" 
               loading="lazy"
             )
+
+  script.
+    async function handleContactSubmit(event) {
+      if (event) event.preventDefault();
+      const btn = document.getElementById('btnContactSubmit');
+      const btnText = document.getElementById('btnContactText');
+      const form = document.getElementById('contactForm');
+
+      const name = document.getElementById('contact-name').value.trim();
+      const phone = document.getElementById('contact-phone').value.trim();
+      const email = document.getElementById('contact-email').value.trim();
+      const topicSelect = document.getElementById('contact-topic');
+      const topic = topicSelect.value;
+      const message = document.getElementById('contact-message').value.trim();
+
+      if (!name || !phone || !email || !message) {
+        if (typeof showToast === 'function') {
+          showToast('Vui lòng điền đầy đủ tất cả các trường có dấu *', 'warning');
+        } else {
+          alert('Vui lòng điền đầy đủ tất cả các trường có dấu *');
+        }
+        return false;
+      }
+
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = 'Đang gửi yêu cầu...';
+
+      try {
+        const res = await fetch('/api/contacts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone, email, topic, message })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          if (typeof showToast === 'function') {
+            showToast(data.message || 'Cảm ơn bạn! Thông tin liên hệ đã được gửi đến ban quản trị Atelier.', 'success');
+          } else {
+            alert('Cảm ơn bạn! Thông tin liên hệ đã được gửi đến ban quản trị Atelier.');
+          }
+          if (form) form.reset();
+        } else {
+          if (typeof showToast === 'function') {
+            showToast(data.message || 'Có lỗi xảy ra khi gửi liên hệ.', 'error');
+          } else {
+            alert(data.message || 'Có lỗi xảy ra khi gửi liên hệ.');
+          }
+        }
+      } catch (err) {
+        if (typeof showToast === 'function') {
+          showToast('Lỗi kết nối máy chủ: ' + err.message, 'error');
+        } else {
+          alert('Lỗi kết nối máy chủ: ' + err.message);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Gửi Tin Nhắn Ngay';
+        if (window.lucide) window.lucide.createIcons();
+      }
+      return false;
+    }

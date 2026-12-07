@@ -55,25 +55,39 @@ block content
           | Đăng Nhập Bằng Google
 
         //- Quick Fill Demo Accounts
-        .demo-accounts(style="margin-top: 26px; padding: 16px; background: var(--bg-secondary); border-radius: var(--radius-sm); border: 1px dashed var(--border-subtle);")
-          div(style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;") Tài Khoản Demo (Chấm Điểm):
-          .demo-btns(style="display: flex; gap: 8px;")
-            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('admin@atelier.vn', 'Admin@123')", style="flex: 1; font-size: 0.75rem;")
-              i(data-lucide="shield", style="width: 14px; height: 14px;")
-              | Admin Demo
-            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('user@atelier.vn', 'User@123')", style="flex: 1; font-size: 0.75rem;")
-              i(data-lucide="user", style="width: 14px; height: 14px;")
-              | User Demo
+        .demo-accounts(style="margin-top: 24px; padding: 14px 16px; background: var(--bg-secondary); border-radius: var(--radius-sm); border: 1px dashed var(--border-subtle);")
+          div(style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;") Tài Khoản Demo Phân Quyền (Tự động vào đúng phân hệ):
+          .demo-btns(style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;")
+            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('admin@atelier.vn', 'Admin@123', 'Quản Trị Viên', '/admin')", style="font-size: 0.72rem; padding: 6px 8px; justify-content: flex-start; display: flex; align-items: center; gap: 6px;")
+              i(data-lucide="shield", style="width: 14px; height: 14px; color: #D97706; flex-shrink: 0;")
+              span 🛡️ Admin (/admin)
+            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('manager@atelier.vn', 'Manager@123', 'Quản Lý', '/admin')", style="font-size: 0.72rem; padding: 6px 8px; justify-content: flex-start; display: flex; align-items: center; gap: 6px;")
+              i(data-lucide="store", style="width: 14px; height: 14px; color: #4338CA; flex-shrink: 0;")
+              span 🏪 Quản Lý (/admin)
+            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('support@atelier.vn', 'Support@123', 'CSKH', '/admin/orders')", style="font-size: 0.72rem; padding: 6px 8px; justify-content: flex-start; display: flex; align-items: center; gap: 6px;")
+              i(data-lucide="headphones", style="width: 14px; height: 14px; color: #047857; flex-shrink: 0;")
+              span 🎧 CSKH (/admin/orders)
+            button.btn.btn-sm.btn-secondary(type="button", onclick="fillDemo('user@atelier.vn', 'User@123', 'Khách Hàng', '/profile')", style="font-size: 0.72rem; padding: 6px 8px; justify-content: flex-start; display: flex; align-items: center; gap: 6px;")
+              i(data-lucide="user", style="width: 14px; height: 14px; color: #64748B; flex-shrink: 0;")
+              span 👤 Khách Hàng (/profile)
 
         p(style="margin-top: 24px; text-align: center; font-size: 0.875rem; color: var(--text-muted);")
           | Bạn chưa có tài khoản? 
           a(href="/register", style="color: var(--text-main); font-weight: 700; text-decoration: underline;") Đăng ký tài khoản mới
 
   script.
-    function fillDemo(email, pass) {
+    try {
+      const loginParams = new URLSearchParams(window.location.search);
+      if (loginParams.get('logged_out') === '1') {
+        localStorage.removeItem('atelier_cart');
+        localStorage.removeItem('atelier_applied_voucher');
+      }
+    } catch (e) {}
+
+    function fillDemo(email, pass, roleName, targetWorkspace) {
       document.getElementById('email').value = email;
       document.getElementById('password').value = pass;
-      showToast(`Đã tự động điền tài khoản: ${email}`, 'info');
+      showToast(`Đã chọn ${roleName} - Đăng nhập sẽ tự động vào: ${targetWorkspace}`, 'info');
     }
 
     async function handleLogin(e) {
@@ -92,10 +106,25 @@ block content
         });
         const data = await res.json();
         if (data.success) {
-          showToast('Đăng nhập thành công!', 'success');
+          try {
+            localStorage.removeItem('atelier_cart');
+            localStorage.removeItem('atelier_applied_voucher');
+          } catch (e) {}
+          const userRole = (data.data && data.data.user) ? data.data.user.role : 'user';
+          const defaultWorkspace = (data.data && data.data.defaultWorkspace) 
+            ? data.data.defaultWorkspace 
+            : (userRole !== 'user' ? '/admin' : '/profile');
+
           const urlParams = new URLSearchParams(window.location.search);
-          const redirectUrl = urlParams.get('redirect') || (data.data.user.role === 'admin' ? '/admin' : '/profile');
-          setTimeout(() => { window.location.href = redirectUrl; }, 500);
+          const redirectUrl = urlParams.get('redirect') || defaultWorkspace;
+
+          let roleMsg = 'Đăng nhập thành công!';
+          if (userRole === 'admin') roleMsg = 'Đăng nhập thành công! Đang chuyển hướng đến Bảng Điều Khiển Quản Trị...';
+          else if (userRole === 'manager') roleMsg = 'Đăng nhập thành công! Đang chuyển hướng đến Quản Lý Cửa Hàng...';
+          else if (userRole === 'support') roleMsg = 'Đăng nhập thành công! Đang chuyển hướng đến Phân Hệ CSKH & Đơn Hàng...';
+
+          showToast(roleMsg, 'success');
+          setTimeout(() => { window.location.href = redirectUrl; }, 600);
         } else {
           showToast(data.message || 'Email hoặc mật khẩu không chính xác', 'error');
           if (data.isGoogleAccount) {

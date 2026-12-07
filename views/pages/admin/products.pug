@@ -18,10 +18,18 @@ block content
           h1(style="font-size: 1.625rem; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.02em;") Quản Lý Sản Phẩm Phụ Kiện
           p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;") Danh mục sản phẩm thời trang Atelier: cập nhật giá bán, kiểm soát kho, ẩn/hiện sản phẩm và tình trạng kinh doanh.
         
-        .header-actions-group
-          a.btn.btn-sm(href="/admin/products/new", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; font-size: 0.8125rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: var(--radius-sm); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15); transition: background 0.2s;")
-            i(data-lucide="plus", style="width: 15px; height: 15px; color: var(--accent-gold);")
-            | Thêm Sản Phẩm Mới
+        .header-actions-group(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+          a.btn.btn-sm(href="/admin/inventory", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 0.8125rem; font-weight: 700; background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: var(--radius-sm); text-decoration: none;")
+            i(data-lucide="history", style="width: 15px; height: 15px; color: #B45309;")
+            | Lịch Sử Tồn Kho
+          if currentUser && currentUser.role === 'support'
+            span.badge(style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8rem; font-weight: 700; background: #ECFDF5; color: #047857; border-radius: var(--radius-sm); border: 1px solid #A7F3D0;")
+              i(data-lucide="eye", style="width: 15px; height: 15px;")
+              | Phân Hệ Tra Cứu Kho &amp; Tư Vấn Khách Hàng
+          else
+            a.btn.btn-sm(href="/admin/products/new", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; font-size: 0.8125rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: var(--radius-sm); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15); transition: background 0.2s;")
+              i(data-lucide="plus", style="width: 15px; height: 15px; color: var(--accent-gold);")
+              | Thêm Sản Phẩm Mới
 
       //- Quick Stat Metric Cards (5 Cards)
       if stats
@@ -80,6 +88,20 @@ block content
             .kpi-title-sub(style="font-size: 0.72rem;") Cảnh Báo Tồn Kho
             .kpi-main-number(style="font-size: 1.5rem; color: #B91C1C;")= `${stats.lowStockCount + stats.outOfStockCount} Mẫu`
             .kpi-footnote(style="font-size: 0.7rem;") Cần bổ sung nguồn cung
+
+      //- Product Tabs (Đang Kinh Doanh / Thùng Rác)
+      .admin-card(style="margin-bottom: 16px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+        .segmented-tabs(style="display: flex; background: #F1F5F9; padding: 3px; border-radius: 8px; gap: 2px;")
+          button.tab-btn.active#tabBtnActiveProducts(type="button", onclick="setProductTab('active')", style="border: none; background: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06);")
+            | Đang Kinh Doanh (
+            span#tabActiveProductsCount= products ? products.length : 0
+            | )
+          if !currentUser || currentUser.role !== 'support'
+            button.tab-btn#tabBtnTrashProducts(type="button", onclick="setProductTab('trash')", style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #DC2626;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              span#tabTrashProductsLabel Thùng rác (
+                span#tabTrashProductsCount= trashProducts ? trashProducts.length : 0
+              | )
 
       //- Advanced Filter & Search Bar with Instant Real-Time Filtering
       .admin-card(style="padding: 18px 20px; margin-bottom: 22px; border: 1px solid var(--border-subtle);")
@@ -153,6 +175,18 @@ block content
 
       //- Products Table Card
       .admin-card(style="padding: 0; overflow: hidden; border: 1px solid var(--border-subtle); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);")
+        // Trash Mode Header Banner
+        #trashBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+            i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+            div
+              strong Thùng Rác &amp; Đã Xóa Gần Đây: 
+              span Các sản phẩm tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> lại danh sách mở bán hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+          div(style="display: flex; gap: 8px;")
+            button.btn.btn-sm(type="button", onclick="emptyTrashProductsConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+              | Dọn Sạch Thùng Rác
+
         .table-responsive
           table.data-table(style="margin: 0;")
             thead
@@ -178,6 +212,7 @@ block content
                     data-stock=p.stock,
                     data-stock-status=(p.stock <= 0 ? 'out_of_stock' : (p.stock <= 10 ? 'low_stock' : 'in_stock')),
                     data-is-hidden=(p.isHidden ? 'true' : 'false'),
+                    data-is-deleted="false",
                     data-price=p.price,
                     data-sold=(p.soldCount || 0),
                     data-rating=(p.rating || 5),
@@ -188,9 +223,10 @@ block content
                     td(style="text-align: center; padding: 10px;")
                       a(href=`/product/${p.slug}`, target="_blank", title="Xem chi tiết trên website")
                         img(
-                          src=p.images[0],
+                          src=(p.images && p.images[0] ? p.images[0] : (p.image || '/images/placeholder-accessory.svg')),
                           alt=p.name,
                           style="width: 48px; height: 56px; object-fit: cover; border-radius: 6px; background: #F1F5F9; border: 1px solid rgba(15, 23, 42, 0.06); transition: transform 0.2s;",
+                          onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';",
                           onmouseover="this.style.transform='scale(1.08)'",
                           onmouseout="this.style.transform='scale(1)'"
                         )
@@ -198,11 +234,14 @@ block content
                     //- 2. Product Name & SKU & Badges
                     td
                       div(style="line-height: 1.35;")
-                        a(
-                          href=`/admin/products/edit/${p.id}`,
-                          style="color: var(--text-main); font-weight: 700; font-size: 0.875rem; text-decoration: none; display: inline-block; margin-bottom: 4px;",
-                          title="Nhấp để chỉnh sửa sản phẩm"
-                        )= p.name
+                        if currentUser && currentUser.role === 'support'
+                          span(style="color: var(--text-main); font-weight: 700; font-size: 0.875rem; display: inline-block; margin-bottom: 4px;")= p.name
+                        else
+                          a(
+                            href=`/admin/products/edit/${p.id}`,
+                            style="color: var(--text-main); font-weight: 700; font-size: 0.875rem; text-decoration: none; display: inline-block; margin-bottom: 4px;",
+                            title="Nhấp để chỉnh sửa sản phẩm"
+                          )= p.name
                         
                         .sku-badge-group(style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;")
                           span(style="font-size: 0.72rem; color: var(--text-muted); font-family: monospace; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;")= `SKU: ${p.id}`
@@ -210,7 +249,14 @@ block content
                           if p.hasVariants && p.variants && p.variants.length
                             span.badge(style="background: #EFF6FF; color: #1D4ED8; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; gap: 3px;")
                               i(data-lucide="layers", style="width: 10px; height: 10px;")
-                              = `${p.variants.length} Màu Sắc`
+                              if p.hasSizes && p.sizes && p.sizes.length
+                                = `${(p.colors && p.colors.length) || 1} Màu • ${p.variants.length} Phân loại`
+                              else
+                                = `${p.variants.length} Màu Sắc`
+                          if p.hasSizes && p.sizes && p.sizes.length
+                            span.badge(style="background: #FFFBEB; color: #B45309; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px; border: 1px solid #FDE68A; display: inline-flex; align-items: center; gap: 3px;")
+                              i(data-lucide="ruler", style="width: 10px; height: 10px;")
+                              = `${p.sizes.length} Size`
 
                           //- Hidden status badge
                           span.badge.badge-hidden-indicator(
@@ -220,10 +266,14 @@ block content
                             i(data-lucide="eye-off", style="width: 10px; height: 10px;")
                             | Đã Ẩn
 
+                          - let _rowDisc = 0
+                          - if (p.hasVariants && Array.isArray(p.variants) && p.variants.length) { _rowDisc = Math.max(...p.variants.map(v => (v && v.originalPrice > v.price && v.price > 0) ? Math.max(1, Math.floor(((v.originalPrice - v.price) / v.originalPrice) * 100 + 1e-9)) : 0), 0); } else if (p.originalPrice > p.price && p.price > 0) { _rowDisc = Math.max(1, Math.floor(((p.originalPrice - p.price) / p.originalPrice) * 100 + 1e-9)); }
                           if p.isFeatured
                             span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;") Nổi Bật
-                          if p.isSale
-                            span.badge(style="background: #FEE2E2; color: #DC2626; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;") Flash Sale
+                          if p.isSale && _rowDisc >= 15
+                            span.badge(style="background: #FEE2E2; color: #DC2626; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;")= `Flash Sale -${_rowDisc}%`
+                          else if _rowDisc > 0
+                            span.badge(style="background: #F1F5F9; color: #334155; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;")= `Giảm -${_rowDisc}%`
 
                     //- 3. Category
                     td
@@ -244,32 +294,53 @@ block content
                               span(style="font-size: 0.65rem; font-weight: 700; color: #DC2626; background: #FEE2E2; padding: 1px 4px; border-radius: 3px;")
                                 = `-${p.discount}%`
 
-                    //- 5. Stock status
+                    //- 5. Stock status & Direct History Link
                     td
-                      if p.stock <= 0
-                        span.badge(style="background: #FEE2E2; color: #991B1B; font-weight: 700; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;")
-                          i(data-lucide="x-circle", style="width: 12px; height: 12px;")
-                          | Hết hàng
-                      else if p.stock <= 10
-                        span.badge(style="background: #FEF3C7; color: #92400E; font-weight: 700; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;")
-                          i(data-lucide="alert-circle", style="width: 12px; height: 12px;")
-                          = `${p.stock} cái (Sắp hết)`
+                      div(style="display: flex; flex-direction: column; align-items: flex-start; gap: 5px;")
+                        if p.stock <= 0
+                          span.badge(style="background: #FEE2E2; color: #991B1B; font-weight: 700; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;")
+                            i(data-lucide="x-circle", style="width: 12px; height: 12px;")
+                            | Hết hàng
+                        else if p.stock <= 10
+                          span.badge(style="background: #FEF3C7; color: #92400E; font-weight: 700; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;")
+                            i(data-lucide="alert-circle", style="width: 12px; height: 12px;")
+                            = `${p.stock} cái (Sắp hết)`
+                        else
+                          span(style="color: #047857; font-weight: 600; font-size: 0.8125rem; display: inline-flex; align-items: center; gap: 4px;")
+                            i(data-lucide="check", style="width: 13px; height: 13px;")
+                            = `${p.stock} cái`
+                        a.inv-row-history-link(
+                          href=`/admin/inventory?productId=${encodeURIComponent(p.id)}`,
+                          title="Xem lịch sử biến động tồn kho đã lọc sẵn cho sản phẩm này",
+                          style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; padding: 2px 7px; border-radius: 5px; text-decoration: none; white-space: nowrap;"
+                        )
+                          i(data-lucide="history", style="width: 11px; height: 11px;")
+                          | Xem lịch sử kho
+
+                    //- 6. Sold Count (Tính chính xác từ đơn hàng thực tế)
+                    td(style="text-align: center; font-size: 0.8125rem; font-weight: 600;")
+                      if p.soldCount && p.soldCount > 0
+                        span(style="color: #0F172A; font-weight: 800; font-size: 0.875rem;")= p.soldCount
+                        span(style="font-size: 0.72rem; color: #64748B; margin-left: 3px;") chiếc
                       else
-                        span(style="color: #047857; font-weight: 600; font-size: 0.8125rem; display: inline-flex; align-items: center; gap: 4px;")
-                          i(data-lucide="check", style="width: 13px; height: 13px;")
-                          = `${p.stock} cái`
+                        span(style="color: #94A3B8; font-size: 0.75rem; background: #F8FAFC; padding: 3px 8px; border-radius: 4px; border: 1px solid #E2E8F0;") 0 chiếc
 
-                    //- 6. Sold Count
-                    td(style="text-align: center; font-size: 0.8125rem; font-weight: 600; color: #475569;")
-                      = p.soldCount || 0
-
-                    //- 7. Rating
+                    //- 7. Rating (Tính chính xác từ đánh giá thực tế)
                     td(style="text-align: center;")
-                      div(style="display: inline-flex; align-items: center; gap: 4px; color: #D97706; font-weight: 700; font-size: 0.8125rem;")
-                        span ★
-                        span= p.rating || 5.0
-                      if p.reviewsCount
-                        div(style="font-size: 0.6875rem; color: var(--text-muted);")= `(${p.reviewsCount} review)`
+                      if p.reviewsCount && p.reviewsCount > 0
+                        div(style="display: inline-flex; flex-direction: column; align-items: center; gap: 2px;")
+                          div(style="display: inline-flex; align-items: center; gap: 3px; color: #D97706; font-weight: 800; font-size: 0.84rem;")
+                            span ★
+                            span= (typeof p.rating === 'number' && p.rating.toFixed ? p.rating.toFixed(1) : p.rating)
+                          a(
+                            href=`/admin/reviews?productId=${p.id}`,
+                            title="Bấm để xem danh sách đánh giá của sản phẩm này",
+                            style="font-size: 0.7rem; color: #2563EB; font-weight: 600; text-decoration: underline;"
+                          )= `(${p.reviewsCount} review)`
+                      else
+                        div(style="display: inline-flex; flex-direction: column; align-items: center; gap: 2px;")
+                          span(style="font-size: 0.72rem; color: #94A3B8; font-weight: 600; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;") Chưa có đánh giá
+                          span(style="font-size: 0.65rem; color: #CBD5E1;") (0 review)
 
                     //- 8. Actions
                     td(style="text-align: right; padding-right: 20px;")
@@ -283,34 +354,109 @@ block content
                         )
                           i(data-lucide="external-link", style="width: 13px; height: 13px;")
 
-                        //- 8b. Toggle Hide/Show Button
-                        button.btn.btn-sm.btn-toggle-hidden(
-                          type="button",
-                          id=`btn-toggle-hidden-${p.id}`,
-                          style=(p.isHidden ? "background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s;" : "background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 6px 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s;"),
-                          onclick=`toggleVisibility('${p.id}')`,
-                          title=(p.isHidden ? "Bật hiển thị lại trên website" : "Ẩn sản phẩm này khỏi website (tạm ngưng bán)"),
-                          data-hidden=(p.isHidden ? 'true' : 'false')
-                        )
-                          i(data-lucide=(p.isHidden ? "eye" : "eye-off"), style="width: 13px; height: 13px;")
+                        if !currentUser || currentUser.role !== 'support'
+                          //- 8b. Toggle Hide/Show Button
+                          button.btn.btn-sm.btn-toggle-hidden(
+                            type="button",
+                            id=`btn-toggle-hidden-${p.id}`,
+                            style=(p.isHidden ? "background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; padding: 6px 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s;" : "background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 6px 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s;"),
+                            onclick=`toggleVisibility('${p.id}')`,
+                            title=(p.isHidden ? "Bật hiển thị lại trên website" : "Ẩn sản phẩm này khỏi website (tạm ngưng bán)"),
+                            data-hidden=(p.isHidden ? 'true' : 'false')
+                          )
+                            i(data-lucide=(p.isHidden ? "eye" : "eye-off"), style="width: 13px; height: 13px;")
 
-                        //- 8c. Edit Button
-                        a.btn.btn-sm.btn-secondary(
-                          href=`/admin/products/edit/${p.id}`,
-                          title="Chỉnh sửa sản phẩm",
-                          style="padding: 6px 9px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"
-                        )
-                          i(data-lucide="edit", style="width: 13px; height: 13px;")
-                          | Sửa
+                          //- 8c. Edit Button
+                          a.btn.btn-sm.btn-secondary(
+                            href=`/admin/products/edit/${p.id}`,
+                            title="Chỉnh sửa sản phẩm",
+                            style="padding: 6px 9px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"
+                          )
+                            i(data-lucide="edit", style="width: 13px; height: 13px;")
+                            | Sửa
 
-                        //- 8d. Delete Button
-                        button.btn.btn-sm.btn-outline-danger(
+                          //- 8d. Delete Button
+                          button.btn.btn-sm.btn-outline-danger(
+                            type="button",
+                            style="padding: 6px 8px; border-radius: 4px; cursor: pointer;",
+                            onclick=`deleteProduct('${p.id}', '${p.name.replace(/'/g, "\\'")}', ${Number(p.stock) || 0})`,
+                            title="Chuyển sản phẩm vào Thùng Rác"
+                          )
+                            i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+
+              if trashProducts && trashProducts.length
+                each p in trashProducts
+                  tr.product-row.trash-row(
+                    id=`row-${p.id}`,
+                    data-id=p.id,
+                    data-name=p.name,
+                    data-search-text=`${p.name} ${p.id} ${p.categoryName || ''} ${p.description || ''}`,
+                    data-category=p.category,
+                    data-category-slug=(p.categorySlug || ''),
+                    data-stock=p.stock,
+                    data-stock-status=(p.stock <= 0 ? 'out_of_stock' : (p.stock <= 10 ? 'low_stock' : 'in_stock')),
+                    data-is-hidden=(p.isHidden ? 'true' : 'false'),
+                    data-is-deleted="true",
+                    data-price=p.price,
+                    data-sold=(p.soldCount || 0),
+                    data-rating=(p.rating || 5),
+                    data-created=(p.createdAt ? new Date(p.createdAt).getTime() : 0),
+                    style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
+                  )
+                    //- 1. Image
+                    td(style="text-align: center; padding: 10px; opacity: 0.6;")
+                      img(
+                        src=(p.images && p.images[0] ? p.images[0] : (p.image || '/images/placeholder-accessory.svg')),
+                        alt=p.name,
+                        style="width: 48px; height: 56px; object-fit: cover; border-radius: 6px; background: #FEE2E2; border: 1px solid #FECACA; filter: grayscale(80%);",
+                        onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';"
+                      )
+                    //- 2. Info
+                    td
+                      div(style="line-height: 1.35;")
+                        strong(style="color: #94A3B8; font-size: 0.875rem; text-decoration: line-through;")= p.name
+                        .sku-badge-group(style="display: flex; align-items: center; gap: 6px; margin-top: 4px;")
+                          span(style="font-size: 0.72rem; color: #94A3B8; font-family: monospace; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;")= `SKU: ${p.id}`
+                          span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;")
+                            i(data-lucide="trash-2", style="width: 10px; height: 10px;")
+                            | Đã xóa tạm
+                    //- 3. Category
+                    td
+                      span(style="font-size: 0.8125rem; color: #94A3B8;")= p.categoryName || p.category
+                    //- 4. Price
+                    td
+                      div(style="font-size: 0.875rem; font-weight: 700; color: #94A3B8; text-decoration: line-through;")= `${(p.price || 0).toLocaleString('vi-VN')}₫`
+                    //- 5. Stock
+                    td
+                      span(style="font-size: 0.8125rem; color: #94A3B8;")= `${p.stock || 0} sp`
+                    //- 6. Sold
+                    td(style="text-align: center;")
+                      span(style="font-size: 0.8125rem; color: #94A3B8;")= `${p.soldCount || 0} cái`
+                    //- 7. Rating
+                    td(style="text-align: center;")
+                      if p.reviewsCount && p.reviewsCount > 0
+                        span(style="font-size: 0.8125rem; color: #94A3B8;")= `★ ${p.rating} (${p.reviewsCount})`
+                      else
+                        span(style="font-size: 0.72rem; color: #94A3B8;") Chưa có đánh giá
+                    //- 8. Actions
+                    td(style="text-align: right; padding-right: 20px;")
+                      div(style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;")
+                        button.btn.btn-sm(
                           type="button",
-                          style="padding: 6px 8px; border-radius: 4px; cursor: pointer;",
-                          onclick=`deleteProduct('${p.id}', '${p.name}')`,
-                          title="Xóa vĩnh viễn sản phẩm"
+                          title="Khôi phục sản phẩm về danh mục mở bán",
+                          onclick=`restoreProduct('${p.id}', '${p.name.replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;"
+                        )
+                          i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                          | Khôi phục
+                        button.btn.btn-sm(
+                          type="button",
+                          title="Xóa vĩnh viễn khỏi MongoDB Atlas",
+                          onclick=`permanentDeleteProduct('${p.id}', '${p.name.replace(/'/g, "\\'")}')`,
+                          style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;"
                         )
                           i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                          | Xóa vĩnh viễn
 
               //- Live Filter Empty Row
               tr#liveEmptyRow(style="display: none;")
@@ -359,6 +505,35 @@ block content
       return div.innerHTML;
     }
 
+    let currentProductTab = 'active';
+
+    function setProductTab(tab) {
+      currentProductTab = tab;
+      const tabActive = document.getElementById('tabBtnActiveProducts');
+      const tabTrash = document.getElementById('tabBtnTrashProducts');
+      const trashBanner = document.getElementById('trashBanner');
+
+      if (tabActive && tabTrash) {
+        if (tab === 'trash') {
+          tabTrash.style.background = '#FEE2E2';
+          tabTrash.style.boxShadow = '0 1px 2px rgba(220, 38, 38, 0.15)';
+          tabActive.style.background = 'transparent';
+          tabActive.style.boxShadow = 'none';
+        } else {
+          tabActive.style.background = '#FFF';
+          tabActive.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+          tabTrash.style.background = 'transparent';
+          tabTrash.style.boxShadow = 'none';
+        }
+      }
+
+      if (trashBanner) {
+        trashBanner.style.display = (tab === 'trash') ? 'flex' : 'none';
+      }
+
+      applyLiveFilter();
+    }
+
     // Real-Time Instant Filtering Engine
     function applyLiveFilter() {
       const searchInput = document.getElementById('searchInput');
@@ -384,6 +559,21 @@ block content
       let visibleCount = 0;
 
       rows.forEach(row => {
+        const isDeleted = row.dataset.isDeleted === 'true';
+
+        // Tab filter
+        if (currentProductTab === 'trash') {
+          if (!isDeleted) {
+            row.style.display = 'none';
+            return;
+          }
+        } else {
+          if (isDeleted) {
+            row.style.display = 'none';
+            return;
+          }
+        }
+
         const name = (row.dataset.name || '').toLowerCase();
         const nameNorm = removeVietnameseTones(name);
         const sku = (row.dataset.id || '').toLowerCase();
@@ -395,7 +585,7 @@ block content
         const stockStatus = row.dataset.stockStatus;
         const isHidden = row.dataset.isHidden === 'true';
 
-        // 1. Search Query Match (Exact or Accent-insensitive on name, sku, category or full text)
+        // 1. Search Query Match
         let matchSearch = true;
         if (rawQuery) {
           matchSearch = sku.includes(rawQuery) || 
@@ -599,28 +789,300 @@ block content
       if (activeKpi) activeKpi.textContent = `${activeCount} Mẫu`;
     }
 
-    // Delete Product
-    async function deleteProduct(id, name) {
-      if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn sản phẩm: "${name}" không?\n\nThao tác này sẽ xóa sản phẩm khỏi kho và không thể hoàn tác.`)) {
-        return;
+    function transformProductRowToTrashMode(row, id, name) {
+      if (!row) return;
+      row.dataset.isDeleted = 'true';
+      row.classList.add('trash-row');
+      row.style.background = '#FFF5F5';
+      row.style.borderBottom = '1px solid #FECACA';
+
+      // Title & SKU strike-through
+      const titleLink = row.cells[1]?.querySelector('a');
+      if (titleLink) {
+        titleLink.style.color = '#94A3B8';
+        titleLink.style.textDecoration = 'line-through';
+      }
+      const priceDiv = row.cells[3]?.querySelector('div');
+      if (priceDiv) {
+        priceDiv.style.color = '#94A3B8';
+        priceDiv.style.textDecoration = 'line-through';
       }
 
+      // Actions cell (cell 7)
+      if (row.cells[7]) {
+        row.cells[7].innerHTML = `
+          <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
+            <button class="btn btn-sm" type="button" title="Khôi phục sản phẩm" onclick="restoreProduct('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;">
+              <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
+              Khôi phục
+            </button>
+            <button class="btn btn-sm" type="button" title="Xóa vĩnh viễn khỏi MongoDB Atlas" onclick="permanentDeleteProduct('${id}', '${name.replace(/'/g, "\\'")}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+              Xóa vĩnh viễn
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updateProductTabCounts();
+    }
+
+    function transformProductRowToActiveMode(row, id, name, p = {}) {
+      if (!row) return;
+      row.dataset.isDeleted = 'false';
+      row.classList.remove('trash-row');
+      row.style.background = '#FFFFFF';
+      row.style.borderBottom = '1px solid var(--border-subtle)';
+
+      const titleLink = row.cells[1]?.querySelector('a');
+      if (titleLink) {
+        titleLink.style.color = 'var(--text-main)';
+        titleLink.style.textDecoration = 'none';
+      }
+      const priceDiv = row.cells[3]?.querySelector('div');
+      if (priceDiv) {
+        priceDiv.style.color = 'inherit';
+        priceDiv.style.textDecoration = 'none';
+      }
+
+      // Actions cell
+      if (row.cells[7]) {
+        row.cells[7].innerHTML = `
+          <div style="display: inline-flex; gap: 5px; align-items: center;">
+            <a class="btn btn-sm btn-outline" href="/product/${p.slug || id}" target="_blank" title="Xem trên website" style="padding: 6px 8px; border-radius: 4px;">
+              <i data-lucide="external-link" style="width: 13px; height: 13px;"></i>
+            </a>
+            <button class="btn btn-sm btn-toggle-hidden" type="button" id="btn-toggle-hidden-${id}" onclick="toggleVisibility('${id}')" style="background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 6px 8px; border-radius: 4px; cursor: pointer;">
+              <i data-lucide="eye-off" style="width: 13px; height: 13px;"></i>
+            </button>
+            <a class="btn btn-sm btn-secondary" href="/admin/products/edit/${id}" title="Chỉnh sửa sản phẩm" style="padding: 6px 9px; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+              <i data-lucide="edit" style="width: 13px; height: 13px;"></i> Sửa
+            </a>
+            <button class="btn btn-sm btn-outline-danger" type="button" style="padding: 6px 8px; border-radius: 4px; cursor: pointer;" onclick="deleteProduct('${id}', '${name.replace(/'/g, "\\'")}')" title="Chuyển vào Thùng Rác">
+              <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      updateProductTabCounts();
+    }
+
+    function updateProductTabCounts() {
+      const rows = Array.from(document.querySelectorAll('tr.product-row'));
+      const activeRows = rows.filter(r => r.dataset.isDeleted !== 'true');
+      const trashRows = rows.filter(r => r.dataset.isDeleted === 'true');
+
+      const countActive = document.getElementById('tabActiveProductsCount');
+      const countTrash = document.getElementById('tabTrashProductsCount');
+
+      if (countActive) countActive.textContent = activeRows.length;
+      if (countTrash) countTrash.textContent = trashRows.length;
+    }
+
+    // Delete Product (Move to Trash)
+    async function deleteProduct(id, name, stock = 0) {
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        if (stock > 0) {
+          confirmed = await showAdminConfirm({
+            title: 'Cảnh Báo Tồn Kho!',
+            type: 'warning',
+            icon: 'alert-triangle',
+            itemLabel: 'SẢN PHẨM CÒN HÀNG',
+            itemName: name,
+            badgeText: `Còn ${stock} chiếc`,
+            badgeType: 'warning',
+            badgeIcon: 'package',
+            message: `Sản phẩm này hiện vẫn còn <strong>${stock} chiếc</strong> trong kho hàng. Bạn có chắc chắn muốn ngừng kinh doanh và chuyển sản phẩm này vào Thùng Rác không?`,
+            tips: 'Sản phẩm sẽ ngừng hiển thị trên website, nhưng vẫn được lưu an toàn trong Thùng Rác để bạn có thể Khôi Phục bất cứ lúc nào.',
+            confirmText: 'Chuyển vào Thùng Rác',
+            cancelText: 'Giữ lại bán tiếp',
+            confirmButtonClass: 'admin-dialog-btn-warning'
+          });
+        } else {
+          confirmed = await showAdminConfirm({
+            title: 'Chuyển Vào Thùng Rác',
+            type: 'warning',
+            icon: 'trash-2',
+            itemLabel: 'SẢN PHẨM HẾT HÀNG',
+            itemName: name,
+            badgeText: 'Hết hàng (0 chiếc)',
+            badgeType: 'info',
+            badgeIcon: 'check-circle-2',
+            message: `Bạn có chắc chắn muốn chuyển sản phẩm <strong>"${name}"</strong> vào Thùng Rác không?`,
+            tips: 'Sản phẩm sẽ được cất giữ an toàn trong Thùng Rác và có thể Khôi Phục lại bất cứ lúc nào.',
+            confirmText: 'Chuyển vào Thùng Rác',
+            cancelText: 'Hủy bỏ',
+            confirmButtonClass: 'admin-dialog-btn-warning'
+          });
+        }
+      } else {
+        confirmed = confirm(`Bạn có chắc muốn chuyển "${name}" vào Thùng Rác?`);
+      }
+
+      if (!confirmed) return;
+
       try {
+        showToast('Đang chuyển sản phẩm vào Thùng Rác...', 'info');
         const res = await fetch(`/api/products/${id}`, {
           method: 'DELETE'
         });
         const data = await res.json();
         if (data.success) {
-          showToast('Xóa sản phẩm thành công!', 'success');
+          showToast(data.message || 'Đã chuyển sản phẩm vào Thùng Rác!', 'success');
           const row = document.getElementById(`row-${id}`);
-          if (row) row.remove();
-          updateKpiCounters();
-          applyLiveFilter();
+          if (row) {
+            transformProductRowToTrashMode(row, id, name);
+            applyLiveFilter();
+          }
         } else {
+          if (typeof showAdminAlert === 'function') {
+            await showAdminAlert({
+              title: 'Không Thể Xóa Sản Phẩm',
+              type: 'danger',
+              itemName: name,
+              message: data.message || 'Lỗi khi xóa sản phẩm'
+            });
+          } else {
+            alert(`⚠️ THÔNG BÁO:\n\n${data.message || 'Lỗi khi xóa sản phẩm'}`);
+          }
           showToast(data.message || 'Lỗi khi xóa sản phẩm', 'error');
         }
       } catch (err) {
         showToast('Có lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function restoreProduct(id, name) {
+      try {
+        showToast('Đang khôi phục sản phẩm...', 'info');
+        const res = await fetch(`/api/products/${id}/restore`, { method: 'PATCH' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã khôi phục sản phẩm thành công!', 'success');
+          const row = document.getElementById(`row-${id}`);
+          if (row) {
+            transformProductRowToActiveMode(row, id, name, data.product || {});
+            applyLiveFilter();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục sản phẩm', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function permanentDeleteProduct(id, name) {
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        confirmed = await showAdminConfirm({
+          title: 'Xóa Vĩnh Viễn Sản Phẩm',
+          type: 'danger',
+          icon: 'trash-2',
+          itemLabel: 'THÙNG RÁC SẢN PHẨM',
+          itemName: name,
+          badgeText: 'XÓA TRIỆT ĐỂ',
+          badgeType: 'danger',
+          message: `Bạn có chắc chắn muốn <strong style="color: #DC2626;">XÓA VĨNH VIỄN</strong> sản phẩm <strong>"${name}"</strong> khỏi cơ sở dữ liệu MongoDB Atlas không?`,
+          tips: 'Hành động này sẽ xóa dữ liệu hoàn toàn và KHÔNG THỂ HOÀN TÁC!',
+          confirmText: 'Xóa Vĩnh Viễn',
+          cancelText: 'Hủy bỏ',
+          confirmButtonClass: 'admin-dialog-btn-danger'
+        });
+      } else {
+        confirmed = confirm(`CẢNH BÁO NGUY HIỂM: Bạn có chắc chắn muốn XÓA VĨNH VIỄN sản phẩm "${name}" khỏi cơ sở dữ liệu MongoDB Atlas?\n\nHành động này KHÔNG THỂ HOÀN TÁC!`);
+      }
+      if (!confirmed) return;
+
+      try {
+        showToast('Đang xóa vĩnh viễn...', 'info');
+        const res = await fetch(`/api/products/${id}?permanent=true`, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã xóa vĩnh viễn sản phẩm!', 'success');
+          const row = document.getElementById(`row-${id}`);
+          if (row) {
+            row.style.transition = 'all 0.3s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(20px)';
+            setTimeout(() => {
+              row.remove();
+              updateProductTabCounts();
+              applyLiveFilter();
+            }, 300);
+          }
+        } else {
+          if (typeof showAdminAlert === 'function') {
+            await showAdminAlert({
+              title: 'Không Thể Xóa Vĩnh Viễn!',
+              type: 'danger',
+              icon: 'shield-alert',
+              itemLabel: 'RÀNG BUỘC KẾ TOÁN',
+              itemName: name,
+              badgeText: data.orderCount ? `${data.orderCount} đơn hàng lịch sử` : 'Có hóa đơn',
+              badgeType: 'purple',
+              badgeIcon: 'file-text',
+              message: data.message || 'Không thể xóa vĩnh viễn sản phẩm khỏi cơ sở dữ liệu.',
+              tips: 'Để bảo toàn lịch sử hóa đơn kế toán và thông tin mua sắm của khách hàng, sản phẩm đã phát sinh đơn hàng chỉ được lưu giữ trong Thùng Rác.',
+              buttonText: 'Đã Hiểu & Đóng'
+            });
+          } else {
+            alert(`⛔ KHÔNG THỂ XÓA VĨNH VIỄN:\n\n${data.message || 'Lỗi khi xóa vĩnh viễn'}`);
+          }
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function emptyTrashProductsConfirm() {
+      const rows = document.querySelectorAll('tr.product-row[data-is-deleted="true"]');
+      if (rows.length === 0) {
+        showToast('Thùng rác hiện đang trống!', 'info');
+        return;
+      }
+
+      let confirmed = false;
+      if (typeof showAdminConfirm === 'function') {
+        confirmed = await showAdminConfirm({
+          title: 'Dọn Sạch Thùng Rác',
+          type: 'danger',
+          icon: 'trash-2',
+          itemLabel: 'THÙNG RÁC SẢN PHẨM',
+          itemName: `${rows.length} sản phẩm`,
+          badgeText: `${rows.length} mục`,
+          badgeType: 'danger',
+          message: `Toàn bộ <strong>${rows.length} sản phẩm</strong> trong Thùng Rác sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu MongoDB Atlas!`,
+          tips: 'Hành động này KHÔNG THỂ HOÀN TÁC. Vui lòng cân nhắc kỹ trước khi dọn sạch.',
+          confirmText: 'Dọn Sạch Vĩnh Viễn',
+          cancelText: 'Hủy bỏ',
+          confirmButtonClass: 'admin-dialog-btn-danger'
+        });
+      } else {
+        confirmed = confirm(`CẢNH BÁO: Bạn có chắc chắn muốn DỌN SẠCH THÙNG RÁC?\n\nToàn bộ ${rows.length} sản phẩm trong Thùng Rác sẽ bị XÓA VĨNH VIỄN khỏi MongoDB Atlas!`);
+      }
+      if (!confirmed) return;
+
+      try {
+        showToast('Đang dọn sạch thùng rác...', 'info');
+        const res = await fetch('/api/products/trash/empty', { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch thùng rác!', 'success');
+          rows.forEach(r => r.remove());
+          updateProductTabCounts();
+          applyLiveFilter();
+        } else {
+          showToast(data.message || 'Lỗi khi dọn thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
       }
     }
 

@@ -24,9 +24,55 @@ block content
           .meta-row(style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9375rem;")
             span(style="color: var(--text-muted);") Địa chỉ giao:
             span= order.shippingAddress
+          if order.discountAmount && order.discountAmount > 0
+            .meta-row(style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9375rem;")
+              span(style="color: var(--text-muted);") Giảm giá voucher (#{order.voucherCode || 'Ưu đãi'}):
+              span(style="color: var(--accent-emerald); font-weight: 700;") -#{new Intl.NumberFormat('vi-VN').format(order.discountAmount)}đ
+          .meta-row(style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9375rem;")
+            span(style="color: var(--text-muted);") Phương thức thanh toán:
+            strong
+              if order.paymentMethod === 'vnpay'
+                | Cổng VNPAY / Thẻ ATM nội địa
+              else if order.paymentMethod === 'bank_transfer'
+                | Chuyển khoản VietQR (Techcombank)
+              else if order.paymentMethod === 'momo'
+                | Ví điện tử MoMo
+              else
+                | Thanh toán khi nhận hàng (COD)
+          .meta-row(style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9375rem;")
+            span(style="color: var(--text-muted);") Tình trạng thanh toán:
+            if order.paymentStatus === 'paid'
+              span.badge(style="background: #DCFCE7; color: #15803D; font-weight: 700; padding: 3px 10px; border-radius: 99px;")
+                | Đã thanh toán#{order.paymentTransactionNo ? ` (GD: ${order.paymentTransactionNo})` : ''}
+            else if order.transferDeclaredAt
+              span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 3px 10px; border-radius: 99px;") Đã báo chuyển khoản (Chờ đối soát)
+            else if order.paymentMethod !== 'cod'
+              span.badge(style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 3px 10px; border-radius: 99px;") Chưa thanh toán
+            else
+              span.badge(style="background: #F1F5F9; color: #475569; font-weight: 700; padding: 3px 10px; border-radius: 99px;") Thanh toán khi nhận hàng
           .meta-row(style="display: flex; justify-content: space-between; font-size: 0.9375rem; border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 10px;")
             span(style="color: var(--text-muted);") Tổng thanh toán:
             strong(style="color: var(--accent-coral); font-size: 1.125rem;")= new Intl.NumberFormat('vi-VN').format(order.totalAmount) + 'đ'
+
+          if order.items && order.items.length
+            div(style="border-top: 1px dashed var(--border-subtle); margin-top: 12px; padding-top: 12px;")
+              div(style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;") Sản phẩm đã đặt
+              div(style="display: flex; flex-direction: column; gap: 6px;")
+                each it in order.items
+                  div(style="display: flex; justify-content: space-between; gap: 8px; font-size: 0.84rem;")
+                    span
+                      strong= it.productName
+                      span(style="color: var(--text-muted); font-size: 0.78rem;")= ` (${it.color || 'Tiêu chuẩn'}${it.size ? ` • Size ${it.size}` : ''}) x${it.quantity || 1}`
+                    strong= new Intl.NumberFormat('vi-VN').format((it.price || 0) * (it.quantity || 1)) + 'đ'
+
+        if order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid' && order.orderStatus !== 'cancelled'
+          div(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; text-align: left;")
+            div(style="font-size: 0.875rem; color: #92400E;")
+              strong= order.transferDeclaredAt ? 'Đơn hàng đang chờ Admin xác nhận giao dịch chuyển khoản.' : 'Đơn hàng của bạn chưa hoàn tất thanh toán trực tuyến.'
+              div(style="font-size: 0.8rem; margin-top: 2px;") Bạn có thể mở lại trang thanh toán để quét mã VietQR Techcombank hoặc thanh toán qua thẻ ATM VNPAY.
+            a.btn.btn-sm.btn-primary(href=`/payment/${order.orderCode}`, style="background: #0F172A; border-color: #0F172A; white-space: nowrap;")
+              i(data-lucide="qr-code", style="width: 15px; height: 15px;")
+              | Thanh Toán Ngay
 
       if !currentUser
         .member-invite-box(style="background: linear-gradient(135deg, #FAF8F5 0%, #F5EFEB 100%); border: 1px dashed var(--accent-gold); border-radius: var(--radius-md); padding: 22px; margin-bottom: 26px; text-align: left;")

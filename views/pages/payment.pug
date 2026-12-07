@@ -1,0 +1,464 @@
+extends ../layouts/main
+
+block content
+  .container(style="padding: 36px 20px 80px; max-width: 1100px;")
+    //- Top Breadcrumb & Status
+    div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;")
+      div
+        div(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+          a(href="/") Trang Chủ
+          span(style="margin: 0 8px;") /
+          a(href="/checkout") Thanh Toán
+          span(style="margin: 0 8px;") /
+          span(style="color: var(--text-main); font-weight: 700;")= order.orderCode
+        h1(style="font-size: 1.75rem; font-weight: 800; color: var(--text-main); margin: 0;")
+          | Thanh Toán Đơn Hàng #{order.orderCode}
+      if order.orderStatus === 'cancelled' || order.orderStatus === 'expired'
+        div(style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: #FEE2E2; color: #991B1B; font-weight: 700; font-size: 0.8125rem;")
+          i(data-lucide="x-circle", style="width: 15px; height: 15px;")
+          span= order.orderStatus === 'expired' ? 'Hết hạn thanh toán' : 'Đã hủy đơn'
+      else if order.orderStatus === 'reconciling'
+        div(style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: #FEF3C7; color: #B45309; font-weight: 700; font-size: 0.8125rem;")
+          i(data-lucide="shield-alert", style="width: 15px; height: 15px;")
+          span Chờ đối soát thanh toán
+      else
+        div#paymentCountdownWrap(style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 0.8125rem;")
+          i(data-lucide="clock", style="width: 15px; height: 15px;")
+          span= expiresAtIso ? 'Thời gian giữ đơn:' : 'Trạng thái:'
+          strong#paymentCountdown(style="font-family: monospace;")= expiresAtIso ? '--:--' : 'Chờ TT'
+
+    if order.orderStatus === 'cancelled' || order.orderStatus === 'expired'
+      .admin-card(style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-md); padding: 28px; text-align: center;")
+        i(data-lucide="x-circle", style="width: 44px; height: 44px; color: #DC2626; margin: 0 auto 12px;")
+        h2(style="font-size: 1.25rem; font-weight: 800; color: #991B1B; margin-bottom: 8px;")
+          = order.orderStatus === 'expired' ? 'Đơn Hàng Đã Hết Hạn Thanh Toán' : 'Đơn Hàng Đã Bị Hủy'
+        p(style="color: #7F1D1D; font-size: 0.9rem; margin-bottom: 20px;")
+          = order.cancelReason || order.paymentErrorMessage || `Đơn hàng ${order.orderCode} đã đóng nên không thể tiếp tục thanh toán.`
+        div(style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;")
+          a.btn.btn-primary(href="/shop") Tiếp Tục Mua Sắm
+          a.btn.btn-outline(href=`/track-order?code=${order.orderCode}`) Kiểm Tra Chi Tiết Đơn
+    else if order.orderStatus === 'reconciling'
+      .admin-card(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: var(--radius-md); padding: 28px; text-align: center;")
+        i(data-lucide="clock", style="width: 44px; height: 44px; color: #D97706; margin: 0 auto 12px;")
+        h2(style="font-size: 1.25rem; font-weight: 800; color: #92400E; margin-bottom: 8px;") Đơn Hàng Đang Chờ Đối Soát Thanh Toán
+        p(style="color: #78350F; font-size: 0.9rem; margin-bottom: 20px;")
+          = order.paymentReviewNote || order.paymentErrorMessage || `Hệ thống đã ghi nhận thông tin giao dịch cho đơn ${order.orderCode} và đang kiểm tra đối soát ngân hàng. Đơn sẽ tự chuyển sang Chờ duyệt ngay khi tiền được xác minh.`
+        div(style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;")
+          a.btn.btn-primary(href=`/track-order?code=${order.orderCode}`) Theo Dõi Tiến Trình
+          a.btn.btn-outline(href="/profile") Về Đơn Hàng Của Tôi
+    else
+      if isConfirmingPayment
+        .payment-confirming-banner(style="background: #EFF6FF; border: 1px solid #BFDBFE; border-left: 4px solid #2563EB; border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px;")
+          span(style="width: 12px; height: 12px; border-radius: 50%; background: #2563EB; flex-shrink: 0; animation: atelierPulseDot 1.8s infinite;")
+          div
+            strong(style="color: #1E3A8A; display: block; font-size: 0.95rem;") Đang xác nhận thanh toán với VNPAY...
+            span(style="color: #1E40AF; font-size: 0.84rem;") Hệ thống đã tiếp nhận phản hồi từ cổng thanh toán và đang đối soát giao dịch chính thức từ VNPAY (tự động chuyển trang sau ít giây).
+      else if paymentError
+        .payment-error-banner(style="background: #FEF2F2; border: 1px solid #FECACA; border-left: 4px solid #DC2626; border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;")
+          div(style="display: flex; align-items: flex-start; gap: 12px;")
+            i(data-lucide="alert-triangle", style="width: 22px; height: 22px; color: #DC2626; flex-shrink: 0; margin-top: 2px;")
+            div
+              strong(style="color: #991B1B; display: block; font-size: 0.95rem;") Thanh toán VNPAY chưa thành công (Mã lỗi #{paymentError.code})
+              span(style="color: #7F1D1D; font-size: 0.85rem;")= paymentError.message
+          if showVnpayOption
+            button.btn.btn-sm.btn-primary(type="button", onclick="retryVnpay('VNBANK')", style="background: #1D4ED8; border-color: #1D4ED8;")
+              i(data-lucide="rotate-ccw", style="width: 14px; height: 14px;")
+              | Thanh Toán Lại Qua VNPAY
+
+      .payment-page-grid
+        //- Left: Active Payment Method Panel
+        div(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 28px; box-shadow: var(--shadow-sm);")
+          if order.paymentMethod === 'vnpay'
+            //- VNPAY Unpaid / Retry View
+            div(style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);")
+              div(style="display: flex; align-items: center; gap: 10px;")
+                div(style="width: 42px; height: 42px; border-radius: 10px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.78rem;") VNPAY
+                div
+                  h2(style="font-size: 1.15rem; font-weight: 800; margin: 0;") Thanh Toán Qua VNPAY / Thẻ ATM
+                  p(style="font-size: 0.8rem; color: var(--text-muted); margin: 2px 0 0;") Đơn hàng đang chờ thanh toán trực tuyến qua cổng VNPAY.
+              div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                span.badge(style="background: #EFF6FF; color: #1D4ED8; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 0.72rem;")= `Lần thử VNPAY: ${paymentAttemptsCount || 0}/${maxPaymentAttempts || 4}`
+                span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem;") Chưa thanh toán
+
+            if showVnpayOption
+              - const reachedVnpayCap = (paymentAttemptsCount || 0) >= (maxPaymentAttempts || 4)
+              div(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 18px; margin-bottom: 20px;")
+                if reachedVnpayCap
+                  div(style="font-size: 0.85rem; color: #991B1B; font-weight: 700; margin-bottom: 10px;")
+                    = `Đơn hàng này đã đạt tối đa ${maxPaymentAttempts || 4} lần tạo giao dịch VNPAY. Vui lòng chuyển sang Chuyển khoản VietQR Techcombank bên dưới hoặc liên hệ CSKH.`
+                else
+                  div(style="font-size: 0.875rem; color: #334155; margin-bottom: 14px;")
+                    | Chọn hình thức trên cổng VNPAY để tiến hành thanh toán số tiền 
+                    strong(style="color: #E11D48; font-size: 1rem;")= new Intl.NumberFormat('vi-VN').format(order.totalAmount) + 'đ'
+                    | :
+                div(style="display: flex; gap: 10px; flex-wrap: wrap;")
+                  button.btn.btn-primary(type="button", disabled=reachedVnpayCap, onclick="retryVnpay('VNBANK')", style=`flex: 1; min-width: 210px; background: #1D4ED8; border-color: #1D4ED8; ${reachedVnpayCap ? 'opacity: 0.5; cursor: not-allowed;' : ''}`)
+                    i(data-lucide="credit-card", style="width: 17px; height: 17px;")
+                    | Thanh Toán Thẻ ATM Nội Địa
+                  if enableVnpayQr
+                    button.btn.btn-outline(type="button", disabled=reachedVnpayCap, onclick="retryVnpay('VNPAYQR')", style=`flex: 1; min-width: 190px; border-color: #CBD5E1; ${reachedVnpayCap ? 'opacity: 0.5; cursor: not-allowed;' : ''}`)
+                      i(data-lucide="qr-code", style="width: 17px; height: 17px;")
+                      | Quét Mã VNPAY-QR
+            else
+              div(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; color: #92400E; font-size: 0.85rem; line-height: 1.55;")
+                strong(style="display: block; margin-bottom: 4px;") Cổng thanh toán VNPAY hiện chưa được cấu hình Merchant Key
+                span Vui lòng chuyển đơn hàng sang #[strong Chuyển khoản VietQR Techcombank] hoặc #[strong COD khi nhận hàng] bên dưới để tiếp tục thanh toán ngay.
+
+            div(style="border-top: 1px dashed var(--border-subtle); padding-top: 18px; margin-top: 18px;")
+              div(style="font-size: 0.8125rem; font-weight: 700; color: var(--text-muted); margin-bottom: 10px;") Hoặc đổi phương thức thanh toán / hủy đơn:
+              div(style="display: flex; gap: 10px; flex-wrap: wrap;")
+                button.btn.btn-sm.btn-secondary(type="button", onclick="switchOrderMethod('bank_transfer')")
+                  i(data-lucide="qr-code", style="width: 14px; height: 14px;")
+                  | Chuyển sang VietQR Techcombank
+                button.btn.btn-sm.btn-outline(type="button", disabled=(checkoutPolicy && !checkoutPolicy.codAllowed), title=(checkoutPolicy && !checkoutPolicy.codAllowed ? checkoutPolicy.codBlockReason : ''), onclick="switchOrderMethod('cod')", style=(checkoutPolicy && !checkoutPolicy.codAllowed ? 'opacity: 0.5; cursor: not-allowed;' : ''))
+                  i(data-lucide="truck", style="width: 14px; height: 14px;")
+                  | #{(checkoutPolicy && !checkoutPolicy.codAllowed) ? 'Tạm khóa đổi sang COD' : 'Đổi sang COD khi nhận hàng'}
+                if ['awaiting_payment', 'pending'].includes(order.orderStatus) && paymentToken
+                  button#cancelUnpaidVnpayBtn.btn.btn-sm.btn-outline(type="button", disabled=(checkoutPolicy && !checkoutPolicy.canSelfCancel), title=(checkoutPolicy && !checkoutPolicy.canSelfCancel ? checkoutPolicy.selfCancelBlockMessage : ''), onclick="cancelUnpaidOrder()", style=`border-color: #FECACA; color: #DC2626; ${(checkoutPolicy && !checkoutPolicy.canSelfCancel) ? 'opacity: 0.5; cursor: not-allowed;' : ''}`)
+                    i(data-lucide="x-circle", style="width: 14px; height: 14px;")
+                    | #{(checkoutPolicy && !checkoutPolicy.canSelfCancel) ? 'Đã hết lượt tự hủy' : 'Hủy đơn hàng'}
+          else
+            //- VietQR Techcombank Payment View
+            div(style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 10px;")
+              div(style="display: flex; align-items: center; gap: 10px;")
+                div(style="width: 42px; height: 42px; border-radius: 10px; background: #FEF2F2; color: #E11D48; display: flex; align-items: center; justify-content: center;")
+                  i(data-lucide="qr-code", style="width: 22px; height: 22px;")
+                div
+                  h2(style="font-size: 1.15rem; font-weight: 800; margin: 0;") Quét Mã VietQR Techcombank
+                  p(style="font-size: 0.8rem; color: var(--text-muted); margin: 2px 0 0;") Mở App Ngân hàng bất kỳ và quét mã QR bên dưới (tự động điền sẵn số tiền).
+              span.badge(style="background: #FEE2E2; color: #BE123C; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem;") NAPAS 247
+
+            .vietqr-split-grid
+              //- Dynamic VietQR Image Card
+              .vietqr-frame-box(style="padding: 16px 14px 12px;")
+                .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;") TECHCOMBANK
+                img#vietqrImage(
+                  src=vietqr.qrImageUrl,
+                  alt=`Mã VietQR Techcombank đơn ${order.orderCode}`,
+                  style="width: 100%; max-width: 205px; margin: 0 auto; border-radius: 8px;",
+                  onerror="document.getElementById('vietqrImage').style.display='none'; document.getElementById('vietqrOfflineFallback').style.display='block';"
+                )
+                #vietqrOfflineFallback(style="display: none; padding: 24px 10px; background: #F8FAFC; border-radius: 8px; color: #475569; font-size: 0.8rem;")
+                  i(data-lucide="wifi-off", style="width: 28px; height: 28px; margin: 0 auto 8px; color: #94A3B8;")
+                  div Không tải được ảnh QR từ máy chủ VietQR. Vui lòng chuyển khoản thủ công theo thông tin bên cạnh.
+                .vietqr-frame-footer(style="margin-top: 10px; font-size: 0.78rem;")
+                  span(style="color: #DC2626;") VIETQR
+                  |  &bull; 
+                  span(style="color: #0284C7;") napas 247
+
+              //- Copyable Bank Info
+              div(style="display: flex; flex-direction: column; gap: 10px; font-size: 0.875rem;")
+                div(style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                  div
+                    div(style="font-size: 0.72rem; color: var(--text-muted);") Ngân hàng thụ hưởng
+                    strong(style="color: #0F172A;")= vietqr.bankName
+                  span(style="font-size: 0.72rem; font-weight: 800; color: #E11D48; background: #FEF2F2; padding: 3px 8px; border-radius: 4px;")= vietqr.bankId
+
+                div(style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                  div
+                    div(style="font-size: 0.72rem; color: var(--text-muted);") Số tài khoản
+                    strong(style="font-family: monospace; font-size: 1rem; color: #0F172A;")= vietqr.accountNoDisplay
+                  button.btn.btn-sm.btn-outline(type="button", onclick=`copyText('${vietqr.accountNo}', 'Đã sao chép số tài khoản')`, style="padding: 4px 10px; font-size: 0.72rem;")
+                    i(data-lucide="copy", style="width: 12px; height: 12px;")
+                    | Sao chép
+
+                div(style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;")
+                  div
+                    div(style="font-size: 0.72rem; color: var(--text-muted);") Chủ tài khoản
+                    strong(style="color: #0F172A;")= vietqr.accountName
+
+                div(style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #FEF2F2; border-radius: 8px; border: 1px solid #FECACA;")
+                  div
+                    div(style="font-size: 0.72rem; color: #991B1B;") Số tiền chuyển khoản chính xác
+                    strong(style="font-size: 1.05rem; color: #DC2626;")= new Intl.NumberFormat('vi-VN').format(vietqr.amount) + 'đ'
+                  button.btn.btn-sm.btn-outline(type="button", onclick=`copyText('${vietqr.amount}', 'Đã sao chép số tiền')`, style="padding: 4px 10px; font-size: 0.72rem; border-color: #FCA5A5; color: #991B1B;")
+                    i(data-lucide="copy", style="width: 12px; height: 12px;")
+                    | Sao chép
+
+                div(style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #FFFBEB; border-radius: 8px; border: 1px solid #FDE68A;")
+                  div
+                    div(style="font-size: 0.72rem; color: #92400E;") Nội dung chuyển khoản (bắt buộc đúng)
+                    strong(style="font-family: monospace; font-size: 0.95rem; color: #B45309;")= vietqr.transferContent
+                  button.btn.btn-sm.btn-outline(type="button", onclick=`copyText('${vietqr.transferContent}', 'Đã sao chép nội dung chuyển khoản')`, style="padding: 4px 10px; font-size: 0.72rem; border-color: #FCD34D; color: #92400E;")
+                    i(data-lucide="copy", style="width: 12px; height: 12px;")
+                    | Sao chép
+
+            //- Live Auto-Reconciliation Banner & Payment Warnings
+            style.
+              @keyframes atelierPulseDot {
+                0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+                70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+                100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+              }
+
+            #paymentLiveWarning(style=`margin-top: 16px; padding: 12px 14px; border-radius: 10px; font-size: 0.83rem; display: ${order.paymentErrorMessage ? 'flex' : 'none'}; align-items: flex-start; gap: 10px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B;`)
+              i(data-lucide="alert-circle", style="width: 18px; height: 18px; color: #DC2626; flex-shrink: 0; margin-top: 1px;")
+              div
+                strong Lưu ý giao dịch ngân hàng: 
+                span#paymentLiveWarningText= order.paymentErrorMessage || ''
+
+            #vietqrAutoListenBanner(style="margin-top: 18px; padding: 14px 16px; border-radius: 10px; font-size: 0.84rem; display: flex; align-items: flex-start; gap: 12px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46;")
+              span(style="width: 10px; height: 10px; border-radius: 50%; background: #10B981; flex-shrink: 0; margin-top: 5px; animation: atelierPulseDot 1.8s infinite;")
+              div
+                strong= isAutoWebhookConfigured ? 'Hệ thống đang tự động lắng nghe giao dịch từ Techcombank...' : 'Hệ thống đang tự động kiểm tra đối soát thanh toán (mỗi 3 giây)...'
+                div(style="font-size: 0.78rem; margin-top: 3px; color: #047857; line-height: 1.45;")
+                  | Sau khi quét mã &amp; chuyển đúng nội dung 
+                  strong= vietqr.transferContent
+                  | , trang sẽ tự động xác nhận ngay khi nhận giao dịch thực tế (không cần tải lại trang).
+
+            //- Secondary manual-notice confirmation (stays on /payment/:orderCode)
+            #vietqrStatusBanner(style=`margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 0.82rem; display: ${order.transferDeclaredAt ? 'flex' : 'none'}; align-items: center; gap: 10px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF;`)
+              i(data-lucide="bell-ring", style="width: 18px; height: 18px; color: #2563EB; flex-shrink: 0;")
+              div
+                strong Đã gửi tín hiệu nhờ Admin kiểm tra thủ công!
+                div(style="font-size: 0.76rem; margin-top: 2px;") Hệ thống vẫn tiếp tục quét tự động; Admin cũng đã nhận thông báo để kiểm tra sao kê Techcombank giúp bạn.
+
+            div(style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;")
+              if ['awaiting_payment', 'pending'].includes(order.orderStatus) && paymentToken
+                button#cancelUnpaidBtn.btn.btn-outline(type="button", disabled=(checkoutPolicy && !checkoutPolicy.canSelfCancel), title=(checkoutPolicy && !checkoutPolicy.canSelfCancel ? checkoutPolicy.selfCancelBlockMessage : ''), onclick="cancelUnpaidOrder()", style=`border-color: #FECACA; color: #DC2626; ${(checkoutPolicy && !checkoutPolicy.canSelfCancel) ? 'opacity: 0.5; cursor: not-allowed;' : ''}`)
+                  i(data-lucide="x-circle", style="width: 16px; height: 16px;")
+                  | #{(checkoutPolicy && !checkoutPolicy.canSelfCancel) ? 'Đã hết lượt tự hủy' : 'Hủy đơn hàng'}
+              button#declareTransferBtn.btn.btn-outline(type="button", onclick="declareVietqrTransfer()", disabled=Boolean(order.transferDeclaredAt), style="flex: 1; min-width: 240px; border-color: #CBD5E1; color: #475569; font-size: 0.82rem;")
+                i(data-lucide="help-circle", style="width: 15px; height: 15px;")
+                span= order.transferDeclaredAt ? 'Đã Báo Admin Kiểm Tra' : 'Chưa thấy tự duyệt? Báo Admin kiểm tra'
+
+            div(style="border-top: 1px dashed var(--border-subtle); padding-top: 16px; margin-top: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;")
+              span(style="font-size: 0.8rem; color: var(--text-muted);")= showVnpayOption !== false ? 'Muốn đổi sang hình thức thanh toán khác?' : 'Hoặc thanh toán khi nhận hàng:'
+              div(style="display: flex; gap: 8px; flex-wrap: wrap;")
+                if showVnpayOption !== false
+                  button.btn.btn-sm.btn-outline(type="button", onclick="switchOrderMethod('vnpay', 'VNBANK')", style="font-size: 0.78rem;")
+                    i(data-lucide="credit-card", style="width: 13px; height: 13px;")
+                    | Đổi sang Thẻ ATM / VNPAY
+                button.btn.btn-sm.btn-outline(type="button", disabled=(checkoutPolicy && !checkoutPolicy.codAllowed), title=(checkoutPolicy && !checkoutPolicy.codAllowed ? checkoutPolicy.codBlockReason : ''), onclick="switchOrderMethod('cod')", style=`font-size: 0.78rem; ${(checkoutPolicy && !checkoutPolicy.codAllowed) ? 'opacity: 0.5; cursor: not-allowed;' : ''}`)
+                  | #{(checkoutPolicy && !checkoutPolicy.codAllowed) ? 'Tạm khóa đổi sang COD' : 'Đổi sang COD'}
+
+        //- Right: Order Summary Card
+        div(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-sm);")
+          h3(style="font-size: 1.0625rem; font-weight: 800; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);")
+            | Chi Tiết Đơn #{order.orderCode}
+
+          div(style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; margin-bottom: 16px;")
+            div(style="display: flex; justify-content: space-between;")
+              span(style="color: var(--text-muted);") Người nhận:
+              strong= order.customerName
+            div(style="display: flex; justify-content: space-between;")
+              span(style="color: var(--text-muted);") Điện thoại:
+              strong= order.customerPhone
+            div
+              span(style="color: var(--text-muted);") Địa chỉ: 
+              span= order.shippingAddress
+
+          div(style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding: 12px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); margin-bottom: 14px;")
+            each item in (order.items || [])
+              div(style="display: flex; align-items: center; gap: 10px; font-size: 0.8125rem;")
+                img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 42px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border-subtle);")
+                div(style="flex: 1; min-width: 0;")
+                  div(style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;")= item.productName
+                  div(style="font-size: 0.72rem; color: var(--text-muted);")= `${item.color || 'Tiêu chuẩn'}${item.size ? ` • Size ${item.size}` : ''} x ${item.quantity}`
+                strong= new Intl.NumberFormat('vi-VN').format((item.price || 0) * (item.quantity || 1)) + 'đ'
+
+          div(style="display: flex; flex-direction: column; gap: 8px; font-size: 0.875rem;")
+            div(style="display: flex; justify-content: space-between;")
+              span(style="color: var(--text-muted);") Tạm tính:
+              span= new Intl.NumberFormat('vi-VN').format(order.subtotal || order.totalAmount) + 'đ'
+            div(style="display: flex; justify-content: space-between;")
+              span(style="color: var(--text-muted);") Phí vận chuyển:
+              span(style="color: var(--accent-emerald); font-weight: 600;")= (order.shippingFee > 0) ? new Intl.NumberFormat('vi-VN').format(order.shippingFee) + 'đ' : 'Miễn phí'
+            if order.discountAmount && order.discountAmount > 0
+              div(style="display: flex; justify-content: space-between; color: var(--accent-coral);")
+                span Giảm giá (#{order.voucherCode || 'Voucher'}):
+                strong= '-' + new Intl.NumberFormat('vi-VN').format(order.discountAmount) + 'đ'
+            div(style="display: flex; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 1.05rem;")
+              strong Tổng thanh toán:
+              strong(style="color: var(--accent-coral);")= new Intl.NumberFormat('vi-VN').format(order.totalAmount) + 'đ'
+
+  script.
+    const ORDER_CODE = '#{order.orderCode}';
+    const PAYMENT_TOKEN = '#{paymentToken || ""}';
+    const EXPIRES_AT_ISO = '#{expiresAtIso || ""}';
+    const INITIAL_ORDER_STATUS = '#{order.orderStatus || "pending"}';
+    const IS_CONFIRMING_PAYMENT = #{isConfirmingPayment ? 'true' : 'false'};
+    const CONFIRMING_TXN_REF = '#{confirmingTxnRef || ""}';
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg || 'Đã sao chép!', 'success');
+        }).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(successMsg || 'Đã sao chép!', 'success');
+    }
+
+    async function declareVietqrTransfer() {
+      const btn = document.getElementById('declareTransferBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/payment/vietqr/declare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ORDER_CODE })
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (data.alreadyPaid) {
+            window.location.href = `/order-success?orderCode=${encodeURIComponent(ORDER_CODE)}&payment=vietqr_paid`;
+            return;
+          }
+          const banner = document.getElementById('vietqrStatusBanner');
+          if (banner) banner.style.display = 'flex';
+          if (btn && btn.querySelector('span')) {
+            btn.querySelector('span').textContent = 'Đã Báo Admin Kiểm Tra';
+          }
+          showToast(data.message, 'success');
+        } else {
+          showToast(data.message || 'Không thể gửi xác nhận', 'error');
+          if (btn) btn.disabled = false;
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function cancelUnpaidOrder() {
+      if (!confirm('Bạn chắc chắn muốn hủy đơn hàng này? Sản phẩm giữ chỗ và mã giảm giá (nếu có) sẽ được hoàn lại.')) return;
+      const btn = document.getElementById('cancelUnpaidBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/payment/cancel-unpaid', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ORDER_CODE, token: PAYMENT_TOKEN })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(data.message || 'Đã hủy đơn hàng thành công.', 'success');
+          setTimeout(() => { window.location.reload(); }, 500);
+        } else {
+          showToast(data.message || 'Không thể hủy đơn hàng', 'error');
+          if (btn) btn.disabled = false;
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function retryVnpay(bankCode) {
+      try {
+        const res = await fetch('/api/payment/vnpay/create-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ORDER_CODE, bankCode: bankCode || 'VNBANK' })
+        });
+        const data = await res.json();
+        if (data.alreadyPaid && data.redirectUrl) {
+          showToast(data.message || 'Đơn hàng đã thanh toán thành công!', 'success');
+          window.location.href = data.redirectUrl;
+        } else if (data.success && data.paymentUrl) {
+          window.location.href = data.paymentUrl;
+        } else if (data.redirectUrl) {
+          window.location.href = data.redirectUrl;
+        } else {
+          showToast(data.message || 'Không thể khởi tạo cổng VNPAY', 'error');
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối cổng thanh toán', 'error');
+      }
+    }
+
+    async function switchOrderMethod(paymentMethod, bankCode) {
+      try {
+        const res = await fetch('/api/payment/switch-method', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ORDER_CODE, paymentMethod, bankCode })
+        });
+        const data = await res.json();
+        if (data.success && data.redirectUrl) {
+          window.location.href = data.redirectUrl;
+        } else {
+          showToast(data.message || 'Không thể chuyển phương thức thanh toán', 'error');
+        }
+      } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    let isCheckingStatus = false;
+    async function pollPaymentStatus() {
+      if (isCheckingStatus) return;
+      isCheckingStatus = true;
+      try {
+        const verifyQuery = IS_CONFIRMING_PAYMENT
+          ? `?verify=1${CONFIRMING_TXN_REF ? `&txnRef=${encodeURIComponent(CONFIRMING_TXN_REF)}` : ''}`
+          : '';
+        const res = await fetch(`/api/payment/status/${encodeURIComponent(ORDER_CODE)}${verifyQuery}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (json.success && json.data) {
+          if (json.data.paymentStatus === 'paid') {
+            window.location.href = `/order-success?orderCode=${encodeURIComponent(ORDER_CODE)}&payment=paid`;
+            return;
+          }
+          if ((json.data.orderStatus === 'cancelled' || json.data.orderStatus === 'expired' || json.data.orderStatus === 'reconciling') && INITIAL_ORDER_STATUS !== json.data.orderStatus) {
+            window.location.reload();
+            return;
+          }
+          if (IS_CONFIRMING_PAYMENT && json.data.paymentStatus === 'unpaid' && (json.data.paymentErrorMessage || !json.data.hasPendingVnpayAttempt)) {
+            const failMsg = json.data.paymentErrorMessage || 'Giao dịch thanh toán chưa hoàn tất. Vui lòng thử lại.';
+            window.location.href = `/payment/${encodeURIComponent(ORDER_CODE)}?status=failed&code=99&message=${encodeURIComponent(failMsg)}`;
+            return;
+          }
+          if (json.data.paymentErrorMessage) {
+            const warnBox = document.getElementById('paymentLiveWarning');
+            const warnText = document.getElementById('paymentLiveWarningText');
+            if (warnBox) warnBox.style.display = 'flex';
+            if (warnText) warnText.textContent = json.data.paymentErrorMessage;
+          }
+        }
+      } catch (e) {} finally {
+        isCheckingStatus = false;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const timerEl = document.getElementById('paymentCountdown');
+      const expiresMs = EXPIRES_AT_ISO ? Date.parse(EXPIRES_AT_ISO) : 0;
+      let expiryTriggered = false;
+
+      if (timerEl && expiresMs > 0 && INITIAL_ORDER_STATUS !== 'cancelled' && INITIAL_ORDER_STATUS !== 'expired') {
+        const renderRemaining = () => {
+          const remaining = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+          const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+          const s = String(remaining % 60).padStart(2, '0');
+          timerEl.textContent = `${m}:${s}`;
+          if (remaining === 0 && !expiryTriggered) {
+            expiryTriggered = true;
+            pollPaymentStatus();
+          }
+        };
+        renderRemaining();
+        setInterval(renderRemaining, 1000);
+      }
+
+      // Live auto-reconciliation poll (immediate QueryDR check when confirming, then every 3 seconds)
+      if (INITIAL_ORDER_STATUS !== 'cancelled' && INITIAL_ORDER_STATUS !== 'expired') {
+        if (IS_CONFIRMING_PAYMENT) {
+          pollPaymentStatus();
+        }
+        setInterval(pollPaymentStatus, 3000);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    });

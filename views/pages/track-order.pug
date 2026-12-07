@@ -3,12 +3,13 @@ extends ../layouts/main
 mixin renderTracker(status)
   - const steps = ['pending', 'confirmed', 'shipping', 'completed']
   - const stepLabels = ['Đặt Hàng', 'Đã Xác Nhận', 'Đang Vận Chuyển', 'Thành Công']
-  - const currentIdx = status === 'cancelled' ? -1 : (steps.indexOf(status) !== -1 ? steps.indexOf(status) : 1)
+  - const isClosed = status === 'cancelled' || status === 'expired'
+  - const currentIdx = isClosed ? -1 : ((steps.indexOf(status) !== -1) ? steps.indexOf(status) : 0)
   
-  if status === 'cancelled'
+  if status === 'cancelled' || status === 'expired'
     .cancelled-alert(style="background: #FEE2E2; border: 1px solid #FCA5A5; color: #991B1B; padding: 14px 20px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 10px;")
       i(data-lucide="alert-octagon", style="width: 20px; height: 20px;")
-      strong Đơn hàng này đã bị hủy. Vui lòng liên hệ hotline 1900 8888 nếu bạn cần hỗ trợ đặt lại.
+      strong= status === 'expired' ? 'Đơn hàng này đã hết hạn giữ thanh toán (15 phút). Bạn có thể đặt lại đơn mới bất cứ lúc nào.' : 'Đơn hàng này đã bị hủy. Vui lòng liên hệ hotline 1900 8888 nếu bạn cần hỗ trợ đặt lại.'
   else
     .timeline-track(style="display: flex; justify-content: space-between; position: relative;")
       .timeline-line-bg(style="position: absolute; top: 16px; left: 30px; right: 30px; height: 3px; background: #E5E7EB; z-index: 1;")
@@ -28,20 +29,28 @@ mixin renderTracker(status)
 
 block content
   - 
-    function getStatusLabel(st) {
+    function getStatusLabel(st, ord) {
+      if (ord && ord.statusLabel) return ord.statusLabel;
+      const o = ord || {};
+      const isOnline = o.paymentMethod && o.paymentMethod !== 'cod';
+      const isPaid = o.paymentStatus === 'paid';
       switch(st) {
-        case 'pending': return 'Chờ Xác Nhận';
+        case 'awaiting_payment': return 'Chờ Thanh Toán';
+        case 'reconciling': return 'Chờ Đối Soát';
+        case 'pending': return (isOnline && !isPaid) ? (o.transferDeclaredAt ? 'Chờ Đối Soát' : 'Chờ Thanh Toán') : 'Chờ Duyệt';
         case 'confirmed': case 'processing': return 'Đã Xác Nhận & Đang Đóng Gói';
         case 'shipping': return 'Đang Giao Hàng';
         case 'completed': return 'Giao Hàng Thành Công';
         case 'cancelled': return 'Đã Hủy Đơn';
+        case 'expired': return 'Hết Hạn Thanh Toán';
         default: return 'Đang Xử Lý';
       }
     }
     function getPaymentMethodLabel(pm) {
       switch(pm) {
         case 'cod': return 'Thanh toán khi nhận hàng (COD)';
-        case 'bank_transfer': return 'Chuyển khoản VietQR';
+        case 'bank_transfer': return 'Chuyển khoản VietQR (Techcombank)';
+        case 'vnpay': return 'Cổng VNPAY / Thẻ ATM nội địa';
         case 'momo': return 'Ví điện tử MoMo';
         default: return 'Tiền mặt (COD)';
       }
@@ -51,56 +60,74 @@ block content
     //- Page Header
     .tracking-header(style="text-align: center; margin-bottom: 36px;")
       .tracking-badge(style="display: inline-flex; align-items: center; gap: 6px; background: rgba(197, 160, 89, 0.12); color: var(--accent-gold); font-size: 0.8125rem; font-weight: 700; padding: 6px 14px; border-radius: 20px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px;")
-        i(data-lucide="package-search", style="width: 15px; height: 15px;")
-        | ATELIER TRACKING
+        i(data-lucide="shield-check", style="width: 15px; height: 15px;")
+        | ATELIER SECURE TRACKING
       h1(style="font-size: 2.25rem; font-weight: 800; color: var(--text-main); margin-bottom: 10px; letter-spacing: -0.5px;") Tra Cứu Đơn Hàng
-      p(style="color: var(--text-muted); font-size: 1rem; max-width: 580px; margin: 0 auto; line-height: 1.6;")
-        | Kiểm tra trạng thái vận chuyển và thông tin đơn hàng nhanh chóng mà không cần đăng nhập tài khoản.
+      p(style="color: var(--text-muted); font-size: 1rem; max-width: 600px; margin: 0 auto; line-height: 1.6;")
+        | Xác minh bằng Mã đơn hàng và Số điện thoại đặt hàng để kiểm tra trạng thái đơn an toàn, bảo mật thông tin cá nhân.
 
-    //- Search Box Form
+    //- Search Box Form (2-factor verification for guests; code-only allowed for logged-in owner)
     .tracking-search-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 28px 32px; box-shadow: var(--shadow-sm); margin-bottom: 36px;")
       form#track-form(onsubmit="handleTrackSearch(event)")
-        label.form-label(style="font-weight: 700; font-size: 0.9375rem; margin-bottom: 10px; display: block;")
-          | Nhập Mã Đơn Hàng hoặc Số Điện Thoại Đặt Hàng:
-        .search-input-group(style="display: flex; gap: 12px; flex-wrap: wrap;")
-          .input-with-icon(style="flex: 1; min-width: 260px; position: relative;")
-            i(data-lucide="search", style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted);")
-            input#track-input.form-control(
-              type="text",
-              placeholder="Ví dụ: ORD-69261 hoặc 0987654321...",
-              value=(initialQuery || ''),
-              style="padding-left: 44px; height: 48px; font-size: 1rem;",
-              required
-            )
-          button#track-submit-btn.btn.btn-primary(type="submit", style="height: 48px; padding: 0 28px; font-weight: 700;")
-            i(data-lucide="compass", style="width: 18px; height: 18px;")
-            | Tra Cứu Ngay
+        .search-input-group(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end;")
+          div
+            label.form-label(for="track-code", style="font-weight: 700; font-size: 0.875rem; margin-bottom: 8px; display: block;")
+              | Mã Đơn Hàng *
+            .input-with-icon(style="position: relative;")
+              i(data-lucide="hash", style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--text-muted);")
+              input#track-code.form-control(
+                type="text",
+                placeholder="Ví dụ: ORD-69261",
+                value=(initialOrderCode || ''),
+                style="padding-left: 42px; height: 48px; font-size: 0.96rem; text-transform: uppercase;",
+                required
+              )
+          div
+            label.form-label(for="track-phone", style="font-weight: 700; font-size: 0.875rem; margin-bottom: 8px; display: block;")
+              | Số Điện Thoại Đặt Hàng #{isAuthenticated ? '(bắt buộc nếu đơn đặt khách)' : '*'}
+            .input-with-icon(style="position: relative;")
+              i(data-lucide="phone", style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--text-muted);")
+              input#track-phone.form-control(
+                type="tel",
+                placeholder="Ví dụ: 09xx xxx xxx",
+                value=(initialPhone || ''),
+                required=(!isAuthenticated),
+                style="padding-left: 42px; height: 48px; font-size: 0.96rem;"
+              )
+          div
+            button#track-submit-btn.btn.btn-primary(type="submit", style="width: 100%; height: 48px; padding: 0 24px; font-weight: 700;")
+              i(data-lucide="compass", style="width: 18px; height: 18px;")
+              | Xác Minh &amp; Tra Cứu
+
+      if verifyNotice && !initialOrder
+        .verify-notice(style="margin-top: 14px; padding: 11px 14px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.85rem; display: flex; align-items: center; gap: 8px;")
+          i(data-lucide="lock", style="width: 16px; height: 16px; flex-shrink: 0;")
+          span= verifyNotice
 
       .quick-hints(style="display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 0.8125rem; color: var(--text-muted); flex-wrap: wrap;")
-        span(style="font-weight: 600; color: var(--text-main);") Mẹo:
-        span Bạn có thể tra cứu bằng mã đơn gửi trong email / SMS hoặc số điện thoại đã điền khi đặt mua.
+        i(data-lucide="shield", style="width: 15px; height: 15px; color: #059669;")
+        if isAuthenticated
+          span Bạn đang đăng nhập: đơn hàng thuộc chính tài khoản của bạn chỉ cần nhập Mã đơn hàng; các đơn khác cần khớp thêm Số điện thoại đặt hàng.
+        else
+          span Để tránh lộ thông tin cá nhân, hệ thống yêu cầu khớp đồng thời Mã đơn hàng và Số điện thoại đặt hàng (hoặc <a href="/login" style="color: var(--accent-gold); font-weight: 700;">đăng nhập</a> để xem nhanh trong Hồ sơ).
 
     //- Loading State
     #track-loading(style="display: none; text-align: center; padding: 40px 0;")
       .spinner(style="display: inline-block; width: 36px; height: 36px; border: 3px solid rgba(0,0,0,0.1); border-radius: 50%; border-top-color: var(--accent-gold); animation: spin 0.8s linear infinite;")
-      p(style="margin-top: 14px; color: var(--text-muted); font-size: 0.9375rem;") Đang tìm kiếm thông tin đơn hàng...
-
-    //- Multiple Orders Selection Area
-    #track-multiple-area(style="display: none; margin-bottom: 32px;")
-      h3(style="font-size: 1.125rem; font-weight: 700; margin-bottom: 16px;") Danh Sách Đơn Hàng Của Bạn
-      #multiple-orders-list(style="display: flex; flex-direction: column; gap: 12px;")
+      p(style="margin-top: 14px; color: var(--text-muted); font-size: 0.9375rem;") Đang xác minh và tải thông tin đơn hàng...
 
     //- Tracking Details Container
     #track-result-container
       if initialOrder
-        //- Render SSR initial order
+        //- Render SSR verified order
         .order-result-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);")
-          // Top Header Bar
           .result-header(style="background: #FAF8F5; border-bottom: 1px solid var(--border-subtle); padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;")
             div
-              .order-badge-row(style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;")
+              .order-badge-row(style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap;")
                 span(style="font-weight: 800; font-size: 1.25rem; color: var(--text-main);")= initialOrder.orderCode
-                span.badge-status(class=`status-${initialOrder.orderStatus}`)= getStatusLabel(initialOrder.orderStatus)
+                span.badge-status(class=`status-${initialOrder.orderStatus}`)= getStatusLabel(initialOrder.orderStatus, initialOrder)
+                if initialOrder.isPrivacyMasked
+                  span(style="font-size: 0.72rem; font-weight: 600; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 99px;") Đã che bớt PII
               div(style="font-size: 0.8125rem; color: var(--text-muted);")
                 | Thời gian đặt: #{new Date(initialOrder.createdAt).toLocaleString('vi-VN')}
             
@@ -109,13 +136,10 @@ block content
                 i(data-lucide="printer", style="width: 14px; height: 14px;")
                 | In Biên Lai
 
-          // Step Progress Tracker
           .progress-tracker-wrap(style="padding: 32px 28px; border-bottom: 1px solid var(--border-subtle);")
             +renderTracker(initialOrder.orderStatus)
 
-          // Order Details & Products
           .result-body(style="padding: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px;")
-            // Left: Customer Info
             .info-block
               h4(style="font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 14px;")
                 | Thông Tin Giao Nhận
@@ -126,19 +150,14 @@ block content
                 .info-item
                   span(style="color: var(--text-muted); width: 120px; display: inline-block;") Số điện thoại:
                   strong= initialOrder.customerPhone
-                if initialOrder.customerEmail
-                  .info-item
-                    span(style="color: var(--text-muted); width: 120px; display: inline-block;") Email:
-                    span= initialOrder.customerEmail
                 .info-item
-                  span(style="color: var(--text-muted); width: 120px; display: inline-block;") Địa chỉ giao:
+                  span(style="color: var(--text-muted); width: 120px; display: inline-block;") Khu vực giao:
                   span= initialOrder.shippingAddress
-                if initialOrder.note
+                if initialOrder.trackingNumber
                   .info-item
-                    span(style="color: var(--text-muted); width: 120px; display: inline-block;") Ghi chú:
-                    span(style="font-style: italic;")= initialOrder.note
+                    span(style="color: var(--text-muted); width: 120px; display: inline-block;") Mã vận đơn:
+                    strong= initialOrder.trackingNumber
 
-            // Right: Payment Info
             .info-block
               h4(style="font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 14px;")
                 | Thanh Toán &amp; Hóa Đơn
@@ -150,11 +169,23 @@ block content
                   span(style="color: var(--text-muted); width: 140px; display: inline-block;") Tình trạng:
                   if initialOrder.paymentStatus === 'paid'
                     span.badge(style="background: #D1FAE5; color: var(--accent-emerald); font-weight: 700; padding: 2px 8px; border-radius: 4px;") Đã thanh toán
+                  else if initialOrder.transferDeclaredAt
+                    span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Đã báo chuyển khoản (Chờ đối soát)
+                  else if initialOrder.canContinuePayment
+                    span.badge(style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px;") Chưa thanh toán
+                    a(href=`/payment/${initialOrder.orderCode}`, style="font-size: 0.78rem; font-weight: 700; color: #2563EB; text-decoration: underline;") Thanh toán ngay &rarr;
                   else
                     span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Thanh toán khi nhận (COD)
+                  if Number(initialOrder.refundedAmount) > 0
+                    span.badge(style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 6px;")
+                      = `${initialOrder.refundStatus === 'full' ? 'Đã hoàn tiền' : 'Đã hoàn một phần'}: ${new Intl.NumberFormat('vi-VN').format(initialOrder.refundedAmount)}đ`
                 .info-item
                   span(style="color: var(--text-muted); width: 140px; display: inline-block;") Tạm tính:
-                  span= new Intl.NumberFormat('vi-VN').format(initialOrder.items.reduce((s, it) => s + (it.price * it.quantity), 0)) + 'đ'
+                  span= new Intl.NumberFormat('vi-VN').format(initialOrder.subtotal || 0) + 'đ'
+                if initialOrder.discountAmount && initialOrder.discountAmount > 0
+                  .info-item
+                    span(style="color: var(--text-muted); width: 140px; display: inline-block;") Giảm giá#{initialOrder.voucherCode ? ` (${initialOrder.voucherCode})` : ''}:
+                    span(style="color: var(--accent-emerald); font-weight: 600;") -#{new Intl.NumberFormat('vi-VN').format(initialOrder.discountAmount)}đ
                 .info-item
                   span(style="color: var(--text-muted); width: 140px; display: inline-block;") Phí vận chuyển:
                   span(style="color: var(--accent-emerald); font-weight: 600;")= (initialOrder.shippingFee === 0 || !initialOrder.shippingFee) ? 'Miễn phí' : new Intl.NumberFormat('vi-VN').format(initialOrder.shippingFee) + 'đ'
@@ -162,109 +193,146 @@ block content
                   span(style="color: var(--text-muted); width: 140px; display: inline-block; font-weight: 700;") Tổng thanh toán:
                   strong(style="color: var(--accent-coral); font-size: 1.125rem;")= new Intl.NumberFormat('vi-VN').format(initialOrder.totalAmount) + 'đ'
 
-          // Items Table
           .items-table-section(style="padding: 0 28px 28px;")
             h4(style="font-size: 0.9375rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 14px;")
               | Sản Phẩm Đã Mua (#{initialOrder.items.length})
             .items-list(style="display: flex; flex-direction: column; gap: 12px;")
               each item in initialOrder.items
                 .item-row(style="display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--bg-secondary); border-radius: var(--radius-sm); font-size: 0.9375rem;")
-                  img(src=(item.image || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=150&q=80'), alt=item.productName, style="width: 54px; height: 64px; object-fit: cover; border-radius: 4px;")
+                  img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 54px; height: 64px; object-fit: cover; border-radius: 4px;")
                   div(style="flex: 1;")
                     div(style="font-weight: 700;")= item.productName
                     div(style="color: var(--text-muted); font-size: 0.8125rem; margin-top: 2px;")
-                      | Phân loại: #{item.color || 'Tiêu chuẩn'} | Số lượng: #{item.quantity}
+                      | Phân loại: #{item.color || 'Tiêu chuẩn'}#{item.size ? ` • Size ${item.size}` : ''} | Số lượng: #{item.quantity}
                   div(style="text-align: right;")
                     div(style="font-weight: 700;")= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
                     div(style="color: var(--text-muted); font-size: 0.75rem;")
                       | #{new Intl.NumberFormat('vi-VN').format(item.price)}đ / chiếc
+          if initialOrder.orderStatus === 'completed'
+            #trackReturnSection(style="padding: 0 28px 28px; border-top: 1px solid var(--border-subtle); padding-top: 22px; background: #FAFAFA;")
+              div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;")
+                div
+                  h4(style="font-size: 0.96rem; font-weight: 800; color: #0F172A; margin: 0; display: flex; align-items: center; gap: 8px;")
+                    i(data-lucide="rotate-ccw", style="width: 17px; height: 17px; color: #C5A059;")
+                    | Đổi Trả &amp; Bảo Hành Đơn Hàng
+                  p(style="font-size: 0.8rem; color: #64748B; margin: 4px 0 0;")
+                    | Đổi trả / Đổi size miễn phí trong 30 ngày • Bảo hành chính hãng 24 tháng (hoặc theo thông số từng sản phẩm).
+                button#btnOpenTrackReturn.btn.btn-sm(type="button", onclick="openTrackedOrderReturnModal()", style="background: #0F172A; color: #FFFFFF; border: none; padding: 9px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+                  i(data-lucide="rotate-ccw", style="width: 14px; height: 14px; color: #C5A059;")
+                  span Gửi Yêu Cầu Đổi Trả / Bảo Hành
+              #trackReturnRequestsList(style="display: flex; flex-direction: column; gap: 12px;")
       else
-        //- Default Informational Cards
         .tracking-features-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;")
           .feature-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; text-align: center;")
             .feature-icon(style="width: 48px; height: 48px; border-radius: 50%; background: #EFF6FF; color: #2563EB; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;")
               i(data-lucide="truck", style="width: 24px; height: 24px;")
-            h3(style="font-size: 1.0625rem; font-weight: 700; margin-bottom: 8px;") Giao Hàng Toàn Quốc 24-48H
+            h3(style="font-size: 1.0625rem; font-weight: 700; margin-bottom: 8px;") Giao Hàng Toàn Quốc 1-3 Ngày
             p(style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.5;")
-              | Đơn hàng phụ kiện được chuyển phát nhanh bởi các đối tác hàng đầu (GHN, Viettel Post, GHTK).
+              | Miễn phí vận chuyển cho đơn từ 299.000đ; nội thành TP.HCM &amp; Hà Nội giao nhanh trong 24h.
           
           .feature-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; text-align: center;")
             .feature-icon(style="width: 48px; height: 48px; border-radius: 50%; background: #ECFDF5; color: var(--accent-emerald); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;")
               i(data-lucide="shield-check", style="width: 24px; height: 24px;")
-            h3(style="font-size: 1.0625rem; font-weight: 700; margin-bottom: 8px;") Đồng Kiểm Khi Nhận Hàng
+            h3(style="font-size: 1.0625rem; font-weight: 700; margin-bottom: 8px;") Bảo Mật &amp; Đồng Kiểm
             p(style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.5;")
-              | Khách hàng được quyền kiểm tra sản phẩm trước khi thanh toán tiền mặt (COD) cho bưu tá.
+              | Xác minh đúng Mã đơn + SĐT mới hiển thị tiến độ đơn hàng, đồng kiểm trước khi nhận COD.
 
           .feature-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; text-align: center;")
             .feature-icon(style="width: 48px; height: 48px; border-radius: 50%; background: #FFF7ED; color: #EA580C; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;")
               i(data-lucide="headset", style="width: 24px; height: 24px;")
             h3(style="font-size: 1.0625rem; font-weight: 700; margin-bottom: 8px;") Hotline Hỗ Trợ 1900 8888
             p(style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.5;")
-              | Cần thay đổi địa chỉ nhận hoặc giờ giao? Đội ngũ CSKH Atelier luôn sẵn sàng hỗ trợ 8h - 22h hàng ngày.
+              | Cần hỗ trợ đổi địa chỉ hoặc đối soát thanh toán? Nhắn ngay tại Chat với Shop hoặc gọi 1900 8888 (08h-22h).
+
+  include ../partials/return-request-modal
+  script(src="/js/vn-banks.js?v=20261201c")
+  script(src="/js/return-request-client.js?v=20261201c")
 
   style.
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
-    .status-pending { background: #FEF3C7; color: #92400E; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+    .status-pending, .status-awaiting_payment, .status-reconciling { background: #FEF3C7; color: #92400E; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
     .status-confirmed, .status-processing { background: #DBEAFE; color: #1E40AF; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
     .status-shipping { background: #E0E7FF; color: #3730A3; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
     .status-completed { background: #D1FAE5; color: #065F46; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
-    .status-cancelled { background: #FEE2E2; color: #991B1B; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+    .status-cancelled, .status-expired { background: #FEE2E2; color: #991B1B; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
 
   script.
-    function formatCurrency(val) {
-      return new Intl.NumberFormat('vi-VN').format(val) + 'đ';
+    const IS_TRACKING_AUTH = #{isAuthenticated ? 'true' : 'false'};
+    window.__TRACKED_ORDER__ = !{JSON.stringify(initialOrder || null).replace(/</g, '\\u003c')};
+    window.__TRACKED_PHONE__ = !{JSON.stringify(verifiedGuestPhone || '').replace(/</g, '\\u003c')};
+    window.__TRACKED_RETURN_REQUESTS__ = !{JSON.stringify(initialReturnRequests || []).replace(/</g, '\\u003c')};
+
+    function escapeHtml(val) {
+      return String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    function getStatusInfo(st) {
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('vi-VN').format(Number(val) || 0) + 'đ';
+    }
+
+    function getStatusInfo(st, ord) {
+      const labelFallback = (ord && ord.statusLabel) ? ord.statusLabel : '';
       switch(st) {
-        case 'pending': return { label: 'Chờ Xác Nhận', cls: 'status-pending', idx: 0 };
-        case 'confirmed': case 'processing': return { label: 'Đã Xác Nhận & Đang Đóng Gói', cls: 'status-confirmed', idx: 1 };
-        case 'shipping': return { label: 'Đang Giao Hàng', cls: 'status-shipping', idx: 2 };
-        case 'completed': return { label: 'Giao Hàng Thành Công', cls: 'status-completed', idx: 3 };
-        case 'cancelled': return { label: 'Đã Hủy Đơn', cls: 'status-cancelled', idx: -1 };
-        default: return { label: 'Đang Xử Lý', cls: 'status-pending', idx: 1 };
+        case 'awaiting_payment': return { label: labelFallback || 'Chờ Thanh Toán', cls: 'status-awaiting_payment', idx: 0 };
+        case 'reconciling': return { label: labelFallback || 'Chờ Đối Soát', cls: 'status-reconciling', idx: 0 };
+        case 'pending': return { label: labelFallback || 'Chờ Xác Nhận', cls: 'status-pending', idx: 0 };
+        case 'confirmed': case 'processing': return { label: labelFallback || 'Đã Xác Nhận & Đang Đóng Gói', cls: 'status-confirmed', idx: 1 };
+        case 'shipping': return { label: labelFallback || 'Đang Giao Hàng', cls: 'status-shipping', idx: 2 };
+        case 'completed': return { label: labelFallback || 'Giao Hàng Thành Công', cls: 'status-completed', idx: 3 };
+        case 'expired': return { label: labelFallback || 'Hết Hạn Thanh Toán', cls: 'status-expired', idx: -1 };
+        case 'cancelled': return { label: labelFallback || 'Đã Hủy Đơn', cls: 'status-cancelled', idx: -1 };
+        default: return { label: labelFallback || 'Đang Xử Lý', cls: 'status-pending', idx: 1 };
       }
     }
 
     function getPaymentText(pm) {
       switch(pm) {
         case 'cod': return 'Thanh toán khi nhận hàng (COD)';
-        case 'bank_transfer': return 'Chuyển khoản VietQR';
+        case 'bank_transfer': return 'Chuyển khoản VietQR (Techcombank)';
+        case 'vnpay': return 'Cổng VNPAY / Thẻ ATM nội địa';
         case 'momo': return 'Ví điện tử MoMo';
         default: return 'Thanh toán tiền mặt (COD)';
       }
     }
 
     function renderOrderDOM(order) {
-      const statusInfo = getStatusInfo(order.orderStatus);
-      const isCancelled = order.orderStatus === 'cancelled';
+      const statusInfo = getStatusInfo(order.effectiveStatus || order.orderStatus, order);
+      const isClosed = ['cancelled', 'expired'].includes(order.effectiveStatus || order.orderStatus);
       const steps = ['Đặt Hàng', 'Đã Xác Nhận', 'Đang Giao', 'Thành Công'];
-      const fillPct = isCancelled ? 0 : Math.min(100, (statusInfo.idx / 3) * 100);
+      const fillPct = isClosed ? 0 : Math.min(100, (statusInfo.idx / 3) * 100);
 
       const itemsHtml = (order.items || []).map(it => `
         <div style="display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--bg-secondary); border-radius: var(--radius-sm); font-size: 0.9375rem;">
-          <img src="${it.image || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=150&q=80'}" alt="${it.productName}" style="width: 54px; height: 64px; object-fit: cover; border-radius: 4px;">
+          <img src="${escapeHtml(it.image || '/images/placeholder-accessory.svg')}" alt="${escapeHtml(it.productName)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 54px; height: 64px; object-fit: cover; border-radius: 4px;">
           <div style="flex: 1;">
-            <div style="font-weight: 700;">${it.productName}</div>
+            <div style="font-weight: 700;">${escapeHtml(it.productName)}</div>
             <div style="color: var(--text-muted); font-size: 0.8125rem; margin-top: 2px;">
-              Phân loại: ${it.color || 'Tiêu chuẩn'} | Số lượng: ${it.quantity}
+              Phân loại: ${escapeHtml(it.color || 'Tiêu chuẩn')}${it.size ? ` • Size ${escapeHtml(it.size)}` : ''} | Số lượng: ${Number(it.quantity) || 1}
             </div>
           </div>
           <div style="text-align: right;">
-            <div style="font-weight: 700;">${formatCurrency(it.price * it.quantity)}</div>
+            <div style="font-weight: 700;">${formatCurrency((Number(it.price) || 0) * (Number(it.quantity) || 1))}</div>
             <div style="color: var(--text-muted); font-size: 0.75rem;">${formatCurrency(it.price)} / chiếc</div>
           </div>
         </div>
       `).join('');
 
       let timelineHtml = '';
-      if (isCancelled) {
+      if (isClosed) {
+        const closedMsg = (order.effectiveStatus || order.orderStatus) === 'expired'
+          ? 'Đơn hàng này đã hết hạn giữ thanh toán (15 phút). Bạn có thể đặt lại đơn mới bất cứ lúc nào.'
+          : 'Đơn hàng này đã bị hủy. Vui lòng liên hệ hotline 1900 8888 nếu bạn cần hỗ trợ.';
         timelineHtml = `
           <div style="background: #FEE2E2; border: 1px solid #FCA5A5; color: #991B1B; padding: 14px 20px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 10px;">
             <i data-lucide="alert-octagon" style="width: 20px; height: 20px;"></i>
-            <strong>Đơn hàng này đã bị hủy. Vui lòng liên hệ hotline 1900 8888 nếu bạn cần hỗ trợ.</strong>
+            <strong>${closedMsg}</strong>
           </div>
         `;
       } else {
@@ -292,19 +360,23 @@ block content
         `;
       }
 
-      const subtotal = (order.items || []).reduce((s, it) => s + (it.price * it.quantity), 0);
+      const subtotal = Number(order.subtotal) || (order.items || []).reduce((s, it) => s + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
       const shippingText = (order.shippingFee === 0 || !order.shippingFee) ? 'Miễn phí' : formatCurrency(order.shippingFee);
+      const privacyBadge = order.isPrivacyMasked
+        ? '<span style="font-size: 0.72rem; font-weight: 600; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 99px;">Đã che bớt PII</span>'
+        : '';
 
       return `
         <div class="order-result-card" style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);">
           <div style="background: #FAF8F5; border-bottom: 1px solid var(--border-subtle); padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
             <div>
-              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                <span style="font-weight: 800; font-size: 1.25rem; color: var(--text-main);">${order.orderCode}</span>
-                <span class="${statusInfo.cls}">${statusInfo.label}</span>
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap;">
+                <span style="font-weight: 800; font-size: 1.25rem; color: var(--text-main);">${escapeHtml(order.orderCode)}</span>
+                <span class="${statusInfo.cls}">${escapeHtml(statusInfo.label)}</span>
+                ${privacyBadge}
               </div>
               <div style="font-size: 0.8125rem; color: var(--text-muted);">
-                Thời gian đặt: ${new Date(order.createdAt).toLocaleString('vi-VN')}
+                Thời gian đặt: ${order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN') : ''}
               </div>
             </div>
             <div style="display: flex; gap: 10px;">
@@ -324,11 +396,10 @@ block content
                 Thông Tin Giao Nhận
               </h4>
               <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.9375rem;">
-                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Người nhận:</span> <strong>${order.customerName}</strong></div>
-                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Số điện thoại:</span> <strong>${order.customerPhone}</strong></div>
-                ${order.customerEmail ? `<div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Email:</span> <span>${order.customerEmail}</span></div>` : ''}
-                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Địa chỉ giao:</span> <span>${order.shippingAddress}</span></div>
-                ${order.note ? `<div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Ghi chú:</span> <em>${order.note}</em></div>` : ''}
+                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Người nhận:</span> <strong>${escapeHtml(order.customerName)}</strong></div>
+                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Số điện thoại:</span> <strong>${escapeHtml(order.customerPhone)}</strong></div>
+                <div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Khu vực giao:</span> <span>${escapeHtml(order.shippingAddress)}</span></div>
+                ${order.trackingNumber ? `<div><span style="color: var(--text-muted); width: 120px; display: inline-block;">Mã vận đơn:</span> <strong>${escapeHtml(order.trackingNumber)}</strong></div>` : ''}
               </div>
             </div>
 
@@ -337,14 +408,20 @@ block content
                 Thanh Toán &amp; Hóa Đơn
               </h4>
               <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.9375rem;">
-                <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Phương thức:</span> <strong>${getPaymentText(order.paymentMethod)}</strong></div>
+                <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Phương thức:</span> <strong>${escapeHtml(getPaymentText(order.paymentMethod))}</strong></div>
                 <div>
                   <span style="color: var(--text-muted); width: 140px; display: inline-block;">Tình trạng:</span>
                   ${order.paymentStatus === 'paid' 
                     ? '<span style="background: #D1FAE5; color: var(--accent-emerald); font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã thanh toán</span>' 
-                    : '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Thanh toán khi nhận (COD)</span>'}
+                    : (order.transferDeclaredAt
+                      ? '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã báo chuyển khoản (Chờ đối soát)</span>'
+                      : (order.canContinuePayment
+                        ? `<span style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px;">Chưa thanh toán</span><a href="/payment/${encodeURIComponent(order.orderCode)}" style="font-size: 0.78rem; font-weight: 700; color: #2563EB; text-decoration: underline;">Thanh toán ngay &rarr;</a>`
+                        : '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Thanh toán khi nhận (COD)</span>'))}
+                  ${Number(order.refundedAmount) > 0 ? `<span style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 6px;">${order.refundStatus === 'full' ? 'Đã hoàn tiền' : 'Đã hoàn một phần'}: ${formatCurrency(order.refundedAmount)}</span>` : ''}
                 </div>
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Tạm tính:</span> <span>${formatCurrency(subtotal)}</span></div>
+                ${Number(order.discountAmount) > 0 ? `<div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Giảm giá${order.voucherCode ? ` (${escapeHtml(order.voucherCode)})` : ''}:</span> <span style="color: var(--accent-emerald); font-weight: 600;">-${formatCurrency(order.discountAmount)}</span></div>` : ''}
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Phí vận chuyển:</span> <span style="color: var(--accent-emerald); font-weight: 600;">${shippingText}</span></div>
                 <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 4px;">
                   <span style="color: var(--text-muted); width: 140px; display: inline-block; font-weight: 700;">Tổng thanh toán:</span>
@@ -362,26 +439,50 @@ block content
               ${itemsHtml}
             </div>
           </div>
+          ${(order.effectiveStatus || order.orderStatus) === 'completed' ? `
+            <div id="trackReturnSection" style="padding: 22px 28px 28px; border-top: 1px solid var(--border-subtle); background: #FAFAFA;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+                <div>
+                  <h4 style="font-size: 0.96rem; font-weight: 800; color: #0F172A; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <i data-lucide="rotate-ccw" style="width: 17px; height: 17px; color: #C5A059;"></i>
+                    Đổi Trả &amp; Bảo Hành Đơn Hàng
+                  </h4>
+                  <p style="font-size: 0.8rem; color: #64748B; margin: 4px 0 0;">
+                    Đổi trả / Đổi size miễn phí trong 30 ngày • Bảo hành chính hãng 24 tháng (hoặc theo thông số từng sản phẩm).
+                  </p>
+                </div>
+                <button id="btnOpenTrackReturn" type="button" onclick="openTrackedOrderReturnModal()" style="background: #0F172A; color: #FFFFFF; border: none; padding: 9px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                  <i data-lucide="rotate-ccw" style="width: 14px; height: 14px; color: #C5A059;"></i>
+                  <span>Gửi Yêu Cầu Đổi Trả / Bảo Hành</span>
+                </button>
+              </div>
+              <div id="trackReturnRequestsList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
 
     async function handleTrackSearch(e) {
       if (e) e.preventDefault();
-      const q = document.getElementById('track-input').value.trim();
-      if (!q) {
-        showToast('Vui lòng nhập mã đơn hoặc số điện thoại', 'error');
+      const orderCode = document.getElementById('track-code').value.trim();
+      const phone = document.getElementById('track-phone').value.trim();
+
+      if (!orderCode) {
+        if (typeof showToast === 'function') showToast('Vui lòng nhập Mã đơn hàng.', 'error');
+        return;
+      }
+      if (!IS_TRACKING_AUTH && !phone) {
+        if (typeof showToast === 'function') showToast('Vui lòng nhập Số điện thoại đặt hàng để xác minh.', 'error');
+        document.getElementById('track-phone').focus();
         return;
       }
 
       const loadingEl = document.getElementById('track-loading');
       const resultEl = document.getElementById('track-result-container');
-      const multipleArea = document.getElementById('track-multiple-area');
-      const multipleList = document.getElementById('multiple-orders-list');
       const btn = document.getElementById('track-submit-btn');
 
       loadingEl.style.display = 'block';
-      multipleArea.style.display = 'none';
       resultEl.innerHTML = '';
       btn.disabled = true;
 
@@ -389,49 +490,31 @@ block content
         const res = await fetch('/api/orders/track', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q })
+          body: JSON.stringify({ orderCode, phone })
         });
         const data = await res.json();
         loadingEl.style.display = 'none';
         btn.disabled = false;
 
-        if (data.success) {
-          if (data.type === 'multiple') {
-            multipleArea.style.display = 'block';
-            multipleList.innerHTML = data.data.map((ord, idx) => `
-              <div style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s ease;" onclick='selectMultipleOrder(${JSON.stringify(ord).replace(/'/g, "&apos;")})' onmouseover="this.style.borderColor='var(--accent-gold)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <strong style="color: var(--text-main); font-size: 1rem;">${ord.orderCode}</strong>
-                    <span class="${getStatusInfo(ord.orderStatus).cls}">${getStatusInfo(ord.orderStatus).label}</span>
-                  </div>
-                  <div style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 4px;">
-                    Ngày đặt: ${new Date(ord.createdAt).toLocaleDateString('vi-VN')} | ${ord.items.length} món phụ kiện
-                  </div>
-                </div>
-                <div style="text-align: right;">
-                  <strong style="color: var(--accent-coral); font-size: 1rem;">${formatCurrency(ord.totalAmount)}</strong>
-                  <div style="font-size: 0.75rem; color: var(--accent-gold); font-weight: 600; margin-top: 2px;">Xem chi tiết &rarr;</div>
-                </div>
-              </div>
-            `).join('');
-
-            resultEl.innerHTML = renderOrderDOM(data.data[0]);
-          } else {
-            resultEl.innerHTML = renderOrderDOM(data.data);
-          }
+        if (data.success && data.data) {
+          window.__TRACKED_ORDER__ = data.data;
+          window.__TRACKED_PHONE__ = phone;
+          resultEl.innerHTML = renderOrderDOM(data.data);
           if (window.lucide) lucide.createIcons();
+          if ((data.data.effectiveStatus || data.data.orderStatus) === 'completed') {
+            await loadTrackedOrderReturns();
+          }
         } else {
           resultEl.innerHTML = `
-            <div style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 50px 30px; text-align: center;">
+            <div style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 48px 28px; text-align: center;">
               <div style="width: 56px; height: 56px; border-radius: 50%; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
-                <i data-lucide="search-x" style="width: 28px; height: 28px;"></i>
+                <i data-lucide="shield-alert" style="width: 28px; height: 28px;"></i>
               </div>
-              <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 8px;">Không Tìm Thấy Đơn Hàng</h3>
-              <p style="color: var(--text-muted); max-width: 480px; margin: 0 auto 20px; line-height: 1.5;">
-                ${data.message || 'Hệ thống không tìm thấy đơn hàng nào khớp với thông tin bạn cung cấp. Vui lòng kiểm tra lại mã đơn hoặc số điện thoại.'}
+              <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 8px;">Chưa Xác Minh Được Đơn Hàng</h3>
+              <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto 20px; line-height: 1.55;">
+                ${escapeHtml(data.message || 'Không tìm thấy đơn hàng khớp với Mã đơn hàng và Số điện thoại đã nhập.')}
               </p>
-              <div style="display: flex; gap: 10px; justify-content: center;">
+              <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                 <a href="/shop" class="btn btn-sm btn-primary">Khám Phá Cửa Hàng</a>
                 <a href="/contact" class="btn btn-sm btn-outline">Liên Hệ Hỗ Trợ</a>
               </div>
@@ -442,23 +525,86 @@ block content
       } catch (err) {
         loadingEl.style.display = 'none';
         btn.disabled = false;
-        showToast('Có lỗi kết nối máy chủ khi tra cứu', 'error');
+        if (typeof showToast === 'function') showToast('Có lỗi kết nối máy chủ khi tra cứu', 'error');
       }
     }
 
-    function selectMultipleOrder(order) {
-      const resultEl = document.getElementById('track-result-container');
-      resultEl.innerHTML = renderOrderDOM(order);
-      if (window.lucide) lucide.createIcons();
-      resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    function renderTrackedOrderReturnsList() {
+      const wrap = document.getElementById('trackReturnRequestsList');
+      if (!wrap || !window.AtelierReturnModal) return;
+      const list = Array.isArray(window.__TRACKED_RETURN_REQUESTS__) ? window.__TRACKED_RETURN_REQUESTS__ : [];
+      if (!list.length) {
+        wrap.innerHTML = '<div style="font-size:0.83rem;color:#64748B;background:#FFFFFF;border:1px dashed #CBD5E1;border-radius:8px;padding:14px 16px;">Đơn hàng này chưa có yêu cầu đổi trả / bảo hành nào. Nếu cần hỗ trợ, bạn có thể bấm nút bên trên để gửi yêu cầu ngay.</div>';
+        return;
+      }
+      wrap.innerHTML = window.AtelierReturnModal.renderRequestsListHtml(list);
+      wrap.querySelectorAll('.rma-cancel-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const phoneVal = window.__TRACKED_PHONE__ || (document.getElementById('track-phone') ? document.getElementById('track-phone').value.trim() : '');
+          window.AtelierReturnModal.cancelRequest(btn.dataset.rmaId, {
+            orderCode: btn.dataset.orderCode,
+            phone: phoneVal,
+            onSuccess: async () => {
+              await loadTrackedOrderReturns();
+            }
+          });
+        });
+      });
+    }
+
+    async function loadTrackedOrderReturns() {
+      const ord = window.__TRACKED_ORDER__;
+      if (!ord || !ord.orderCode) return;
+      const phoneVal = window.__TRACKED_PHONE__ || (document.getElementById('track-phone') ? document.getElementById('track-phone').value.trim() : '');
+      try {
+        const res = await fetch('/api/returns/order-lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderCode: ord.orderCode, phone: phoneVal })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.__TRACKED_RETURN_REQUESTS__ = data.requests || [];
+          window.__TRACKED_RETURN_ELIGIBILITY__ = data.eligibility || null;
+          renderTrackedOrderReturnsList();
+        }
+      } catch (e) {}
+    }
+
+    function openTrackedOrderReturnModal() {
+      const ord = window.__TRACKED_ORDER__;
+      if (!ord || !window.AtelierReturnModal) return;
+      const phoneVal = window.__TRACKED_PHONE__ || (document.getElementById('track-phone') ? document.getElementById('track-phone').value.trim() : '');
+      if (!IS_TRACKING_AUTH && !phoneVal && ord.isPrivacyMasked) {
+        if (typeof showToast === 'function') {
+          showToast('Vui lòng nhập lại Số điện thoại đặt hàng ở ô tra cứu để xác minh gửi yêu cầu.', 'error');
+        }
+        const pInput = document.getElementById('track-phone');
+        if (pInput) pInput.focus();
+        return;
+      }
+      window.AtelierReturnModal.open(ord, {
+        phone: phoneVal,
+        existingRequests: window.__TRACKED_RETURN_REQUESTS__ || [],
+        eligibility: window.__TRACKED_RETURN_ELIGIBILITY__ || null,
+        onSuccess: async () => {
+          await loadTrackedOrderReturns();
+        }
+      });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
-      const urlParams = new URLSearchParams(window.location.search);
-      const autoQuery = urlParams.get('code') || urlParams.get('phone') || urlParams.get('query');
-      if (autoQuery && !document.querySelector('.order-result-card')) {
-        document.getElementById('track-input').value = autoQuery;
-        handleTrackSearch();
+      if (window.__TRACKED_ORDER__ && (window.__TRACKED_ORDER__.effectiveStatus || window.__TRACKED_ORDER__.orderStatus) === 'completed') {
+        renderTrackedOrderReturnsList();
+      }
+      const codeInput = document.getElementById('track-code');
+      const phoneInput = document.getElementById('track-phone');
+      if (codeInput && codeInput.value.trim() && !document.querySelector('.order-result-card')) {
+        if (IS_TRACKING_AUTH || (phoneInput && phoneInput.value.trim())) {
+          handleTrackSearch();
+        } else if (phoneInput) {
+          phoneInput.focus();
+        }
       }
     });

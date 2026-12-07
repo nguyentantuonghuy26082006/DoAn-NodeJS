@@ -1,5 +1,8 @@
 const bcrypt = require('bcryptjs');
+const User = require('../../models/User');
 const dbStore = require('../../services/dbStore');
+const orderWorkflow = require('../../utils/orderWorkflow');
+const { resolveUploadedFileUrl } = require('../../middleware/upload');
 
 // @desc    Get all users with optional filtering & analytics (Admin only)
 // @route   GET /api/users
@@ -31,8 +34,13 @@ const getUserById = (req, res) => {
 
     const { password: _, ...userWithoutPass } = user;
     const orders = dbStore.getOrdersByUserId(id);
-    const validOrders = orders.filter(o => o.orderStatus !== 'cancelled');
-    const totalSpent = validOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+    const totalSpent = orders.reduce((sum, o) => {
+      const wf = orderWorkflow.classifyOrder(o);
+      if (!wf.isClosed && !wf.needsReconciliation && wf.effectiveStatus !== 'awaiting_payment' && (!wf.isOnline || wf.isPaid)) {
+        return sum + (Number(o.totalAmount) || 0);
+      }
+      return sum;
+    }, 0);
 
     return res.status(200).json({
       success: true,
@@ -79,11 +87,15 @@ const createUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
+    const availableRoles = dbStore.getRoles ? dbStore.getRoles().map(r => r.id) : ['admin', 'manager', 'support', 'user'];
+    const validRoles = Array.from(new Set([...availableRoles, 'admin', 'manager', 'support', 'user']));
+    const assignedRole = validRoles.includes(role) ? role : 'user';
+
     const newUser = dbStore.createUser({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password: hashedPassword,
-      role: role === 'admin' ? 'admin' : 'user',
+      role: assignedRole,
       status: status === 'locked' ? 'locked' : 'active',
       authProvider: authProvider || 'local',
       phone: phone ? phone.trim() : '',
@@ -108,7 +120,7 @@ const createUser = async (req, res) => {
 const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, phone, address, role, status, newPassword } = req.body;
+    const { name, email, phone, address, role, status, newPassword } = req.body;
 
     const user = dbStore.findUserById(id);
     if (!user) {
@@ -143,8 +155,30 @@ const updateUser = async (req, res) => {
     if (name) updateFields.name = name.trim();
     if (phone !== undefined) updateFields.phone = phone.trim();
     if (address !== undefined) updateFields.address = address.trim();
-    if (role && ['admin', 'user'].includes(role)) updateFields.role = role;
+    const availableRoles = dbStore.getRoles ? dbStore.getRoles().map(r => r.id) : ['admin', 'manager', 'support', 'user'];
+    const validRoles = Array.from(new Set([...availableRoles, 'admin', 'manager', 'support', 'user']));
+    if (role && validRoles.includes(role)) updateFields.role = role;
     if (status && ['active', 'locked'].includes(status)) updateFields.status = status;
+
+    if (email && email.trim()) {
+      const normalizedNewEmail = email.trim().toLowerCase();
+      if (normalizedNewEmail !== (user.email || '').toLowerCase()) {
+        if (user.authProvider === 'google' || user.googleId) {
+          return res.status(400).json({
+            success: false,
+            message: 'Tài khoản đăng nhập bằng Google không thể thay đổi địa chỉ email hệ thống.'
+          });
+        }
+        const existing = dbStore.findUserByEmail(normalizedNewEmail);
+        if (existing && existing.id !== user.id) {
+          return res.status(409).json({
+            success: false,
+            message: `Địa chỉ email "${normalizedNewEmail}" đã được sử dụng bởi một tài khoản khác!`
+          });
+        }
+        updateFields.email = normalizedNewEmail;
+      }
+    }
 
     if (newPassword && newPassword.trim()) {
       if (user.authProvider === 'google' || user.googleId) {
@@ -219,8 +253,13 @@ const updateUserRole = (req, res) => {
     const { id } = req.params;
     const { role } = req.body;
 
-    if (!['admin', 'user'].includes(role)) {
-      return res.status(400).json({ success: false, message: 'Vai trò chỉ có thể là admin hoặc user.' });
+    const availableRoles = dbStore.getRoles ? dbStore.getRoles().map(r => r.id) : ['admin', 'manager', 'support', 'user'];
+    const validRoles = Array.from(new Set([...availableRoles, 'admin', 'manager', 'support', 'user']));
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: `Vai trò không hợp lệ. Các vai trò được hỗ trợ: ${validRoles.join(', ')}.` 
+      });
     }
 
     if (id === req.user.id && role !== 'admin') {
@@ -243,12 +282,12 @@ const updateUserRole = (req, res) => {
   }
 };
 
-// @desc    Delete user safely (Admin only)
+// @desc    Delete user safely (Admin only) - Supports soft delete to Trash & permanent delete
 // @route   DELETE /api/users/:id
 const deleteUser = (req, res) => {
   try {
     const { id } = req.params;
-    if (id === req.user.id) {
+    if (req.user && (id === req.user.id || id === req.user._id)) {
       return res.status(400).json({ success: false, message: 'Bạn không thể tự xóa tài khoản của chính mình!' });
     }
 
@@ -256,18 +295,136 @@ const deleteUser = (req, res) => {
       return res.status(400).json({ success: false, message: 'Không thể xóa tài khoản Quản trị viên gốc!' });
     }
 
-    const result = dbStore.deleteUser(id);
+    const isPermanent = req.query?.permanent === 'true' || req.body?.permanent === true;
+    if (isPermanent) {
+      const result = dbStore.deleteUser(id);
+      if (!result.success) {
+        return res.status(404).json({ success: false, message: result.message });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Đã xóa vĩnh viễn tài khoản người dùng thành công khỏi hệ thống!',
+        detachedOrdersCount: result.detachedOrdersCount
+      });
+    }
+
+    const result = dbStore.moveToTrashUser(id);
     if (!result.success) {
-      return res.status(404).json({ success: false, message: result.message });
+      return res.status(400).json({ success: false, message: result.message });
     }
 
     return res.status(200).json({
       success: true,
-      message: 'Đã xóa tài khoản người dùng thành công khỏi hệ thống!',
-      detachedOrdersCount: result.detachedOrdersCount
+      message: result.message,
+      user: result.user
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ', error: error.message });
+  }
+};
+
+// @desc    Restore user from trash (Admin only)
+// @route   PATCH /api/users/:id/restore
+const restoreUser = (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = dbStore.restoreUser(id);
+    if (!result.success) {
+      return res.status(404).json({ success: false, message: result.message });
+    }
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      user: result.user
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ', error: error.message });
+  }
+};
+
+// @desc    Get all trashed users (Admin only)
+// @route   GET /api/users/trash
+const getTrashUsers = (req, res) => {
+  try {
+    const trash = dbStore.getTrashUsers();
+    return res.status(200).json({
+      success: true,
+      count: trash.length,
+      data: trash
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ', error: error.message });
+  }
+};
+
+// @desc    Empty user trash bin (Admin only)
+// @route   DELETE /api/users/trash/empty
+const emptyTrashUsers = (req, res) => {
+  try {
+    const scope = req.query?.scope || 'all';
+    const deleted = dbStore.emptyTrashUsers(scope);
+    return res.status(200).json({
+      success: true,
+      message: `Đã dọn sạch vĩnh viễn ${deleted.length} tài khoản khỏi Thùng Rác.`,
+      count: deleted.length
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ', error: error.message });
+  }
+};
+
+// @desc    Bulk delete users
+// @route   POST /api/users/bulk-delete
+const bulkDeleteUsers = (req, res) => {
+  try {
+    const { ids, permanent } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một tài khoản.' });
+    }
+    const isPermanent = permanent === true || req.query?.permanent === 'true';
+    const results = [];
+    for (const id of ids) {
+      if (req.user && (id === req.user.id || id === req.user._id)) continue;
+      if (id === 'user_admin') continue;
+      if (isPermanent) {
+        const r = dbStore.deleteUser(id);
+        if (r && r.success) results.push(id);
+      } else {
+        const r = dbStore.moveToTrashUser(id);
+        if (r.success) results.push(id);
+      }
+    }
+    return res.status(200).json({
+      success: true,
+      message: isPermanent ? `Đã xóa vĩnh viễn ${results.length} tài khoản.` : `Đã chuyển ${results.length} tài khoản vào Thùng Rác.`,
+      count: results.length
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi xử lý hàng loạt', error: error.message });
+  }
+};
+
+// @desc    Bulk restore users
+// @route   POST /api/users/bulk-restore
+const bulkRestoreUsers = (req, res) => {
+  try {
+    const { ids } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một tài khoản.' });
+    }
+    const restored = [];
+    for (const id of ids) {
+      const r = dbStore.restoreUser(id);
+      if (r.success) restored.push(id);
+    }
+    return res.status(200).json({
+      success: true,
+      message: `Đã khôi phục ${restored.length} tài khoản thành công!`,
+      count: restored.length
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Lỗi khôi phục hàng loạt', error: error.message });
   }
 };
 
@@ -282,7 +439,7 @@ const updateAvatar = (req, res) => {
       });
     }
 
-    const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+    const avatarUrl = resolveUploadedFileUrl(req.file, 'avatars');
     const updated = dbStore.updateUser(req.user.id, { avatar: avatarUrl });
 
     if (!updated) {
@@ -338,11 +495,16 @@ const resetAvatarToDefault = (req, res) => {
 module.exports = {
   getUsers,
   getUserById,
+  getTrashUsers,
   createUser,
   updateUser,
   toggleUserStatus,
   updateUserRole,
   deleteUser,
+  restoreUser,
+  emptyTrashUsers,
+  bulkDeleteUsers,
+  bulkRestoreUsers,
   updateAvatar,
   resetAvatarToDefault
 };

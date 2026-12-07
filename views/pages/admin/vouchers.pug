@@ -1,0 +1,857 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    //- Admin Sidebar
+    include ../../partials/admin-sidebar
+
+    //- Main Content
+    main.admin-content(style="padding-bottom: 60px;")
+
+      //- 1. Header & Actions
+      .admin-page-header
+        div
+          .breadcrumb-trail
+            span Atelier System
+            span.breadcrumb-separator /
+            span.current Quản lý Voucher
+          h1(style="font-size: 1.625rem; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="ticket", style="width: 26px; height: 26px; color: #D97706;")
+            | Quản Lý Voucher &amp; Khuyến Mãi
+          p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;")
+            | Tạo mã ưu đãi giảm giá trực tiếp hoặc theo %, thiết lập điều kiện đơn tối thiểu, giới hạn lượt dùng, thời hạn và đối tượng khách hàng.
+
+        .header-actions-group
+          button.btn.btn-sm(
+            type="button",
+            onclick="openCreateVoucherModal()",
+            style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 20px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: var(--radius-sm); border: none; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2); transition: background 0.2s;"
+          )
+            i(data-lucide="plus-circle", style="width: 16px; height: 16px; color: var(--accent-gold);")
+            | + Tạo Mã Voucher Mới
+
+      //- 2. 4 KPI Cards
+      .kpi-grid-premium(style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 22px; gap: 14px;")
+        .kpi-card-premium(style="--card-accent: #2563EB; --icon-bg: #EFF6FF; --icon-color: #1D4ED8; padding: 16px 18px;")
+          .kpi-header-row(style="margin-bottom: 8px;")
+            .kpi-icon-wrap(style="width: 38px; height: 38px;")
+              i(data-lucide="ticket", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-neutral(style="font-size: 0.7rem; padding: 2px 8px;") Toàn hệ thống
+          .kpi-title-sub(style="font-size: 0.72rem;") Tổng Mã Voucher
+          .kpi-main-number#kpiTotalVouchers(style="font-size: 1.5rem; color: #1E293B;")= `${stats ? stats.total : vouchers.length} Mã`
+          .kpi-footnote(style="font-size: 0.7rem;") Chiến dịch đang lưu trữ
+
+        .kpi-card-premium(style="--card-accent: #059669; --icon-bg: #ECFDF5; --icon-color: #047857; padding: 16px 18px;")
+          .kpi-header-row(style="margin-bottom: 8px;")
+            .kpi-icon-wrap(style="width: 38px; height: 38px;")
+              i(data-lucide="check-circle-2", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-up(style="font-size: 0.7rem; padding: 2px 8px;") Khả dụng
+          .kpi-title-sub(style="font-size: 0.72rem;") Đang Hoạt Động
+          .kpi-main-number#kpiRunningVouchers(style="font-size: 1.5rem; color: #047857;")= `${stats ? stats.running : 0} Mã`
+          .kpi-footnote(style="font-size: 0.7rem;") Khách có thể áp ngay
+
+        .kpi-card-premium(style="--card-accent: #D97706; --icon-bg: #FEF3C7; --icon-color: #B45309; padding: 16px 18px;")
+          .kpi-header-row(style="margin-bottom: 8px;")
+            .kpi-icon-wrap(style="width: 38px; height: 38px;")
+              i(data-lucide="pause-circle", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-warning(style="font-size: 0.7rem; padding: 2px 8px;") Ngưng / Hết hạn
+          .kpi-title-sub(style="font-size: 0.72rem;") Tạm Ngưng / Hết Hạn
+          .kpi-main-number#kpiInactiveVouchers(style="font-size: 1.5rem; color: #B45309;")= `${stats ? stats.inactiveOrExpired : 0} Mã`
+          .kpi-footnote(style="font-size: 0.7rem;") Không hiển thị ngoài giỏ
+
+        .kpi-card-premium(style="--card-accent: #7C3AED; --icon-bg: #F5F3FF; --icon-color: #6D28D9; padding: 16px 18px;")
+          .kpi-header-row(style="margin-bottom: 8px;")
+            .kpi-icon-wrap(style="width: 38px; height: 38px;")
+              i(data-lucide="flame", style="width: 18px; height: 18px;")
+            span.kpi-trend-pill.trend-neutral(style="font-size: 0.7rem; padding: 2px 8px; background: #F5F3FF; color: #7C3AED;") Hiệu quả
+          .kpi-title-sub(style="font-size: 0.72rem;") Tổng Lượt Đã Dùng
+          .kpi-main-number#kpiUsedCount(style="font-size: 1.5rem; color: #7C3AED;")= `${stats ? stats.totalUsedCount : 0} Lượt`
+          .kpi-footnote(style="font-size: 0.7rem;") Đơn hàng áp dụng thành công
+
+      //- 3. Filter & Search Toolbar
+      .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); margin-bottom: 18px;")
+        .toolbar-inner(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;")
+          //- Search + Select Filters
+          div(style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1;")
+            .search-wrap(style="position: relative; min-width: 240px; flex: 1; max-width: 340px;")
+              i(data-lucide="search", style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #94A3B8; pointer-events: none;")
+              input#voucherSearchInput.form-control(
+                type="text",
+                placeholder="Tìm mã code, tên chương trình...",
+                oninput="filterVouchers()",
+                style="width: 100%; height: 40px; padding-left: 36px; padding-right: 30px; font-size: 0.84rem; border: 1.5px solid #CBD5E1; border-radius: 6px;"
+              )
+              button#btnSearchClear(
+                type="button",
+                onclick="clearVoucherSearch()",
+                style="display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94A3B8; cursor: pointer; padding: 2px;"
+              )
+                i(data-lucide="x-circle", style="width: 15px; height: 15px;")
+
+            select#filterVoucherType.form-control(
+              onchange="filterVouchers()",
+              style="width: 160px; height: 40px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; background: #FFF;"
+            )
+              option(value="all") Tất cả loại giảm
+              option(value="fixed") Giảm tiền cố định (₫)
+              option(value="percent") Giảm theo % (%)
+
+            select#filterVoucherAudience.form-control(
+              onchange="filterVouchers()",
+              style="width: 180px; height: 40px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; background: #FFF;"
+            )
+              option(value="all_filter") Tất cả đối tượng
+              option(value="all") Công khai (Tất cả khách)
+              option(value="subscriber") Hội viên Bản tin VIP
+              option(value="logged_in") Thành viên đã đăng nhập
+
+          //- 4 Status Tabs
+          .filter-tabs(style="display: flex; gap: 6px; background: #F1F5F9; padding: 4px; border-radius: 8px; flex-wrap: wrap;")
+            button.status-pill.active#tabAll(type="button", onclick="setVoucherTab('all')", style="border: none; background: #FFFFFF; color: #0F172A; font-weight: 700; font-size: 0.8125rem; padding: 7px 13px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06);")
+              | Tất Cả (
+              span#countTabAll= vouchers.length
+              | )
+            button.status-pill#tabRunning(type="button", onclick="setVoucherTab('running')", style="border: none; background: transparent; color: #059669; font-weight: 700; font-size: 0.8125rem; padding: 7px 13px; border-radius: 6px; cursor: pointer;")
+              | ● Đang Chạy (
+              span#countTabRunning= stats ? stats.running : 0
+              | )
+            button.status-pill#tabInactive(type="button", onclick="setVoucherTab('inactive')", style="border: none; background: transparent; color: #D97706; font-weight: 700; font-size: 0.8125rem; padding: 7px 13px; border-radius: 6px; cursor: pointer;")
+              | ● Ngưng / Hết Hạn (
+              span#countTabInactive= stats ? stats.inactiveOrExpired : 0
+              | )
+            button.status-pill#tabTrash(type="button", onclick="setVoucherTab('trash')", style="border: none; background: transparent; color: #DC2626; font-weight: 700; font-size: 0.8125rem; padding: 7px 13px; border-radius: 6px; cursor: pointer;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              | Thùng Rác (
+              span#countTabTrash= trashVouchers ? trashVouchers.length : 0
+              | )
+
+        .filter-result-bar(style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #64748B;")
+          span#filterMatchText Đang hiển thị #{vouchers.length} mã voucher
+          span(style="color: #94A3B8; font-size: 0.75rem;") 💡 Mẹo: Bấm vào nút Trạng thái ở bảng để Bật/Tắt mã khuyến mãi tức thì
+
+      //- 4. Table Card
+      .admin-card(style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); padding: 0; margin-bottom: 24px;")
+        #trashVouchersBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+          div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+            i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+            div
+              strong Thùng Rác Voucher: 
+              span Bạn có thể <strong>Khôi Phục</strong> mã đã xóa hoặc <strong>Xóa Vĩnh Viễn</strong> khỏi cơ sở dữ liệu.
+          button.btn.btn-sm(type="button", onclick="emptyTrashVouchersConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+            i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+            | Dọn Sạch Thùng Rác
+
+        .table-responsive
+          table.data-table(style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.84rem; min-width: 980px;")
+            thead(style="background: #0F172A; color: #FFFFFF;")
+              tr
+                th(style="padding: 14px 16px; font-weight: 700; width: 170px;") Mã Voucher &amp; Nhóm
+                th(style="padding: 14px 14px; font-weight: 700;") Chương Trình &amp; Điều Kiện
+                th(style="padding: 14px 14px; font-weight: 700; width: 160px;") Mức Giảm
+                th(style="padding: 14px 14px; font-weight: 700; width: 150px;") Tiến Độ Dùng
+                th(style="padding: 14px 14px; font-weight: 700; width: 205px;") Thời Hạn
+                th(style="padding: 14px 14px; font-weight: 700; width: 145px; text-align: center;") Trạng Thái
+                th(style="padding: 14px 16px; font-weight: 700; width: 155px; text-align: center;") Thao Tác
+
+            tbody#vouchersTableBody
+              - const nowTime = Date.now();
+              - const fmtDateTime = (d) => new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+              each v in vouchers
+                - const isExpired = v.endDate && nowTime > new Date(v.endDate).getTime();
+                - const isNotStarted = v.startDate && nowTime < new Date(v.startDate).getTime();
+                - const isExhausted = Number(v.usageLimit) > 0 && Number(v.usedCount) >= Number(v.usageLimit);
+                - const isRunning = v.isActive && !isExpired && !isNotStarted && !isExhausted;
+                - const pctUsed = Number(v.usageLimit) > 0 ? Math.min(100, Math.round((Number(v.usedCount || 0) / Number(v.usageLimit)) * 100)) : 0;
+
+                tr.voucher-row(
+                  id=`vch-row-${v.id}`,
+                  data-id=v.id,
+                  data-code=(v.code || '').toLowerCase(),
+                  data-name=(v.name || '').toLowerCase(),
+                  data-desc=(v.description || '').toLowerCase(),
+                  data-type=v.type,
+                  data-audience=(v.targetAudience || 'all'),
+                  data-running=(isRunning ? 'true' : 'false'),
+                  data-is-deleted="false",
+                  style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
+                  onmouseover="this.style.background='#F8FAFC'"
+                  onmouseout="this.style.background='#FFFFFF'"
+                )
+                  //- 1. Code + Copy + Target Audience Badge
+                  td(style="padding: 14px 16px; vertical-align: middle;")
+                    div(style="display: inline-flex; align-items: center; gap: 6px; background: #F8FAFC; border: 1.5px dashed #0F172A; padding: 4px 10px; border-radius: 6px; margin-bottom: 6px;")
+                      strong(style="font-family: monospace; font-size: 0.92rem; color: #0F172A; letter-spacing: 0.8px;")= v.code
+                      button(
+                        type="button",
+                        onclick=`copyVoucherCode('${v.code}')`,
+                        title="Sao chép mã",
+                        style="background: none; border: none; color: #64748B; cursor: pointer; padding: 2px; display: inline-flex;"
+                      )
+                        i(data-lucide="copy", style="width: 13px; height: 13px;")
+                    div
+                      if v.targetAudience === 'subscriber'
+                        span.badge(style="background: #FEF3C7; color: #92400E; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") ✉️ Hội viên VIP Mail
+                      else if v.targetAudience === 'logged_in'
+                        span.badge(style="background: #EEF2FF; color: #4338CA; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 👤 Thành viên Login
+                      else
+                        span.badge(style="background: #EFF6FF; color: #1D4ED8; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 🌐 Toàn bộ khách hàng
+
+                  //- 2. Name, Description & Min Order
+                  td(style="padding: 14px 14px; vertical-align: middle;")
+                    div(style="font-weight: 800; color: #0F172A; font-size: 0.9rem; margin-bottom: 3px;")= v.name
+                    if v.description
+                      p(style="font-size: 0.76rem; color: #64748B; margin: 0 0 6px; line-height: 1.4; max-width: 320px;")= v.description
+                    div(style="display: flex; gap: 6px; flex-wrap: wrap;")
+                      span.badge(style="background: #F1F5F9; color: #334155; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")
+                        = v.minOrderValue > 0 ? `Đơn từ ${new Intl.NumberFormat('vi-VN').format(v.minOrderValue)}₫` : 'Mọi giá trị đơn'
+                      span.badge(style="background: #F1F5F9; color: #334155; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;")
+                        = Number(v.perUserLimit) > 0 ? `Tối đa ${v.perUserLimit} lần/khách` : 'Không giới hạn/khách'
+
+                  //- 3. Discount Value
+                  td(style="padding: 14px 14px; vertical-align: middle;")
+                    if v.type === 'percent'
+                      div(style="font-size: 1.05rem; font-weight: 800; color: #E11D48;")= `Giảm ${v.value}%`
+                      if v.maxDiscount > 0
+                        div(style="font-size: 0.72rem; color: #64748B; font-weight: 600;")= `Tối đa ${new Intl.NumberFormat('vi-VN').format(v.maxDiscount)}₫`
+                      else
+                        div(style="font-size: 0.72rem; color: #64748B;") Không giới hạn mức giảm
+                    else
+                      div(style="font-size: 1.05rem; font-weight: 800; color: #059669;")= `-${new Intl.NumberFormat('vi-VN').format(v.value)}₫`
+                      div(style="font-size: 0.72rem; color: #64748B;") Giảm tiền cố định
+
+                  //- 4. Usage Progress
+                  td(style="padding: 14px 14px; vertical-align: middle;")
+                    div(style="font-weight: 800; font-size: 0.84rem; color: #0F172A; margin-bottom: 4px;")
+                      = Number(v.usageLimit) > 0 ? `${v.usedCount || 0} / ${v.usageLimit} lượt` : `${v.usedCount || 0} / ∞ lượt`
+                    if Number(v.usageLimit) > 0
+                      div(style="width: 100%; height: 6px; background: #E2E8F0; border-radius: 999px; overflow: hidden;")
+                        div(style=`width: ${pctUsed}%; height: 100%; background: ${isExhausted ? '#DC2626' : '#059669'}; border-radius: 999px;`)
+                      div(style=`font-size: 0.68rem; margin-top: 3px; font-weight: 600; color: ${isExhausted ? '#DC2626' : '#64748B'};`)
+                        = isExhausted ? 'Đã hết lượt phát hành' : `Còn ${Number(v.usageLimit) - Number(v.usedCount || 0)} lượt`
+                    else
+                      div(style="font-size: 0.7rem; color: #64748B;") Phát hành không giới hạn
+
+                  //- 5. Validity Dates
+                  td(style="padding: 14px 14px; vertical-align: middle; font-size: 0.76rem; color: #475569; white-space: nowrap;")
+                    div
+                      strong Bắt đầu: 
+                      span(style=`color: ${isNotStarted ? '#2563EB' : '#475569'}; font-weight: ${isNotStarted ? '700' : '500'};`)
+                        = v.startDate ? fmtDateTime(v.startDate) : 'Ngay lập tức'
+                    div(style="margin-top: 4px;")
+                      strong Kết thúc: 
+                      if v.endDate
+                        span(style=`color: ${isExpired ? '#DC2626' : '#0F172A'}; font-weight: ${isExpired ? '700' : '500'};`)
+                          = fmtDateTime(v.endDate)
+                      else
+                        span(style="color: #059669; font-weight: 700;") Vô thời hạn
+
+                  //- 6. Status Toggle
+                  td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
+                    if isExpired
+                      span.badge(style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 0.74rem; font-weight: 800; padding: 5px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;")
+                        i(data-lucide="clock", style="width: 13px; height: 13px;")
+                        | Đã Hết Hạn
+                    else if isExhausted
+                      span.badge(style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 0.74rem; font-weight: 800; padding: 5px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;")
+                        i(data-lucide="alert-circle", style="width: 13px; height: 13px;")
+                        | Đã Hết Lượt
+                    else
+                      button.btn-toggle-status(
+                        type="button",
+                        id=`btn-toggle-${v.id}`,
+                        onclick=`toggleVoucherStatus('${v.id}')`,
+                        title=(v.isActive ? "Bấm để Tạm Ngưng mã này" : "Bấm để Kích Hoạt lại mã này"),
+                        style=(v.isActive ? "border: 1.5px solid #A7F3D0; background: #ECFDF5; color: #047857; padding: 6px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;" : "border: 1.5px solid #FCD34D; background: #FFFBEB; color: #B45309; padding: 6px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+                      )
+                        if v.isActive
+                          i(data-lucide="check-circle", style="width: 13px; height: 13px; color: #059669;")
+                          span= isNotStarted ? 'Chờ Giờ Chạy' : 'Đang Chạy'
+                        else
+                          i(data-lucide="pause-circle", style="width: 13px; height: 13px; color: #D97706;")
+                          span Tạm Ngưng
+                      if v.isActive && isNotStarted
+                        div(style="font-size: 0.68rem; color: #2563EB; font-weight: 600; margin-top: 4px;") Chưa tới giờ bắt đầu
+
+                  //- 7. Actions
+                  td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                    div(style="display: inline-flex; align-items: center; gap: 6px;")
+                      button.btn.btn-sm(
+                        type="button",
+                        onclick=`openEditVoucherModal('${v.id}')`,
+                        style="padding: 6px 10px; border-radius: 6px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #1D4ED8; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;"
+                      )
+                        i(data-lucide="edit-3", style="width: 13px; height: 13px;")
+                        | Sửa
+                      button.btn.btn-sm(
+                        type="button",
+                        onclick=`deleteVoucherToTrash('${v.id}', '${v.code}')`,
+                        style="padding: 6px 10px; border-radius: 6px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;"
+                      )
+                        i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                        | Xóa
+
+              //- Trash Rows
+              if trashVouchers && trashVouchers.length
+                each v in trashVouchers
+                  tr.voucher-row.trash-row(
+                    id=`vch-row-${v.id}`,
+                    data-id=v.id,
+                    data-code=(v.code || '').toLowerCase(),
+                    data-name=(v.name || '').toLowerCase(),
+                    data-desc=(v.description || '').toLowerCase(),
+                    data-type=v.type,
+                    data-audience=(v.targetAudience || 'all'),
+                    data-running="false",
+                    data-is-deleted="true",
+                    style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
+                  )
+                    td(style="padding: 14px 16px; vertical-align: middle;")
+                      span(style="font-family: monospace; font-size: 0.9rem; font-weight: 800; color: #94A3B8; text-decoration: line-through;")= v.code
+                    td(style="padding: 14px 14px; vertical-align: middle;")
+                      div(style="font-weight: 700; color: #94A3B8; text-decoration: line-through;")= v.name
+                      div(style="font-size: 0.72rem; color: #DC2626; margin-top: 2px;") Đã xóa tạm vào Thùng Rác
+                    td(style="padding: 14px 14px; vertical-align: middle; color: #94A3B8;")
+                      = v.type === 'percent' ? `Giảm ${v.value}%` : `-${new Intl.NumberFormat('vi-VN').format(v.value)}₫`
+                    td(style="padding: 14px 14px; vertical-align: middle; color: #94A3B8;")
+                      = `${v.usedCount || 0} lượt`
+                    td(style="padding: 14px 14px; vertical-align: middle; color: #94A3B8; font-size: 0.75rem;")
+                      = v.deletedAt ? new Date(v.deletedAt).toLocaleDateString('vi-VN') : '-'
+                    td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
+                      span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 4px;") Đã xóa tạm
+                    td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")
+                      div(style="display: inline-flex; align-items: center; gap: 6px;")
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`restoreVoucher('${v.id}', '${v.code}')`,
+                          style="padding: 6px 10px; border-radius: 6px; border: 1px solid #93C5FD; background: #EFF6FF; color: #1D4ED8; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;"
+                        )
+                          i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                          | Khôi phục
+                        button.btn.btn-sm(
+                          type="button",
+                          onclick=`permanentDeleteVoucher('${v.id}', '${v.code}')`,
+                          style="padding: 6px 10px; border-radius: 6px; border: none; background: #DC2626; color: #FFF; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;"
+                        )
+                          i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                          | Xóa vĩnh viễn
+
+          #emptyVoucherMsg(style="display: none; padding: 48px 20px; text-align: center;")
+            i(data-lucide="ticket", style="width: 44px; height: 44px; color: #CBD5E1; margin-bottom: 10px;")
+            h4(style="margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #475569;") Không có mã voucher phù hợp
+            p(style="margin: 0; font-size: 0.8125rem; color: #94A3B8;") Thử đổi bộ lọc tìm kiếm hoặc tạo mã khuyến mãi mới.
+
+    //- MODAL TẠO MỚI / CHỈNH SỬA VOUCHER
+    #voucherModalBackdrop.modal-overlay(style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;")
+      .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 680px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden;")
+        .modal-header(style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;")
+          div
+            h3#voucherModalTitle(style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+              i(data-lucide="ticket", style="width: 22px; height: 22px; color: #D97706;")
+              span Tạo Mã Voucher Khuyến Mãi Mới
+            p(style="margin: 3px 0 0; font-size: 0.75rem; color: #64748B;") Thiết lập quy tắc giảm giá, mức đơn tối thiểu và thời gian áp dụng.
+          button(type="button", onclick="closeVoucherModal()", style="background: none; border: none; font-size: 1.5rem; color: #64748B; cursor: pointer; padding: 4px; line-height: 1;") &times;
+
+        form#voucherForm(onsubmit="submitVoucherForm(event)", style="padding: 22px 24px; overflow-y: auto; flex: 1;")
+          input#vchId(type="hidden")
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 16px;")
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Mã Voucher (Code) *
+              div(style="display: flex; gap: 6px;")
+                input#vchCode.form-control(
+                  type="text",
+                  required,
+                  minlength="3",
+                  placeholder="VD: SUMMER2026",
+                  style="flex: 1; min-width: 0; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-weight: 800; font-family: monospace; text-transform: uppercase; box-sizing: border-box;"
+                )
+                button#btnRandomVoucherCode.btn.btn-sm.btn-secondary(
+                  type="button",
+                  onclick="generateRandomVoucherCode()",
+                  title="Tạo mã ngẫu nhiên",
+                  style="height: 40px; padding: 0 10px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;"
+                ) 🎲 Ngẫu nhiên
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Tên chương trình *
+              input#vchName.form-control(
+                type="text",
+                required,
+                placeholder="VD: Ưu đãi Mùa Hè 15%",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+              )
+
+          .form-group(style="margin-bottom: 16px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Mô tả chi tiết / Điều kiện hiển thị
+            input#vchDesc.form-control(
+              type="text",
+              placeholder="Mô tả ngắn gọn cho khách hàng hiểu điều kiện áp dụng...",
+              style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+            )
+
+          #discountConfigRow.form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 16px;")
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Loại giảm giá *
+              select#vchType.form-control(
+                onchange="onVoucherTypeChange()",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-weight: 700; box-sizing: border-box;"
+              )
+                option(value="fixed") Tiền mặt cố định (₫)
+                option(value="percent") Theo phần trăm (%)
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label#lblVchValue(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Số tiền giảm (₫) *
+              input#vchValue.form-control(
+                type="number",
+                required,
+                min="1",
+                placeholder="50000",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; font-weight: 700; box-sizing: border-box;"
+              )
+            #wrapMaxDiscount.form-group(style="display: none; margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block; white-space: nowrap;")
+                | Giảm tối đa 
+                span(style="font-weight: 500; color: #64748B; font-size: 0.72rem;") (0 = KGH)
+              input#vchMaxDiscount.form-control(
+                type="number",
+                min="0",
+                value="0",
+                placeholder="150000",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+              )
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 16px;")
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block; white-space: nowrap;") Đơn tối thiểu (₫)
+              input#vchMinOrder.form-control(
+                type="number",
+                min="0",
+                value="0",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+              )
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block; white-space: nowrap;")
+                | Tổng lượt dùng 
+                span(style="font-weight: 500; color: #64748B; font-size: 0.72rem;") (0 = KGH)
+              input#vchUsageLimit.form-control(
+                type="number",
+                min="0",
+                value="100",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+              )
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block; white-space: nowrap;")
+                | Lượt / 1 khách 
+                span(style="font-weight: 500; color: #64748B; font-size: 0.72rem;") (0 = KGH)
+              input#vchPerUserLimit.form-control(
+                type="number",
+                min="0",
+                value="1",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
+              )
+
+          .form-group(style="margin-bottom: 16px;")
+            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Đối tượng áp dụng
+            select#vchAudience.form-control(
+              style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-weight: 600; box-sizing: border-box;"
+            )
+              option(value="all") Tất cả khách hàng
+              option(value="subscriber") Chỉ Email Bản tin VIP
+              option(value="logged_in") Chỉ Thành viên đã Đăng nhập
+
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 18px;")
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              div(style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;")
+                label.form-label(for="vchStartDate", style="font-weight: 700; font-size: 0.8125rem; margin: 0; white-space: nowrap;") Thời gian bắt đầu
+                div(style="display: inline-flex; gap: 4px; flex-shrink: 0;")
+                  button(type="button", onclick="setStartTimePreset('now')", title="Đặt về thời điểm hiện tại", style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer;") Bây giờ
+                  button(type="button", onclick="setStartTimePreset('startOfDay')", title="Đặt về 00:00 của ngày đã chọn", style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer;") 00:00
+              input#vchStartDate.form-control(
+                type="datetime-local",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-size: 0.84rem; box-sizing: border-box;"
+              )
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              div(style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;")
+                label.form-label(for="vchEndDate", style="font-weight: 700; font-size: 0.8125rem; margin: 0; white-space: nowrap;")
+                  | Thời gian kết thúc 
+                  span(style="font-weight: 500; color: #64748B; font-size: 0.72rem;") (Trống = ∞)
+                div(style="display: inline-flex; gap: 4px; flex-shrink: 0;")
+                  button(type="button", onclick="setEndTimePreset('plus2h')", title="Cộng thêm 2 giờ từ thời gian bắt đầu", style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer;") +2 giờ
+                  button(type="button", onclick="setEndTimePreset('endOfDay')", title="Đặt về 23:59 của ngày kết thúc", style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer;") 23:59
+                  button(type="button", onclick="setEndTimePreset('clear')", title="Xóa thời gian kết thúc (Vô thời hạn)", style="border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer;") ∞
+              input#vchEndDate.form-control(
+                type="datetime-local",
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-size: 0.84rem; box-sizing: border-box;"
+              )
+
+          .form-group(style="margin-bottom: 18px; display: flex; align-items: center; gap: 8px;")
+            input#vchIsActive(type="checkbox", checked, style="width: 18px; height: 18px; cursor: pointer;")
+            label(for="vchIsActive", style="font-weight: 700; font-size: 0.84rem; color: #0F172A; cursor: pointer; margin: 0;")
+              | Kích hoạt cho phép khách hàng sử dụng ngay
+
+          .modal-footer(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;")
+            button.btn.btn-secondary(type="button", onclick="closeVoucherModal()", style="height: 40px; padding: 0 18px; font-size: 0.84rem; font-weight: 600; border-radius: 6px; display: inline-flex; align-items: center;") Hủy bỏ
+            button#btnSaveVoucher.btn.btn-primary(type="submit", style="height: 40px; padding: 0 24px; font-size: 0.84rem; font-weight: 700; background: #0F172A; color: #FFFFFF; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="check", style="width: 15px; height: 15px; color: var(--accent-gold);")
+              | Lưu Mã Voucher
+
+  script.
+    const serverVouchers = !{JSON.stringify(vouchers || [])};
+    let currentTab = 'all';
+
+    function setVoucherTab(tab) {
+      currentTab = tab;
+      const tabs = {
+        all: document.getElementById('tabAll'),
+        running: document.getElementById('tabRunning'),
+        inactive: document.getElementById('tabInactive'),
+        trash: document.getElementById('tabTrash')
+      };
+      Object.entries(tabs).forEach(([k, btn]) => {
+        if (!btn) return;
+        if (k === tab) {
+          btn.style.background = k === 'trash' ? '#FEE2E2' : '#FFFFFF';
+          btn.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.boxShadow = 'none';
+        }
+      });
+
+      const trashBanner = document.getElementById('trashVouchersBanner');
+      if (trashBanner) trashBanner.style.display = tab === 'trash' ? 'flex' : 'none';
+
+      filterVouchers();
+    }
+
+    function filterVouchers() {
+      const q = (document.getElementById('voucherSearchInput').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('filterVoucherType').value;
+      const audFilter = document.getElementById('filterVoucherAudience').value;
+      const clearBtn = document.getElementById('btnSearchClear');
+      if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+
+      const rows = document.querySelectorAll('.voucher-row');
+      let visibleCount = 0;
+
+      rows.forEach(r => {
+        const isDeleted = r.getAttribute('data-is-deleted') === 'true';
+        const isRunning = r.getAttribute('data-running') === 'true';
+        const code = r.getAttribute('data-code') || '';
+        const name = r.getAttribute('data-name') || '';
+        const desc = r.getAttribute('data-desc') || '';
+        const type = r.getAttribute('data-type') || '';
+        const aud = r.getAttribute('data-audience') || 'all';
+
+        let matchTab = false;
+        if (currentTab === 'trash') {
+          matchTab = isDeleted;
+        } else if (!isDeleted) {
+          if (currentTab === 'all') matchTab = true;
+          else if (currentTab === 'running') matchTab = isRunning;
+          else if (currentTab === 'inactive') matchTab = !isRunning;
+        }
+
+        const matchQ = !q || code.includes(q) || name.includes(q) || desc.includes(q);
+        const matchType = typeFilter === 'all' || type === typeFilter;
+        const matchAud = audFilter === 'all_filter' || aud === audFilter;
+
+        if (matchTab && matchQ && matchType && matchAud) {
+          r.style.display = '';
+          visibleCount++;
+        } else {
+          r.style.display = 'none';
+        }
+      });
+
+      const emptyMsg = document.getElementById('emptyVoucherMsg');
+      if (emptyMsg) emptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+
+      const matchText = document.getElementById('filterMatchText');
+      if (matchText) matchText.textContent = `Đang hiển thị ${visibleCount} mã voucher`;
+    }
+
+    function clearVoucherSearch() {
+      document.getElementById('voucherSearchInput').value = '';
+      filterVouchers();
+    }
+
+    function copyVoucherCode(code) {
+      navigator.clipboard?.writeText(code);
+      if (typeof showToast === 'function') showToast(`Đã sao chép mã: ${code}`, 'success');
+    }
+
+    function onVoucherTypeChange() {
+      const type = document.getElementById('vchType').value;
+      const discountRow = document.getElementById('discountConfigRow');
+      const wrapMax = document.getElementById('wrapMaxDiscount');
+      const lblVal = document.getElementById('lblVchValue');
+      const inpVal = document.getElementById('vchValue');
+
+      if (type === 'percent') {
+        if (discountRow) discountRow.style.gridTemplateColumns = '1fr 1fr 1fr';
+        wrapMax.style.display = 'block';
+        lblVal.textContent = 'Phần trăm giảm (%) *';
+        inpVal.max = 100;
+        inpVal.placeholder = '15';
+      } else {
+        if (discountRow) discountRow.style.gridTemplateColumns = '1fr 1fr';
+        wrapMax.style.display = 'none';
+        lblVal.textContent = 'Số tiền giảm (₫) *';
+        inpVal.removeAttribute('max');
+        inpVal.placeholder = '50000';
+      }
+    }
+
+    function generateRandomVoucherCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'ATL-';
+      for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+      document.getElementById('vchCode').value = code;
+    }
+
+    function toDateTimeLocalValue(dateVal) {
+      if (!dateVal) return '';
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function setStartTimePreset(mode) {
+      const inp = document.getElementById('vchStartDate');
+      if (mode === 'now') {
+        inp.value = toDateTimeLocalValue(new Date());
+      } else if (mode === 'startOfDay') {
+        const base = inp.value ? new Date(inp.value) : new Date();
+        base.setHours(0, 0, 0, 0);
+        inp.value = toDateTimeLocalValue(base);
+      }
+    }
+
+    function setEndTimePreset(mode) {
+      const endInp = document.getElementById('vchEndDate');
+      const startInp = document.getElementById('vchStartDate');
+      if (mode === 'clear') {
+        endInp.value = '';
+        return;
+      }
+      if (mode === 'plus2h') {
+        const base = startInp.value ? new Date(startInp.value) : new Date();
+        base.setHours(base.getHours() + 2);
+        endInp.value = toDateTimeLocalValue(base);
+        return;
+      }
+      if (mode === 'endOfDay') {
+        const base = endInp.value
+          ? new Date(endInp.value)
+          : (startInp.value ? new Date(startInp.value) : new Date());
+        base.setHours(23, 59, 0, 0);
+        endInp.value = toDateTimeLocalValue(base);
+      }
+    }
+
+    function openCreateVoucherModal() {
+      document.getElementById('voucherForm').reset();
+      document.getElementById('vchId').value = '';
+      const codeInp = document.getElementById('vchCode');
+      const randomBtn = document.getElementById('btnRandomVoucherCode');
+      codeInp.disabled = false;
+      codeInp.readOnly = false;
+      codeInp.style.background = '#FFFFFF';
+      codeInp.title = '';
+      if (randomBtn) randomBtn.disabled = false;
+      document.getElementById('voucherModalTitle').querySelector('span').textContent = 'Tạo Mã Voucher Khuyến Mãi Mới';
+      document.getElementById('vchStartDate').value = toDateTimeLocalValue(new Date());
+      document.getElementById('vchEndDate').value = '';
+      document.getElementById('vchIsActive').checked = true;
+      onVoucherTypeChange();
+      document.getElementById('voucherModalBackdrop').style.display = 'flex';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openEditVoucherModal(id) {
+      const v = serverVouchers.find(item => item.id === id);
+      if (!v) return;
+
+      const codeInp = document.getElementById('vchCode');
+      const randomBtn = document.getElementById('btnRandomVoucherCode');
+      const hasUsage = Number(v.usedCount) > 0;
+      codeInp.disabled = false;
+      codeInp.readOnly = hasUsage;
+      codeInp.style.background = hasUsage ? '#F1F5F9' : '#FFFFFF';
+      codeInp.title = hasUsage ? 'Mã đã có lượt sử dụng, không thể thay đổi code' : '';
+      if (randomBtn) randomBtn.disabled = hasUsage;
+
+      document.getElementById('vchId').value = v.id;
+      codeInp.value = v.code || '';
+      document.getElementById('vchName').value = v.name || '';
+      document.getElementById('vchDesc').value = v.description || '';
+      document.getElementById('vchType').value = v.type || 'fixed';
+      document.getElementById('vchValue').value = v.value || 0;
+      document.getElementById('vchMaxDiscount').value = v.maxDiscount || 0;
+      document.getElementById('vchMinOrder').value = v.minOrderValue || 0;
+      document.getElementById('vchUsageLimit').value = v.usageLimit || 0;
+      document.getElementById('vchPerUserLimit').value = v.perUserLimit !== undefined ? v.perUserLimit : 1;
+      document.getElementById('vchAudience').value = v.targetAudience || 'all';
+      document.getElementById('vchStartDate').value = toDateTimeLocalValue(v.startDate);
+      document.getElementById('vchEndDate').value = toDateTimeLocalValue(v.endDate);
+      document.getElementById('vchIsActive').checked = v.isActive !== false;
+
+      onVoucherTypeChange();
+      document.getElementById('voucherModalTitle').querySelector('span').textContent = `Chỉnh Sửa Mã: ${v.code}`;
+      document.getElementById('voucherModalBackdrop').style.display = 'flex';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeVoucherModal() {
+      document.getElementById('voucherModalBackdrop').style.display = 'none';
+    }
+
+    async function submitVoucherForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('vchId').value;
+      const startVal = document.getElementById('vchStartDate').value;
+      const endVal = document.getElementById('vchEndDate').value;
+
+      const startIso = startVal ? new Date(startVal).toISOString() : null;
+      const endIso = endVal ? new Date(endVal).toISOString() : null;
+
+      if (startIso && endIso && new Date(endIso) <= new Date(startIso)) {
+        showToast('Thời gian kết thúc phải sau thời gian bắt đầu.', 'error');
+        return;
+      }
+
+      const payload = {
+        code: document.getElementById('vchCode').value.trim().toUpperCase(),
+        name: document.getElementById('vchName').value.trim(),
+        description: document.getElementById('vchDesc').value.trim(),
+        type: document.getElementById('vchType').value,
+        value: Number(document.getElementById('vchValue').value),
+        maxDiscount: Number(document.getElementById('vchMaxDiscount').value || 0),
+        minOrderValue: Number(document.getElementById('vchMinOrder').value || 0),
+        usageLimit: Number(document.getElementById('vchUsageLimit').value || 0),
+        perUserLimit: Number(document.getElementById('vchPerUserLimit').value || 0),
+        targetAudience: document.getElementById('vchAudience').value,
+        startDate: startIso,
+        endDate: endIso,
+        isActive: document.getElementById('vchIsActive').checked
+      };
+
+      const btn = document.getElementById('btnSaveVoucher');
+      btn.disabled = true;
+
+      try {
+        const url = id ? `/api/vouchers/${id}` : '/api/vouchers';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, 'success');
+          closeVoucherModal();
+          setTimeout(() => location.reload(), 500);
+        } else {
+          showToast(data.message || 'Lỗi lưu mã voucher', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleVoucherStatus(id) {
+      try {
+        const res = await fetch(`/api/vouchers/${id}/toggle`, { method: 'PATCH' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, 'success');
+          setTimeout(() => location.reload(), 450);
+        } else {
+          showToast(data.message || 'Lỗi đổi trạng thái', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function deleteVoucherToTrash(id, code) {
+      const ok = await showAdminConfirm({
+        type: 'warning',
+        title: 'Chuyển Voucher Vào Thùng Rác?',
+        itemLabel: 'MÃ VOUCHER',
+        itemName: code,
+        message: `Khách hàng sẽ không thể sử dụng mã <strong>${code}</strong> sau khi xóa tạm. Bạn có thể khôi phục lại từ Thùng Rác.`,
+        confirmText: 'Chuyển vào Thùng Rác'
+      });
+      if (!ok) return;
+
+      const res = await fetch(`/api/vouchers/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, 'success');
+        setTimeout(() => location.reload(), 450);
+      } else {
+        showToast(data.message || 'Lỗi xóa voucher', 'error');
+      }
+    }
+
+    async function restoreVoucher(id, code) {
+      const res = await fetch(`/api/vouchers/${id}/restore`, { method: 'PATCH' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, 'success');
+        setTimeout(() => location.reload(), 450);
+      } else {
+        showToast(data.message || 'Lỗi khôi phục voucher', 'error');
+      }
+    }
+
+    async function permanentDeleteVoucher(id, code) {
+      const ok = await showAdminConfirm({
+        type: 'danger',
+        title: 'Xóa Vĩnh Viễn Voucher?',
+        itemLabel: 'MÃ VOUCHER',
+        itemName: code,
+        message: `Cảnh báo: Thao tác này sẽ xóa hoàn toàn mã <strong>${code}</strong> khỏi hệ thống và MongoDB Atlas, không thể hoàn tác!`,
+        confirmText: 'Xóa Vĩnh Viễn'
+      });
+      if (!ok) return;
+
+      const res = await fetch(`/api/vouchers/${id}?permanent=true`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, 'success');
+        setTimeout(() => location.reload(), 450);
+      } else {
+        showToast(data.message || 'Lỗi xóa vĩnh viễn', 'error');
+      }
+    }
+
+    async function emptyTrashVouchersConfirm() {
+      const ok = await showAdminConfirm({
+        type: 'danger',
+        title: 'Dọn Sạch Thùng Rác Voucher?',
+        message: 'Toàn bộ mã voucher nằm trong thùng rác sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu.',
+        confirmText: 'Dọn Sạch Ngay'
+      });
+      if (!ok) return;
+
+      const res = await fetch('/api/vouchers/trash/empty', { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, 'success');
+        setTimeout(() => location.reload(), 450);
+      } else {
+        showToast(data.message || 'Lỗi dọn thùng rác', 'error');
+      }
+    }
+
+    window.addEventListener('click', (e) => {
+      if (e.target === document.getElementById('voucherModalBackdrop')) {
+        closeVoucherModal();
+      }
+    });
+

@@ -12,43 +12,25 @@ block content
 
     // Center Hero Content (Clean, Breathable Luxury Aesthetics)
     .portal-content-center
-      h1.portal-headline
+      h1.portal-headline.wow.fadeInDown(data-wow-duration="0.9s")
         | Đẳng Cấp Phụ Kiện Nam
         br
         | Định Hình Phong Thái
-      p.portal-subtext
+      p.portal-subtext.wow.fadeInUp(data-wow-delay="0.2s", data-wow-duration="0.9s")
         | Chế tác thủ công từ Da Bò Tuscany &amp; Thép Titan 316L Vĩnh Cửu.
-      .portal-cta-wrap
+      .portal-cta-wrap.wow.fadeInUp(data-wow-delay="0.35s", data-wow-duration="0.9s")
         a.portal-btn-primary(href="/shop?sort=newest") Khám Phá Bộ Sưu Tập
 
-  //- 2. COOLMATE-STYLE CIRCULAR CATEGORY HIGHLIGHTS BAR (STORY BUBBLES)
-  section.category-stories-bar
+  //- 2. COOLMATE-STYLE CIRCULAR CATEGORY HIGHLIGHTS BAR (STORY BUBBLES - DYNAMIC FROM DB)
+  section.category-stories-bar.wow.fadeIn(data-wow-duration="0.8s")
     .container
       .stories-scroller
-        a.story-circle-item(href="/shop?category=that-lung-da")
-          .story-ring
-            img(src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=160&q=80", alt="Thắt Lưng")
-          span.story-label Thắt Lưng Ý
-
-        a.story-circle-item(href="/shop?category=vi-da")
-          .story-ring
-            img(src="https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=160&q=80", alt="Ví Da")
-          span.story-label Ví &amp; Cardholder
-
-        a.story-circle-item(href="/shop?category=mu-non")
-          .story-ring
-            img(src="https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=160&q=80", alt="Mũ Nón")
-          span.story-label Mũ &amp; Nón Kết
-
-        a.story-circle-item(href="/shop?category=kinh-mat")
-          .story-ring
-            img(src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=160&q=80", alt="Kính Mát")
-          span.story-label Kính UV400
-
-        a.story-circle-item(href="/shop?category=trang-suc-titan")
-          .story-ring
-            img(src="https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=160&q=80", alt="Trang Sức")
-          span.story-label Vòng &amp; Dây Titan
+        if categories && categories.length
+          each cat in categories
+            a.story-circle-item(href=`/shop?category=${cat.slug}`)
+              .story-ring
+                img(src=(cat.image || '/images/placeholder-accessory.svg'), alt=cat.name, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';")
+              span.story-label= cat.name
 
         a.story-circle-item.sale-highlight(href="/shop?isSale=true")
           .story-ring.ring-sale
@@ -61,7 +43,7 @@ block content
     .container
       .hero-dual-grid
         // Card 1: MỚI MỞ BÁN
-        a.hero-dual-card(href="/shop?sort=newest")
+        a.hero-dual-card.wow.fadeInLeft(href="/shop?sort=newest", data-wow-duration="0.85s")
           img(src="https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?auto=format&fit=crop&w=1200&q=85", alt="Mới Mở Bán Collection 2026", loading="eager")
           .hero-dual-overlay
             span.hero-dual-badge
@@ -78,7 +60,7 @@ block content
               i(data-lucide="arrow-right", style="width: 15px; height: 15px;")
 
         // Card 2: SALE TỪ 89.000Đ
-        a.hero-dual-card(href="/shop?isSale=true")
+        a.hero-dual-card.wow.fadeInRight(href="/shop?isSale=true", data-wow-duration="0.85s", data-wow-delay="0.15s")
           img(src="https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=1200&q=85", alt="Flash Sale Phụ Kiện Từ 89K", loading="eager")
           .hero-dual-overlay
             span.hero-dual-badge(style="color: var(--accent-coral);")
@@ -98,60 +80,46 @@ block content
   section.usp-strip
     .container
       .usp-grid
-        .usp-card
+        .usp-card.wow.fadeInUp(data-wow-delay="0.08s", data-wow-duration="0.75s")
           .usp-card-icon
             i(data-lucide="shield-check", style="width: 24px; height: 24px;")
           .usp-card-info
             .usp-card-title 100% Da Bò Ý &amp; Titan 316L
             .usp-card-desc Cam kết chất lượng chuẩn xuất khẩu, bảo hành 24 tháng 1 đổi 1
-        .usp-card
+        .usp-card.wow.fadeInUp(data-wow-delay="0.18s", data-wow-duration="0.75s")
           .usp-card-icon
             i(data-lucide="truck", style="width: 24px; height: 24px;")
           .usp-card-info
             .usp-card-title Giao Hàng Hỏa Tốc Toàn Quốc
             .usp-card-desc Giao hàng hỏa tốc trong 2H tại TP.HCM &amp; Hà Nội
-        .usp-card
+        .usp-card.wow.fadeInUp(data-wow-delay="0.28s", data-wow-duration="0.75s")
           .usp-card-icon
             i(data-lucide="refresh-cw", style="width: 24px; height: 24px;")
           .usp-card-info
-            .usp-card-title Đổi Trả 60 Ngày Tận Nơi
+            .usp-card-title Đổi Trả 30 Ngày Tận Nơi
             .usp-card-desc Đổi size, đổi mẫu dễ dàng không mất phí, shipper đến tận nhà
-        .usp-card
+        .usp-card.wow.fadeInUp(data-wow-delay="0.38s", data-wow-duration="0.75s")
           .usp-card-icon
             i(data-lucide="gift", style="width: 24px; height: 24px;")
           .usp-card-info
             .usp-card-title Hộp Quà Signature Sang Trọng
             .usp-card-desc Đóng gói chỉn chu có túi vải canvas &amp; thiệp viết tay
 
-  //- 3. ACFC-STYLE CATEGORY FILTER NAVIGATION STRIP
+  //- 3. ACFC-STYLE CATEGORY FILTER NAVIGATION STRIP (DYNAMIC FROM DB)
   section.container(style="margin-top: 36px; margin-bottom: 20px;")
     .tab-filter-pills(style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none;")
       a.filter-pill.active(href="/shop") 
         i(data-lucide="grid", style="width: 14px; height: 14px; margin-right: 5px;")
         | Tất Cả Phụ Kiện
-      a.filter-pill(href="/shop?category=that-lung-da")
-        i(data-lucide="shield", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Thắt Lưng Da Bò Ý
-      a.filter-pill(href="/shop?category=vi-da")
-        i(data-lucide="credit-card", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Ví &amp; Cardholder RFID
-      a.filter-pill(href="/shop?category=mu-non")
-        i(data-lucide="disc", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Mũ &amp; Nón Streetwear
-      a.filter-pill(href="/shop?category=kinh-mat")
-        i(data-lucide="glasses", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Kính Mát UV400
-      a.filter-pill(href="/shop?category=trang-suc-titan")
-        i(data-lucide="link", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Trang Sức Titan 316L
-      a.filter-pill(href="/shop?category=tui-balo")
-        i(data-lucide="briefcase", style="width: 14px; height: 14px; margin-right: 5px;")
-        | Túi Đeo Chéo &amp; Balo
+      if categories && categories.length
+        each cat in categories
+          a.filter-pill(href=`/shop?category=${cat.slug}`)
+            = cat.name
 
   //- 4. FLASH SALE SECTION (Countdown Timer & Sales Progress Bar)
   if flashSaleProducts && flashSaleProducts.length
     section.container.flash-sale-wrapper
-      .flash-sale-box
+      .flash-sale-box.wow.fadeInUp(data-wow-duration="0.85s")
         .flash-sale-top
           .flash-badge-area
             .flash-flame-icon
@@ -181,7 +149,7 @@ block content
   //- 5. PUCINI-STYLE 3-PORTRAIT SHOWCASE SECTION ("EXPERIENCE A WHOLE NEW ERA")
   section.pucini-showcase-section
     .container
-      .pucini-header
+      .pucini-header.wow.fadeInUp(data-wow-duration="0.8s")
         .pucini-eyebrow EXPERIENCE A WHOLE NEW ACCESSORIES ERA
         h2.pucini-title New design. New ATELIER.
         p.pucini-desc
@@ -189,7 +157,7 @@ block content
 
       .pucini-grid
         // Portrait Card 1: Tuscan Leather Texture
-        a.pucini-card(href="/shop?category=that-lung-da")
+        a.pucini-card.wow.fadeInLeft(href="/shop?category=that-lung-da", data-wow-duration="0.85s")
           img(src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=85", alt="Tuscany Leather Texture", loading="lazy")
           .pucini-card-overlay
             span.pucini-card-badge TUSCANY LEATHER
@@ -197,7 +165,7 @@ block content
             p.pucini-card-sub Tuyển chọn từ những tấm da đanh dẻo nhất vùng Tuscany, càng dùng càng bóng đẹp theo năm tháng.
 
         // Portrait Card 2: Modern Gentleman Lifestyle
-        a.pucini-card(href="/lookbook")
+        a.pucini-card.wow.fadeInUp(href="/lookbook", data-wow-duration="0.85s", data-wow-delay="0.15s")
           img(src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=85", alt="Modern Gentleman Style", loading="lazy")
           .pucini-card-overlay
             span.pucini-card-badge SIGNATURE LIFESTYLE
@@ -205,7 +173,7 @@ block content
             p.pucini-card-sub Tự tin và đĩnh đạc trong mọi khoảnh khắc với phụ kiện chuẩn mực được gia công tinh xảo.
 
         // Portrait Card 3: Titanium & Coastal Outdoors
-        a.pucini-card(href="/shop?category=trang-suc-titan")
+        a.pucini-card.wow.fadeInRight(href="/shop?category=trang-suc-titan", data-wow-duration="0.85s", data-wow-delay="0.3s")
           img(src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=85", alt="Titanium Cuban Jewelry", loading="lazy")
           .pucini-card-overlay
             span.pucini-card-badge TIMELESS TITANIUM
@@ -215,7 +183,7 @@ block content
   //- 6. "MỚI MỞ BÁN" SHOWCASE (NEW ARRIVALS - YaMe & ACFC Style)
   section.section-padding
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title MỚI MỞ BÁN • NEW ARRIVALS 2026
           h2.section-title Bộ Sưu Tập Phụ Kiện Vừa Ra Mắt
@@ -223,7 +191,7 @@ block content
           | Xem tất cả hàng mới
           i(data-lucide="arrow-right", style="width: 16px; height: 16px;")
 
-      .product-grid
+      .product-grid.wow.fadeInUp(data-wow-delay="0.15s")
         if newArrivalProducts && newArrivalProducts.length
           each product in newArrivalProducts
             include ../partials/product-card
@@ -234,22 +202,22 @@ block content
   //- 7. FEATURED CATEGORIES SHOWCASE (YaMe & ACFC Visual Tiles)
   section.section-padding.bg-alt
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title DANH MỤC PHỤ KIỆN ĐỘC QUYỀN
           h2.section-title Khám Phá Thế Giới Phụ Kiện Atelier
         a.section-link(href="/shop")
-          | Xem tất cả 6 danh mục
+          | Xem tất cả #{categories ? categories.length : 0} danh mục
           i(data-lucide="arrow-up-right", style="width: 16px; height: 16px;")
 
       .category-grid
-        each cat in categories
-          a.category-card(href=`/shop?category=${cat.slug}`)
+        each cat, idx in categories
+          a.category-card.wow.fadeInUp(href=`/shop?category=${cat.slug}`, data-wow-delay=`${(idx * 0.08).toFixed(2)}s`, data-wow-duration="0.75s")
             .category-card-img-wrap
-              img(src=cat.image, alt=cat.name, loading="lazy")
+              img(src=cat.image, alt=cat.name, loading="lazy", onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';")
             .category-card-overlay
               .category-card-content
-                span.cat-count= `${cat.itemCount || 4}+ Thiết Kế`
+                span.cat-count= `${cat.itemCount || 0} Thiết Kế`
                 h3.cat-name= cat.name
                 p.cat-desc= cat.description
                 span.cat-action
@@ -259,24 +227,23 @@ block content
   //- 8. BEST SELLERS WITH FILTER TABS (YaMe / Coolmate Tabs)
   section.section-padding
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title BÁN CHẠY NHẤT
           h2.section-title Sản Phẩm Được Săn Đón Nhiều Nhất
         
         .tab-filter-pills
           a.filter-pill.active(href="/shop") Tất Cả
-          a.filter-pill(href="/shop?category=that-lung-da") Thắt Lưng
-          a.filter-pill(href="/shop?category=vi-da") Ví Da
-          a.filter-pill(href="/shop?category=trang-suc-titan") Trang Sức
-          a.filter-pill(href="/shop?category=kinh-mat") Kính Mát
+          if categories && categories.length
+            each cat in categories.slice(0, 6)
+              a.filter-pill(href=`/shop?category=${cat.slug}`)= cat.name
 
-      .product-grid
+      .product-grid.wow.fadeInUp(data-wow-delay="0.15s")
         each product in bestSellerProducts
           include ../partials/product-card
 
       .view-more-center(style="text-align: center; margin-top: 40px;")
-        a.btn.btn-lg.btn-outline(href="/shop?sort=popular")
+        a.btn.btn-lg.btn-outline.wow.fadeInUp(href="/shop?sort=popular", data-wow-delay="0.2s")
           | Xem Thêm Sản Phẩm Bán Chạy
           i(data-lucide="arrow-right", style="width: 18px; height: 18px;")
 
@@ -285,7 +252,7 @@ block content
     .lookbook-section
       .lookbook-wrap
         // Visual with Interactive Hotspots
-        .lookbook-image-holder
+        .lookbook-image-holder.wow.zoomIn(data-wow-duration="0.9s")
           img(src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1000&q=85", alt="Style Lookbook Fashion")
           
           // Hotspot 1: Sunglasses
@@ -298,7 +265,7 @@ block content
           .lookbook-hotspot(style="top: 60%; left: 50%;", data-target="lookbook-item-3", title="Thắt Lưng Da Bò") 3
 
         // Side Content
-        .lookbook-content
+        .lookbook-content.wow.fadeInRight(data-wow-duration="0.9s", data-wow-delay="0.15s")
           .lookbook-tag
             i(data-lucide="sparkles", style="width: 14px; height: 14px;")
             | ATELIER LOOKBOOK • MIX &amp; MATCH
@@ -332,7 +299,7 @@ block content
   section.section-padding.craftsmanship-section
     .container
       .craft-grid
-        .craft-content
+        .craft-content.wow.fadeInLeft(data-wow-duration="0.9s")
           span.sub-title(style="color: var(--accent-gold);") DI SẢN CHẾ TÁC
           h2 Tỉ Mỉ Trong Từng Đường Kim, Bền Bỉ Cùng Năm Tháng
           p.craft-lead
@@ -364,7 +331,7 @@ block content
             | Tìm Hiểu Quy Trình Chế Tác
             i(data-lucide="arrow-right", style="width: 16px; height: 16px;")
 
-        .craft-visual
+        .craft-visual.wow.fadeInRight(data-wow-duration="0.9s", data-wow-delay="0.15s")
           .craft-image-grid
             img.craft-img-main(src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80", alt="Leather Crafting")
             img.craft-img-sub(src="https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=600&q=80", alt="Titanium Jewelry Crafting")
@@ -372,7 +339,7 @@ block content
   //- 11. FASHION JOURNAL / BLOG (Tạp Chí Phối Đồ)
   section.section-padding.bg-alt
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title ATELIER JOURNAL
           h2.section-title Tạp Chí Thời Trang &amp; Mẹo Phối Đồ
@@ -381,7 +348,7 @@ block content
           i(data-lucide="arrow-right", style="width: 16px; height: 16px;")
 
       .blog-grid
-        article.blog-card
+        article.blog-card.wow.fadeInUp(data-wow-delay="0.08s", data-wow-duration="0.75s")
           .blog-thumb-wrap
             img(src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80", alt="Blog 1")
             span.blog-category Phong Cách &amp; Phối Đồ
@@ -396,7 +363,7 @@ block content
             a.blog-read-more(href="/blog/5-cach-phoi-that-lung-da-bo-voi-au-phuc")
               | Đọc tiếp bài viết &rarr;
 
-        article.blog-card
+        article.blog-card.wow.fadeInUp(data-wow-delay="0.2s", data-wow-duration="0.75s")
           .blog-thumb-wrap
             img(src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=80", alt="Blog 2")
             span.blog-category Xu Hướng Phụ Kiện
@@ -411,7 +378,7 @@ block content
             a.blog-read-more(href="/blog/xu-huong-kinh-mat-phi-cong-aviator-2026")
               | Đọc tiếp bài viết &rarr;
 
-        article.blog-card
+        article.blog-card.wow.fadeInUp(data-wow-delay="0.32s", data-wow-duration="0.75s")
           .blog-thumb-wrap
             img(src="https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80", alt="Blog 3")
             span.blog-category Mẹo Phối Đồ
@@ -426,39 +393,102 @@ block content
             a.blog-read-more(href="/blog/nghe-thuat-mix-match-trang-suc-titan-streetwear")
               | Đọc tiếp bài viết &rarr;
 
-  //- 12. CUSTOMER REVIEWS & SOCIAL PROOF
+  //- 12. CUSTOMER REVIEWS & SOCIAL PROOF (Curated Luxury Testimonials Showcase)
   section.section-padding
     .container
-      .section-header(style="text-align: center; justify-content: center; flex-direction: column; align-items: center; gap: 8px;")
-        span.sub-title KHÁCH HÀNG THỰC TẾ
-        h2.section-title Hơn 50.000+ Khách Hàng Đã Hài Lòng
-        p(style="color: var(--text-muted); max-width: 580px; text-align: center;")
-          | Sự tin yêu của cộng đồng thời trang là minh chứng rõ nhất cho chất lượng bền bỉ và dịch vụ hậu mãi chu đáo của Atelier.
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s", style="text-align: center; justify-content: center; flex-direction: column; align-items: center; gap: 8px;")
+        span.sub-title(style="display: inline-flex; align-items: center; gap: 6px; background: #FEF3C7; color: #B45309; padding: 4px 14px; border-radius: 20px; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.5px;")
+          i(data-lucide="star", style="width: 13px; height: 13px; fill: #F59E0B; stroke: none;")
+          | 4.9 / 5.0 ĐÁNH GIÁ TỪ 50.000+ KHÁCH HÀNG
+        h2.section-title Trải Nghiệm Thực Tế &amp; Lời Khen Ngợi
+        p(style="color: var(--text-muted); max-width: 620px; text-align: center; font-size: 0.95rem; line-height: 1.6;")
+          | Chất lượng da thuộc cao cấp, độ bền vĩnh cửu của titan sinh học và sự chu đáo trong từng hộp quà qua cảm nhận của khách hàng thân thiết.
 
       .reviews-grid
-        each rev in reviews
-          .review-card
+        //- Card 1: Thắt lưng Da Bò Ý
+        .review-card.wow.fadeInUp(data-wow-delay="0.1s", data-wow-duration="0.8s")
+          .review-product-tag
+            i(data-lucide="sparkles", style="width: 13px; height: 13px; color: #D97706;")
+            | Đã mua: Thắt Lưng Da Bò Ý Black Onyx
+          .review-stars-wrap
             .review-stars
-              - for (let i = 0; i < rev.rating; i++)
+              - for (let i = 0; i < 5; i++)
                 i(data-lucide="star", style="width: 16px; height: 16px; fill: #F59E0B; stroke: none;")
-            p.review-quote= `“${rev.comment}”`
-            .review-author
-              img.author-avatar(src=rev.userAvatar, alt=rev.userName)
-              .author-info
-                .author-name= rev.userName
-                .author-badge
-                  i(data-lucide="check-circle", style="width: 13px; height: 13px;")
-                  | Đã mua hàng xác thực
+            span.review-score-pill 5.0 Tuyệt vời
+          p.review-quote
+            | “Thắt lưng da cầm rất đầm tay, khóa tự động răng trượt kêu tanh tách mượt mà. Đã dùng hơn 5 tháng da càng bóng đẹp tự nhiên, đường may cạnh viền sơn cực kỳ tỉ mỉ. Hộp cứng nam châm như hàng hiệu nước ngoài, đáng tiền 100%!”
+          .review-author
+            img.author-avatar(
+              src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
+              alt="Trần Minh Tuấn",
+              onerror="this.onerror=null; this.src='/images/default-avatar.svg';"
+            )
+            .author-info
+              .author-name Trần Minh Tuấn
+              span.author-location Doanh nhân • TP. Hồ Chí Minh
+              .author-badge
+                i(data-lucide="check-circle", style="width: 13px; height: 13px;")
+                | Đã mua hàng xác thực
+
+        //- Card 2: Dây chuyền Cuban Link Titan
+        .review-card.wow.fadeInUp(data-wow-delay="0.22s", data-wow-duration="0.8s")
+          .review-product-tag
+            i(data-lucide="sparkles", style="width: 13px; height: 13px; color: #D97706;")
+            | Đã mua: Dây Chuyền Cuban Link Titan 7mm
+          .review-stars-wrap
+            .review-stars
+              - for (let i = 0; i < 5; i++)
+                i(data-lucide="star", style="width: 16px; height: 16px; fill: #F59E0B; stroke: none;")
+            span.review-score-pill 5.0 Tuyệt vời
+          p.review-quote
+            | “Dây chuyền Cuban titan 7mm độ hoàn thiện bóng gương vát cạnh kim cương xuất sắc. Mình đeo đi tắm biển, tập gym cả tháng trời mà không hề bị đen xỉn hay ngứa da. Khóa hộp đôi chắc nịch, phối với áo thun hay sơ mi oversize đều rất cuốn.”
+          .review-author
+            img.author-avatar(
+              src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+              alt="Lê Hoàng Quân",
+              onerror="this.onerror=null; this.src='/images/default-avatar.svg';"
+            )
+            .author-info
+              .author-name Lê Hoàng Quân
+              span.author-location Kiến trúc sư • Hà Nội
+              .author-badge
+                i(data-lucide="check-circle", style="width: 13px; height: 13px;")
+                | Đã mua hàng xác thực
+
+        //- Card 3: Ví Da Gập Đôi Minimalist
+        .review-card.wow.fadeInUp(data-wow-delay="0.34s", data-wow-duration="0.8s")
+          .review-product-tag
+            i(data-lucide="sparkles", style="width: 13px; height: 13px; color: #D97706;")
+            | Đã mua: Ví Da Gập Đôi Minimalist Slim
+          .review-stars-wrap
+            .review-stars
+              - for (let i = 0; i < 5; i++)
+                i(data-lucide="star", style="width: 16px; height: 16px; fill: #F59E0B; stroke: none;")
+            span.review-score-pill 5.0 Tuyệt vời
+          p.review-quote
+            | “Ví da Nappa mỏng bất ngờ chỉ chưa đầy 1cm, nhét túi quần trước êm ru không hề bị cộm hay biến dạng phom quần. Tông màu nâu sáp rất phong trần, ngăn để thẻ thông minh dễ rút. Giao hàng hỏa tốc đóng gói hộp quà rất sang!”
+          .review-author
+            img.author-avatar(
+              src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+              alt="Nguyễn Đức Anh",
+              onerror="this.onerror=null; this.src='/images/default-avatar.svg';"
+            )
+            .author-info
+              .author-name Nguyễn Đức Anh
+              span.author-location Creative Director • Đà Nẵng
+              .author-badge
+                i(data-lucide="check-circle", style="width: 13px; height: 13px;")
+                | Đã mua hàng xác thực
 
   //- 13. INSTAGRAM & LOOKBOOK COMMUNITY FEED (#AtelierStyle)
   section.section-padding-sm.bg-alt
     .container
-      .section-header(style="text-align: center; justify-content: center; flex-direction: column; align-items: center; gap: 6px;")
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s", style="text-align: center; justify-content: center; flex-direction: column; align-items: center; gap: 6px;")
         span.sub-title CỘNG ĐỒNG THỜI TRANG
         h2.section-title #AtelierStyle Trên Mạng Xã Hội
         p(style="color: var(--text-muted);") Gắn thẻ @atelier.accessories để xuất hiện trên trang phục gợi ý hàng tuần của chúng tôi.
 
-      .insta-grid
+      .insta-grid.wow.fadeIn(data-wow-duration="0.9s")
         .insta-item
           img(src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=400&q=80", alt="Insta 1")
           .insta-hover
@@ -487,7 +517,7 @@ block content
   //- 14. SHOWROOM NETWORK LOCATOR STRIP
   section.showroom-section
     .container
-      .section-header
+      .section-header.wow.fadeInUp(data-wow-duration="0.75s")
         .section-title-wrap
           span.sub-title TRẢI NGHIỆM TRỰC TIẾP
           h2.section-title Hệ Thống Showroom Atelier Toàn Quốc
@@ -496,7 +526,7 @@ block content
           i(data-lucide="arrow-right", style="width: 16px; height: 16px;")
 
       .showroom-grid
-        .showroom-card
+        .showroom-card.wow.fadeInUp(data-wow-delay="0.08s", data-wow-duration="0.75s")
           .showroom-top
             span.showroom-city TP. HỒ CHÍ MINH
             h3.showroom-name Flagship Store Quận 1
@@ -506,7 +536,7 @@ block content
               i(data-lucide="phone", style="width: 14px; height: 14px; color: var(--accent-gold);")
               | 028 3822 8888 (08:30 - 22:00)
 
-        .showroom-card
+        .showroom-card.wow.fadeInUp(data-wow-delay="0.18s", data-wow-duration="0.75s")
           .showroom-top
             span.showroom-city HÀ NỘI
             h3.showroom-name Boutique Hoàn Kiếm
@@ -516,7 +546,7 @@ block content
               i(data-lucide="phone", style="width: 14px; height: 14px; color: var(--accent-gold);")
               | 024 3936 8888 (09:00 - 21:30)
 
-        .showroom-card
+        .showroom-card.wow.fadeInUp(data-wow-delay="0.28s", data-wow-duration="0.75s")
           .showroom-top
             span.showroom-city ĐÀ NẴNG
             h3.showroom-name Store Hải Châu
@@ -526,7 +556,7 @@ block content
               i(data-lucide="phone", style="width: 14px; height: 14px; color: var(--accent-gold);")
               | 0236 3888 999 (08:30 - 22:00)
 
-        .showroom-card
+        .showroom-card.wow.fadeInUp(data-wow-delay="0.38s", data-wow-duration="0.75s")
           .showroom-top
             span.showroom-city CẦN THƠ
             h3.showroom-name Store Ninh Kiều
@@ -538,7 +568,7 @@ block content
 
   //- 15. VIP CLUB NEWSLETTER
   section.container(style="margin-top: 60px; margin-bottom: 70px;")
-    .newsletter-section
+    .newsletter-section.wow.zoomIn(data-wow-duration="0.85s")
       .newsletter-content
         span.newsletter-badge ĐẶC QUYỀN THÀNH VIÊN
         h2.newsletter-title Gia Nhập Câu Lạc Bộ VIP Atelier
@@ -546,6 +576,6 @@ block content
           | Đăng ký nhận thông tin ra mắt bộ sưu tập giới hạn và nhận ngay mã giảm giá 
           strong(style="color: #F59E0B;") 100.000Đ
           |  cho đơn hàng đầu tiên của bạn.
-        form.newsletter-form(onsubmit="event.preventDefault(); showToast('Cảm ơn bạn! Mã voucher ATELIER100 đã gửi vào email.', 'success');")
-          input(type="email", placeholder="Nhập địa chỉ email của bạn...", required)
+        form.newsletter-form(onsubmit="handleNewsletterSubscribe(event, this, 'Trang chủ')")
+          input(type="email", name="email", placeholder="Nhập địa chỉ email của bạn...", required)
           button.btn.btn-primary(type="submit") Nhận Voucher Ngay

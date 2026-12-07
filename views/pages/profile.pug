@@ -2,22 +2,35 @@ extends ../layouts/main
 
 block content
   .container(style="padding: 40px 24px 80px;")
-    //- Admin Access Notice Banner
-    if user.role === 'admin'
-      .admin-alert(style="background: #111827; color: #FFF; border-radius: var(--radius-md); padding: 18px 24px; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; flex-wrap: gap: 16px;")
+    //- Staff / Admin Access Notice Banner
+    if user.role !== 'user'
+      .admin-alert(style="background: #111827; color: #FFF; border-radius: var(--radius-md); padding: 18px 24px; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);")
         div
-          strong(style="color: var(--accent-gold); font-size: 1rem;") 🛡️ Bạn đang đăng nhập với quyền QUẢN TRỊ VIÊN (ADMIN)
-          p(style="font-size: 0.875rem; color: #9CA3AF; margin-top: 4px;") Bạn có toàn quyền quản lý sản phẩm, đơn hàng, danh mục và người dùng hệ thống.
-        a.btn.btn-sm(href="/admin", style="background: var(--accent-gold); color: #000; font-weight: 700;") Truy Cập Admin Portal &rarr;
+          if user.role === 'admin'
+            strong(style="color: var(--accent-gold); font-size: 1rem;") 🛡️ Bạn đang đăng nhập với quyền QUẢN TRỊ VIÊN (ADMIN)
+            p(style="font-size: 0.875rem; color: #9CA3AF; margin-top: 4px; margin-bottom: 0;") Bạn có toàn quyền quản trị sản phẩm, đơn hàng, danh mục, bài viết và phân quyền hệ thống.
+          else if user.role === 'manager'
+            strong(style="color: #818CF8; font-size: 1rem;") 🏪 Bạn đang đăng nhập với vai trò QUẢN LÝ CỬA HÀNG (STORE MANAGER)
+            p(style="font-size: 0.875rem; color: #9CA3AF; margin-top: 4px; margin-bottom: 0;") Bạn có quyền quản trị kho hàng, danh mục phụ kiện, duyệt đơn hàng và bài viết.
+          else if user.role === 'support'
+            strong(style="color: #34D399; font-size: 1rem;") 🎧 Bạn đang đăng nhập với vai trò CHĂM SÓC KHÁCH HÀNG (SUPPORT)
+            p(style="font-size: 0.875rem; color: #9CA3AF; margin-top: 4px; margin-bottom: 0;") Bạn có quyền tra cứu thông tin sản phẩm, xử lý đơn hàng, duyệt đánh giá và phản hồi liên hệ.
+          else
+            strong(style="color: #F59E0B; font-size: 1rem;") 🛡️ Bạn đang đăng nhập với chức vụ: #{user.role.toUpperCase()}
+            p(style="font-size: 0.875rem; color: #9CA3AF; margin-top: 4px; margin-bottom: 0;") Bạn có quyền truy cập vào các phân hệ quản trị được phân công.
+        a.btn.btn-sm(href=(user.role === 'support' ? "/admin/orders" : "/admin"), style="background: var(--accent-gold); color: #000; font-weight: 700; padding: 10px 18px; border-radius: var(--radius-sm); text-decoration: none;") Truy Cập Phân Hệ Quản Trị &rarr;
 
-    .profile-layout(style="display: grid; grid-template-columns: 280px 1fr; gap: 40px;")
-      //- Left Profile Sidebar
-      aside.profile-sidebar
-        .user-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; text-align: center; margin-bottom: 24px;")
+    .profile-layout(style="display: grid; grid-template-columns: 290px 1fr; gap: 36px; align-items: start;")
+      //- ==================== LEFT PROFILE SIDEBAR (STICKY) ====================
+      aside.profile-sidebar(style="position: sticky; top: 96px; align-self: start; display: flex; flex-direction: column; gap: 18px;")
+        //- 1. User Summary Card
+        .user-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.04);")
           .avatar-container(style="position: relative; width: 96px; height: 96px; margin: 0 auto 14px;")
             img#profile-avatar-img(
               src=user.avatar,
               alt=user.name,
+              referrerpolicy="no-referrer",
+              onerror="this.onerror=null; this.src='/images/default-avatar.svg';",
               style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid var(--accent-gold); box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: block;"
             )
             button.avatar-upload-trigger(
@@ -35,11 +48,15 @@ block content
             onchange="handleAvatarUpload(this)"
           )
 
-          h2(style="font-size: 1.125rem; font-weight: 700; margin-bottom: 4px;")= user.name
-          p(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 12px;")= user.email
+          h2#profile-userName-display(style="font-size: 1.15rem; font-weight: 800; margin-bottom: 4px; color: #0F172A;")= user.name
+          p(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 12px; word-break: break-all;")= user.email
           
           if user.role === 'admin'
             span.badge.badge-hot 🛡️ Quản Trị Viên (Admin)
+          else if user.role === 'manager'
+            span.badge(style="background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; font-weight: 700; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem;") 🏪 Quản Lý Cửa Hàng
+          else if user.role === 'support'
+            span.badge(style="background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; font-weight: 700; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem;") 🎧 Chăm Sóc Khách Hàng
           else if membershipTier
             span.badge(style=`background: ${membershipTier.bg}; color: ${membershipTier.color}; border: 1px solid ${membershipTier.color}40; font-weight: 700; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;`)
               if membershipTier.level === 'vip'
@@ -57,7 +74,7 @@ block content
             button.btn.btn-sm.btn-secondary(
               type="button",
               onclick="document.getElementById('avatar-input').click()",
-              style="font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;"
+              style="font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; font-weight: 600;"
             )
               i(data-lucide="upload", style="width: 14px; height: 14px;")
               | Đổi Ảnh Đại Diện (Multer)
@@ -68,15 +85,70 @@ block content
             )
               | Đặt lại avatar chữ (Mặc định NT)
 
-        //- Cấp Bậc Hội Viên Thân Thiết (Loyalty Tier Card)
+        //- 2. Profile Navigation Menu (NGAY TRÊN TẦM MẮT - KHÔNG BỊ ĐẨY XUỐNG DƯỚI)
+        .profile-nav(style="display: flex; flex-direction: column; gap: 6px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          button.profile-tab-btn.active(
+            type="button",
+            data-tab="orders",
+            onclick="switchTab('orders')",
+            style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s;"
+          )
+            i(data-lucide="package", style="width: 18px; height: 18px;")
+            span Đơn Hàng Của Tôi
+          button.profile-tab-btn#menu-wishlist(
+            type="button",
+            data-tab="wishlist",
+            onclick="switchTab('wishlist')",
+            style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-main);"
+          )
+            span(style="display: inline-flex; align-items: center; gap: 10px;")
+              i(data-lucide="heart", style="width: 18px; height: 18px;")
+              span Sản Phẩm Yêu Thích
+            - const _pwCount = (wishlist && Number(wishlist.count)) || 0
+            span#profileWishlistNavBadge(style=(_pwCount > 0 ? "background: #FFE4E6; color: #E11D48; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;" : "display: none; background: #FFE4E6; color: #E11D48; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;"))= _pwCount
+          button.profile-tab-btn#menu-returns(
+            type="button",
+            data-tab="returns",
+            onclick="switchTab('returns')",
+            style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-main);"
+          )
+            span(style="display: inline-flex; align-items: center; gap: 10px;")
+              i(data-lucide="rotate-ccw", style="width: 18px; height: 18px;")
+              span Đổi Trả &amp; Bảo Hành
+            if returnRequests && returnRequests.length
+              span#profileReturnsNavBadge(style="background: #FEF3C7; color: #B45309; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;")= returnRequests.length
+          button.profile-tab-btn(
+            type="button",
+            data-tab="info",
+            onclick="switchTab('info')",
+            style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-main);"
+          )
+            i(data-lucide="user-check", style="width: 18px; height: 18px;")
+            span Thông Tin Tài Khoản
+          button.profile-tab-btn(
+            type="button",
+            data-tab="password",
+            onclick="switchTab('password')",
+            style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-main);"
+          )
+            i(data-lucide="shield-check", style="width: 18px; height: 18px;")
+            span Đổi Mật Khẩu
+          a(
+            href="/logout",
+            style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; color: #DC2626; text-decoration: none; transition: background 0.2s;"
+          )
+            i(data-lucide="log-out", style="width: 18px; height: 18px;")
+            span Đăng Xuất
+
+        //- 3. Cấp Bậc Hội Viên Thân Thiết (Loyalty Tier Card - Đặt phía dưới Menu)
         if user.role !== 'admin' && membershipTier
-          .loyalty-card(style="background: linear-gradient(135deg, #18181B 0%, #27272A 100%); color: #FFF; border-radius: var(--radius-md); padding: 20px; margin-bottom: 24px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2); position: relative; overflow: hidden;")
+          .loyalty-card(style="background: linear-gradient(135deg, #18181B 0%, #27272A 100%); color: #FFF; border-radius: var(--radius-md); padding: 20px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2); position: relative; overflow: hidden;")
             .loyalty-shine(style="position: absolute; top: -50%; right: -50%; width: 100%; height: 100%; background: radial-gradient(circle, rgba(217,119,6,0.15) 0%, transparent 70%); pointer-events: none;")
             
-            .loyalty-header(style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;")
+            .loyalty-header(style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;")
               div
                 span(style="font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 1px; color: #9CA3AF; font-weight: 600; display: block; margin-bottom: 4px;") Cấp Bậc Hội Viên
-                h3(style="font-size: 1.1rem; font-weight: 800; color: #FFF; margin: 0; display: flex; align-items: center; gap: 6px;")
+                h3(style="font-size: 1.05rem; font-weight: 800; color: #FFF; margin: 0; display: flex; align-items: center; gap: 6px;")
                   if membershipTier.level === 'vip'
                     span 👑
                   else if membershipTier.level === 'gold'
@@ -86,20 +158,20 @@ block content
                   else
                     span 🌱
                   span(style=`color: ${membershipTier.level === 'new' ? '#E2E8F0' : membershipTier.color};`)= membershipTier.name
-              span(style=`background: ${membershipTier.color}22; color: ${membershipTier.color}; border: 1px solid ${membershipTier.color}55; padding: 4px 8px; border-radius: 6px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.5px;`)
+              span(style=`background: ${membershipTier.color}22; color: ${membershipTier.color}; border: 1px solid ${membershipTier.color}55; padding: 3px 8px; border-radius: 6px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.5px;`)
                 = membershipTier.shortName
 
             //- Thống kê đơn & chi tiêu
-            .loyalty-stats(style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.08);")
+            .loyalty-stats(style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.08);")
               div
-                span(style="font-size: 0.7rem; color: #9CA3AF; display: block;") Đơn hợp lệ
-                strong(style="font-size: 0.95rem; color: #FFF;")= `${membershipTier.ordersCount} đơn`
+                span(style="font-size: 0.68rem; color: #9CA3AF; display: block;") Đơn hợp lệ
+                strong(style="font-size: 0.9rem; color: #FFF;")= `${membershipTier.ordersCount} đơn`
               div
-                span(style="font-size: 0.7rem; color: #9CA3AF; display: block;") Tích lũy
-                strong(style="font-size: 0.95rem; color: #F59E0B;")= `${membershipTier.totalSpent.toLocaleString('vi-VN')}đ`
+                span(style="font-size: 0.68rem; color: #9CA3AF; display: block;") Tích lũy
+                strong(style="font-size: 0.9rem; color: #F59E0B;")= `${membershipTier.totalSpent.toLocaleString('vi-VN')}đ`
 
             //- Thanh Tiến Trình Thăng Hạng
-            .loyalty-progress-wrap(style="margin-bottom: 14px;")
+            .loyalty-progress-wrap(style="margin-bottom: 12px;")
               .progress-labels(style="display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 6px; color: #D1D5DB;")
                 span Tiến độ thăng hạng
                 strong(style="color: #F59E0B;")= `${membershipTier.progress}%`
@@ -108,107 +180,183 @@ block content
 
             //- Thông báo điều kiện thăng hạng
             if membershipTier.nextTier
-              p(style="font-size: 0.75rem; color: #D1D5DB; margin-bottom: 14px; line-height: 1.4;")
+              p(style="font-size: 0.72rem; color: #D1D5DB; margin-bottom: 12px; line-height: 1.4;")
                 | 🎯 #{membershipTier.hintText}
             else
-              p(style="font-size: 0.75rem; color: #34D399; margin-bottom: 14px; line-height: 1.4;")
+              p(style="font-size: 0.72rem; color: #34D399; margin-bottom: 12px; line-height: 1.4;")
                 | 🏆 #{membershipTier.hintText}
 
             //- Đặc quyền đang áp dụng
-            .loyalty-privilege(style="border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 12px; font-size: 0.72rem; color: #9CA3AF; display: flex; align-items: flex-start; gap: 6px;")
+            .loyalty-privilege(style="border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 10px; font-size: 0.72rem; color: #9CA3AF; display: flex; align-items: flex-start; gap: 6px;")
               i(data-lucide="gift", style="width: 14px; height: 14px; color: #F59E0B; flex-shrink: 0; margin-top: 2px;")
               span(style="color: #E5E7EB; line-height: 1.35;")= membershipTier.privilege
 
-            //- Voucher chào mừng thành viên mới (Chỉ áp dụng 1 lần, đơn từ 399k)
+            //- Voucher chào mừng thành viên mới
             .loyalty-voucher(style="border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 10px; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem;")
               div(style="display: flex; align-items: center; gap: 6px;")
                 i(data-lucide="ticket", style="width: 14px; height: 14px; color: #F43F5E;")
-                span(style="color: #E5E7EB;") Voucher thành viên mới:
+                span(style="color: #E5E7EB;") Voucher thành viên:
               span.badge(style="background: #E11D48; color: #FFF; font-weight: 800; padding: 2px 8px; border-radius: 4px; font-family: monospace; letter-spacing: 0.5px;") ATELIER100 (-100k)
 
-        .profile-nav(style="display: flex; flex-direction: column; gap: 6px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px;")
-          button.profile-tab-btn.active(type="button", onclick="switchTab('orders')", style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 600; text-align: left; width: 100%;")
-            i(data-lucide="package", style="width: 18px; height: 18px;")
-            | Đơn Hàng Của Tôi
-          button.profile-tab-btn(type="button", onclick="switchTab('info')", style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 600; text-align: left; width: 100%;")
-            i(data-lucide="user", style="width: 18px; height: 18px;")
-            | Thông Tin Tài Khoản
-          button.profile-tab-btn(type="button", onclick="switchTab('password')", style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 600; text-align: left; width: 100%;")
-            i(data-lucide="key", style="width: 18px; height: 18px;")
-            | Đổi Mật Khẩu
-          a(href="/logout", style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 600; color: var(--accent-coral);")
-            i(data-lucide="log-out", style="width: 18px; height: 18px;")
-            | Đăng Xuất
-
-      //- Right Tab Contents
-      .profile-main-content
-        //- TAB 1: ORDERS (Default)
+      //- ==================== RIGHT TAB CONTENTS ====================
+      .profile-main-content(style="min-height: 520px;")
+        //- ----------------------------------------------------
+        //- TAB 1: ORDERS (Lịch Sử Đơn Hàng)
+        //- ----------------------------------------------------
         #tab-orders.tab-content
-          h2(style="font-size: 1.5rem; font-weight: 800; margin-bottom: 20px;") Lịch Sử Đơn Hàng
-          if orders && orders.length
-            .orders-list(style="display: flex; flex-direction: column; gap: 20px;")
-              each ord in orders
-                .order-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px;")
+          - const pOrders = orders || []
+          - const pCounts = customerOrderCounts || { active: 0, all: pOrders.length, awaiting_payment: 0, completed: 0, closed: 0 }
+          div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;")
+            h2(style="font-size: 1.4rem; font-weight: 800; margin: 0; color: #0F172A; display: flex; align-items: center; gap: 10px;")
+              i(data-lucide="package", style="width: 24px; height: 24px; color: var(--accent-gold);")
+              | Lịch Sử Đơn Hàng
+
+          if checkoutPolicy && (checkoutPolicy.locked || !checkoutPolicy.codAllowed || !checkoutPolicy.canSelfCancel || checkoutPolicy.selfCancels24h > 0)
+            div(style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);")
+              div(style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 220px;")
+                span(style=`width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: ${checkoutPolicy.locked ? '#DC2626' : '#0F172A'};`)
+                div(style="font-size: 0.83rem; color: #475569; line-height: 1.5;")
+                  strong(style="color: #0F172A; display: block; margin-bottom: 2px;")= checkoutPolicy.locked ? 'Tạm ngưng tạo đơn hàng mới' : 'Giới hạn hủy đơn & bảo vệ đơn hàng'
+                  if checkoutPolicy.locked
+                    div= checkoutPolicy.lockMessage
+                  if !checkoutPolicy.codAllowed
+                    div= checkoutPolicy.codBlockReason
+              span(style="background: #F8FAFC; border: 1px solid #E2E8F0; color: #334155; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; white-space: nowrap;")
+                = `Tự hủy 24h: ${checkoutPolicy.selfCancels24h}/${checkoutPolicy.maxSelfCancels24h}${checkoutPolicy.canSelfCancel ? '' : ' (đã chạm trần)'}`
+
+          if pOrders.length
+            .profile-order-tabs(style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; background: #F1F5F9; padding: 5px; border-radius: 10px;")
+              button.profile-ord-tab.active(type="button", data-ord-tab="active", onclick="setProfileOrderTab(this, 'active')")
+                | Đang hoạt động (#{pCounts.active})
+              button.profile-ord-tab(type="button", data-ord-tab="awaiting_payment", onclick="setProfileOrderTab(this, 'awaiting_payment')")
+                | Chờ thanh toán (#{pCounts.awaiting_payment})
+              button.profile-ord-tab(type="button", data-ord-tab="completed", onclick="setProfileOrderTab(this, 'completed')")
+                | Hoàn thành (#{pCounts.completed})
+              button.profile-ord-tab(type="button", data-ord-tab="closed", onclick="setProfileOrderTab(this, 'closed')")
+                | Đã hủy / Hết hạn (#{pCounts.closed})
+              button.profile-ord-tab(type="button", data-ord-tab="all", onclick="setProfileOrderTab(this, 'all')")
+                | Tất cả (#{pCounts.all})
+
+            .orders-list#profile-orders-list(style="display: flex; flex-direction: column; gap: 20px;")
+              each ord in pOrders
+                - const wf = ord.workflow || {}
+                - const eff = wf.effectiveStatus || ord.orderStatus || 'pending'
+                - const isActiveBucket = ['awaiting_payment', 'reconciling', 'pending', 'confirmed', 'shipping'].includes(eff)
+                - const isClosedBucket = eff === 'cancelled' || eff === 'expired'
+                .order-card.profile-order-card(
+                  data-eff-status=eff,
+                  data-active=(isActiveBucket ? 'true' : 'false'),
+                  data-awaiting=(eff === 'awaiting_payment' ? 'true' : 'false'),
+                  data-completed=(eff === 'completed' ? 'true' : 'false'),
+                  data-closed=(isClosedBucket ? 'true' : 'false'),
+                  style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);"
+                )
                   .order-card-header(style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;")
                     div
-                      strong(style="font-size: 1.0625rem;")= `Mã đơn: ${ord.orderCode}`
+                      strong(style="font-size: 1.0625rem; color: #0F172A;")= `Mã đơn: ${ord.orderCode}`
                       span(style="color: var(--text-muted); font-size: 0.8125rem; margin-left: 12px;")= new Date(ord.createdAt).toLocaleDateString('vi-VN')
-                    div(style="display: flex; align-items: center; gap: 12px;")
-                      if ord.orderStatus === 'pending'
-                        span.badge.badge-soft-amber Chờ xác nhận
-                      else if ord.orderStatus === 'confirmed'
+                    div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+                      if eff === 'awaiting_payment'
+                        span.badge(style="background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; font-weight: 700; padding: 4px 10px; border-radius: 99px;") Chờ thanh toán
+                      else if eff === 'reconciling'
+                        span.badge(style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; font-weight: 700; padding: 4px 10px; border-radius: 99px;") Chờ đối soát
+                      else if eff === 'pending'
+                        span.badge.badge-soft-amber Chờ duyệt
+                      else if eff === 'confirmed'
                         span.badge.badge-soft-blue Đã xác nhận
-                      else if ord.orderStatus === 'shipping'
+                      else if eff === 'shipping'
                         span.badge.badge-soft-blue Đang vận chuyển
-                      else if ord.orderStatus === 'completed'
+                      else if eff === 'completed'
                         span.badge.badge-soft-green Hoàn thành
-                      else if ord.orderStatus === 'cancelled'
+                      else if eff === 'expired'
+                        span.badge.badge-soft-red Hết hạn thanh toán
+                      else if eff === 'cancelled'
                         span.badge.badge-soft-red Đã hủy
 
-                      // Business API Action: Cancel Order
-                      if ord.orderStatus === 'pending'
+                      if wf.canCustomerCancel
                         button.btn.btn-sm(
                           type="button",
-                          style="background: #FEE2E2; color: #991B1B; font-weight: 700;",
+                          style="background: #FEE2E2; color: #991B1B; font-weight: 700; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;",
                           onclick=`cancelUserOrder('${ord.id}')`
                         ) Hủy đơn hàng
+                      if eff === 'completed'
+                        button.btn.btn-sm(
+                          type="button",
+                          data-order-code=ord.orderCode,
+                          onclick="openProfileReturnModal(this.dataset.orderCode)",
+                          style="background: #0F172A; color: #FFF; font-weight: 700; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem;"
+                        )
+                          i(data-lucide="rotate-ccw", style="width: 13px; height: 13px; color: #C5A059;")
+                          span Đổi trả / Bảo hành
 
                   // Order items
                   if ord.items
                     .order-card-items(style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;")
                       each item in ord.items
                         .order-item-row(style="display: flex; align-items: center; gap: 14px; font-size: 0.875rem;")
-                          img(src=item.image, alt=item.productName, style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;")
+                          img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #E2E8F0;")
                           .item-name-info(style="flex: 1;")
-                            strong= item.productName
-                            div(style="color: var(--text-muted); font-size: 0.75rem;")= `Phân loại: ${item.color} | Số lượng: ${item.quantity}`
-                          strong= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
+                            strong(style="color: #1E293B;")= item.productName
+                            div(style="color: var(--text-muted); font-size: 0.75rem; margin-top: 2px;")= `Phân loại: ${item.color || 'Tiêu chuẩn'}${item.size ? ` • Size ${item.size}` : ''} | Số lượng: ${item.quantity}`
+                          strong(style="color: #0F172A;")= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
 
-                  .order-card-footer(style="border-top: 1px solid var(--border-subtle); padding-top: 14px; display: flex; justify-content: space-between; align-items: center;")
-                    span(style="font-size: 0.875rem; color: var(--text-muted);")
-                      = `Thanh toán: ${ord.paymentMethod === 'cod' ? 'COD (Tiền mặt)' : 'Chuyển khoản / Ví'}`
+                  if (eff === 'cancelled' || eff === 'expired') && (ord.cancelReason || ord.paymentErrorMessage)
+                    div(style="font-size: 0.78rem; color: #991B1B; background: #FEF2F2; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px;")
+                      strong= eff === 'expired' ? 'Ghi chú hết hạn: ' : 'Lý do hủy: '
+                      span= ord.cancelReason || ord.paymentErrorMessage
+
+                  - const orderRmas = (returnsByOrderCode && returnsByOrderCode[String(ord.orderCode || '').toUpperCase()]) || []
+                  if orderRmas.length
+                    div(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px;")
+                      div(style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;")
+                        span(style="font-size: 0.76rem; font-weight: 800; color: #0F172A;") Yêu cầu Đổi trả / Bảo hành gần đây:
+                        button(type="button", onclick="switchTab('returns')", style="background: none; border: none; color: #2563EB; font-size: 0.76rem; font-weight: 700; cursor: pointer; text-decoration: underline;") Xem tất cả &rarr;
+                      each rma in orderRmas.slice(0, 3)
+                        div(style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.78rem;")
+                          span
+                            strong(style="font-family: monospace; color: #0F172A;")= rma.requestCode
+                            span(style="color: #475569;")= ` • ${rma.requestTypeShortLabel || rma.requestTypeLabel}`
+                          span(style=`font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; background: ${rma.status === 'completed' ? '#DCFCE7' : rma.status === 'rejected' ? '#FEE2E2' : rma.status === 'approved' ? '#DBEAFE' : rma.status === 'cancelled' ? '#F1F5F9' : '#FEF3C7'}; color: ${rma.status === 'completed' ? '#15803D' : rma.status === 'rejected' ? '#B91C1C' : rma.status === 'approved' ? '#1D4ED8' : rma.status === 'cancelled' ? '#475569' : '#B45309'};`)= rma.statusLabel
+
+                  .order-card-footer(style="border-top: 1px solid var(--border-subtle); padding-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;")
+                    div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                      span(style="font-size: 0.875rem; color: var(--text-muted);")
+                        - const pmName = ord.paymentMethod === 'cod' ? 'COD (Tiền mặt)' : (ord.paymentMethod === 'vnpay' ? 'VNPAY / Thẻ ATM' : (ord.paymentMethod === 'momo' ? 'Ví MoMo' : 'Chuyển khoản VietQR'))
+                        = `Thanh toán: ${pmName}`
+                      if ord.paymentStatus === 'paid'
+                        span.badge(style="background: #DCFCE7; color: #15803D; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;") Đã thanh toán
+                      else if wf.needsReconciliation || ord.transferDeclaredAt
+                        span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;") Chờ đối soát
+                      else if wf.canContinuePayment
+                        a.btn.btn-sm(href=`/payment/${ord.orderCode}`, style="background: #1D4ED8; color: #FFF; font-size: 0.75rem; font-weight: 700; padding: 5px 12px; border-radius: 99px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;") Tiếp tục thanh toán &rarr;
+                      if Number(ord.refundedAmount) > 0
+                        span.badge(style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;")
+                          = `${ord.refundStatus === 'full' ? 'Đã hoàn tiền' : 'Đã hoàn một phần'}: ${new Intl.NumberFormat('vi-VN').format(ord.refundedAmount)}đ`
                     div
-                      span(style="font-size: 0.875rem; color: var(--text-muted); margin-right: 8px;") Tổng tiền:
+                      span(style="font-size: 0.875rem; color: var(--text-muted); margin-right: 8px;") Tổng thanh toán:
                       strong(style="color: var(--accent-coral); font-size: 1.25rem;")= new Intl.NumberFormat('vi-VN').format(ord.totalAmount) + 'đ'
+
+            #profile-orders-empty-filter(style="display: none; text-align: center; padding: 36px 20px; background: #FFF; border: 1px dashed #CBD5E1; border-radius: var(--radius-md); color: #64748B; font-size: 0.9rem;")
+              | Không có đơn hàng nào trong mục lọc này.
           else
-            .empty-orders(style="text-align: center; padding: 48px 24px; background: #FFF; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); margin-bottom: 24px;")
+            .empty-orders(style="text-align: center; padding: 48px 24px; background: #FFF; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
               i(data-lucide="shopping-bag", style="width: 48px; height: 48px; color: var(--text-light); margin-bottom: 12px;")
-              h3(style="font-size: 1.15rem; font-weight: 700; margin-bottom: 6px;") Bạn Chưa Có Đơn Hàng Nào
+              h3(style="font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; color: #1E293B;") Bạn Chưa Có Đơn Hàng Nào
               p(style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 16px; max-width: 460px; margin-left: auto; margin-right: auto;")
                 | Tài khoản của bạn hiện là 
                 strong(style="color: #475569;") Thành Viên Mới
                 | . Hãy mua sắm đơn hàng đầu tiên để bắt đầu hành trình tích lũy và thăng hạng lên 
                 strong(style="color: #1D4ED8;") Thành Viên Bạc
                 | !
-              a.btn.btn-primary(href="/shop", style="display: inline-flex; align-items: center; gap: 8px;")
+              a.btn.btn-primary(href="/shop", style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 700; text-decoration: none;")
                 i(data-lucide="sparkles", style="width: 16px; height: 16px;")
                 | Mua Sắm Ngay &amp; Nhận Ưu Đãi
 
           //- Bảng Cấp Bậc & Đặc Quyền Hội Viên
           if user.role !== 'admin'
-            .tier-policy-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; margin-top: 24px;")
+            .tier-policy-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; margin-top: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
               .policy-header(style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px; flex-wrap: wrap; gap: 8px;")
-                h3(style="font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; margin: 0;")
+                h3(style="font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; margin: 0; color: #0F172A;")
                   i(data-lucide="award", style="width: 20px; height: 20px; color: var(--accent-gold);")
                   | Chính Sách Cấp Bậc &amp; Đặc Quyền Hội Viên
                 span(style="font-size: 0.75rem; color: var(--text-muted);") Cập nhật tự động theo số đơn hàng hoàn tất
@@ -218,83 +366,368 @@ block content
                   if membershipTier && membershipTier.level === 'new'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #3B82F6; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #475569;") 🌱 Thành Viên Mới
-                  .tier-cond(style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px;") 0 đơn hoặc dưới 1.000.000đ
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Voucher chào mừng 10% đơn đầu
+                  .tier-cond(style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px;") Dưới 2 đơn hoặc dưới 1.000.000đ
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Sử dụng voucher công khai<br>• Freeship từ 299.000đ
 
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'silver' ? '#2563EB' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'silver' ? '#EFF6FF' : '#FAFAFA'}; position: relative;`)
                   if membershipTier && membershipTier.level === 'silver'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #2563EB; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #1D4ED8;") 🥈 Thành Viên Bạc
                   .tier-cond(style="font-size: 0.72rem; color: #1D4ED8; font-weight: 600; margin-bottom: 8px;") Từ 2 đơn VÀ tích lũy ≥ 1.000.000đ
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Tích lũy 3% giá trị đơn<br>• Đổi trả 30 ngày tận nơi
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên Bạc<br>• Ưu tiên CSKH &amp; Đổi trả 30 ngày
 
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'gold' ? '#D97706' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'gold' ? '#FFFBEB' : '#FAFAFA'}; position: relative;`)
                   if membershipTier && membershipTier.level === 'gold'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #D97706; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #B45309;") 🌟 Thành Viên Vàng
                   .tier-cond(style="font-size: 0.72rem; color: #B45309; font-weight: 600; margin-bottom: 8px;") Từ 4 đơn VÀ tích lũy ≥ 3.000.000đ
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Giảm 5% mọi đơn hàng<br>• Quà tặng sinh nhật độc quyền
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên Vàng<br>• Voucher ưu đãi riêng theo đợt
 
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'vip' ? '#D97706' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'vip' ? '#FFFBEB' : '#FAFAFA'}; position: relative;`)
                   if membershipTier && membershipTier.level === 'vip'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #D97706; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #D97706;") 👑 Thành Viên VIP
-                  .tier-cond(style="font-size: 0.72rem; color: #D97706; font-weight: 600; margin-bottom: 8px;") Từ 6 đơn VÀ ≥ 6.000.000đ (hoặc ≥ 8.000.000đ)
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Giảm 10% trọn đời<br>• Freeship hỏa tốc toàn quốc
+                  .tier-cond(style="font-size: 0.72rem; color: #D97706; font-weight: 600; margin-bottom: 8px;") Từ 6 đơn VÀ ≥ 6.000.000đ (hoặc ≥ 8Tr)
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên VIP<br>• Ưu tiên xử lý đơn &amp; làm mới tại showroom
 
-        //- TAB 2: USER INFO
+        //- ----------------------------------------------------
+        //- TAB 2: USER INFO (CHỈNH SỬA THÔNG TIN TRỰC TIẾP & LƯU NGAY)
+        //- ----------------------------------------------------
         #tab-info.tab-content(style="display: none;")
-          .admin-card
-            h2(style="font-size: 1.5rem; font-weight: 800; margin-bottom: 20px;") Thông Tin Cá Nhân
-            .form-group
-              label.form-label Họ và tên:
-              input.form-control(type="text", value=user.name, readonly)
-            .form-group
-              label.form-label Địa chỉ email:
-              input.form-control(type="email", value=user.email, readonly)
-            .form-group
-              label.form-label Số điện thoại:
-              input.form-control(type="text", value=user.phone || 'Chưa cập nhật', readonly)
-            .form-group
-              label.form-label Địa chỉ nhận hàng mặc định:
-              input.form-control(type="text", value=user.address || 'Chưa cập nhật', readonly)
+          .profile-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);")
+            .profile-card-header(style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #F1F5F9; padding-bottom: 18px; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;")
+              div
+                h2(style="font-size: 1.35rem; font-weight: 800; color: #0F172A; margin: 0; display: flex; align-items: center; gap: 10px;")
+                  i(data-lucide="user-check", style="width: 24px; height: 24px; color: var(--accent-gold);")
+                  | Thông Tin Cá Nhân &amp; Địa Chỉ Giao Hàng
+                p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;")
+                  | Cập nhật họ tên, số điện thoại và địa chỉ nhận hàng để Atelier phục vụ các đơn hàng của bạn tốt nhất.
+              span(style="display: inline-flex; align-items: center; gap: 6px; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-size: 0.75rem; padding: 5px 12px; border-radius: 20px; font-weight: 700;")
+                i(data-lucide="shield-check", style="width: 14px; height: 14px;")
+                | Tài Khoản Xác Thực
 
-        //- TAB 3: CHANGE PASSWORD / SECURITY
+            form#profile-info-form(onsubmit="handleUpdateProfile(event)")
+              //- Email Address (Readonly with verification badge)
+              .form-group(style="margin-bottom: 20px;")
+                label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                  | Địa chỉ Email Tài Khoản
+                .input-with-badge(style="position: relative;")
+                  input#infoEmail.form-control(
+                    type="email",
+                    value=user.email,
+                    readonly,
+                    style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #E2E8F0; background: #F8FAFC; color: #64748B; padding: 0 14px; font-size: 0.9rem; cursor: not-allowed; font-weight: 500;"
+                  )
+                  span(style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: #059669; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; background: #ECFDF5; padding: 3px 8px; border-radius: 4px;")
+                    i(data-lucide="check-circle", style="width: 14px; height: 14px;")
+                    | Email Gốc
+                small(style="color: #94A3B8; font-size: 0.75rem; margin-top: 4px; display: block;") Email được dùng để định danh tài khoản, nhận thông báo đơn hàng và mã OTP khôi phục mật khẩu.
+
+              //- Name & Phone Grid
+              .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px;")
+                .form-group
+                  label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                    | Họ và Tên Khách Hàng *
+                  input#infoName.form-control(
+                    type="text",
+                    value=user.name,
+                    required,
+                    placeholder="Nhập họ và tên đầy đủ...",
+                    style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 14px; font-size: 0.9rem; font-weight: 600;"
+                  )
+                .form-group
+                  label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                    | Số Điện Thoại Nhận Hàng
+                  input#infoPhone.form-control(
+                    type="tel",
+                    value=(user.phone || ''),
+                    placeholder="Ví dụ: 0912345678",
+                    style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 14px; font-size: 0.9rem;"
+                  )
+
+              //- Default Shipping Address
+              .form-group(style="margin-bottom: 24px;")
+                label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                  | Địa Chỉ Nhận Hàng Mặc Định
+                textarea#infoAddress.form-control(
+                  rows="3",
+                  placeholder="Nhập số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố...",
+                  style="width: 100%; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 10px 14px; font-size: 0.9rem; line-height: 1.5; resize: vertical;"
+                )= user.address || ''
+                small(style="color: #94A3B8; font-size: 0.75rem; margin-top: 4px; display: block;") Địa chỉ này sẽ được tự động điền sẵn khi bạn thanh toán đơn hàng mới.
+
+              //- Action Buttons
+              .form-actions(style="display: flex; align-items: center; gap: 12px; border-top: 1px solid #F1F5F9; padding-top: 20px;")
+                button#btnSaveProfile.btn.btn-primary(
+                  type="submit",
+                  style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 0.875rem; font-weight: 700; background: #0F172A; color: #FFF; border: none; border-radius: var(--radius-sm); cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.18); transition: background 0.2s;"
+                )
+                  i(data-lucide="save", style="width: 16px; height: 16px; color: var(--accent-gold);")
+                  span Lưu Thay Đổi Thông Tin
+                button.btn.btn-secondary(
+                  type="reset",
+                  style="padding: 12px 18px; font-size: 0.875rem; font-weight: 600; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: var(--radius-sm); cursor: pointer;"
+                ) Đặt Lại
+
+        //- ----------------------------------------------------
+        //- TAB 3: CHANGE PASSWORD (BẢO MẬT & ĐỔI MẬT KHẨU)
+        //- ----------------------------------------------------
         #tab-password.tab-content(style="display: none;")
-          .admin-card
+          .profile-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);")
             if user.authProvider === 'google' || user.googleId
-              h2(style="font-size: 1.5rem; font-weight: 800; margin-bottom: 20px;") Bảo Mật Tài Khoản
-              .google-security-box(style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: var(--radius-md); padding: 28px; text-align: center;")
-                .google-icon-wrapper(style="width: 56px; height: 56px; border-radius: 50%; background: #FFF; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 16px;")
-                  svg(width="28", height="28", viewBox="0 0 24 24")
+              .google-security-box(style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: var(--radius-md); padding: 36px 24px; text-align: center;")
+                .google-icon-wrapper(style="width: 60px; height: 60px; border-radius: 50%; background: #FFF; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 16px;")
+                  svg(width="30", height="30", viewBox="0 0 24 24")
                     path(fill="#4285F4", d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z")
                     path(fill="#34A853", d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z")
                     path(fill="#FBBC05", d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z")
                     path(fill="#EA4335", d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z")
-                h3(style="font-size: 1.15rem; font-weight: 700; color: #1E293B; margin-bottom: 8px;") Tài Khoản Đang Được Bảo Vệ Bởi Google
-                p(style="color: #64748B; font-size: 0.875rem; max-width: 500px; margin: 0 auto 20px; line-height: 1.6;")
-                  | Bạn đang đăng nhập bằng công nghệ Xác Thực Một Lần (Single Sign-On) của Google. Hệ thống không lưu trữ mật khẩu cục bộ trên website. Toàn bộ bảo mật, mật khẩu và xác thực 2 bước (2FA) đều do Google trực tiếp quản lý và bảo vệ.
-                a.btn.btn-outline(href="https://myaccount.google.com/security", target="_blank", rel="noopener noreferrer", style="display: inline-flex; align-items: center; gap: 8px;")
-                  i(data-lucide="shield", style="width: 16px; height: 16px;")
-                  | Quản Lý Mật Khẩu &amp; Bảo Mật Tại Google
+                h3(style="font-size: 1.25rem; font-weight: 800; color: #1E293B; margin-bottom: 8px;") Tài Khoản Đang Được Bảo Vệ Bởi Google SSO
+                p(style="color: #64748B; font-size: 0.875rem; max-width: 520px; margin: 0 auto 24px; line-height: 1.6;")
+                  | Bạn đang đăng nhập bằng Google Sign-In an toàn. Toàn bộ cơ chế mật khẩu, đăng nhập 2 bước (2FA) đều do Google trực tiếp quản lý (hệ thống Atelier không lưu mật khẩu của bạn). Bạn có thể đổi mật khẩu trực tiếp tại tài khoản Google.
+                a.btn.btn-outline(
+                  href="https://myaccount.google.com/security",
+                  target="_blank",
+                  rel="noopener noreferrer",
+                  style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 700; border-radius: var(--radius-sm); border: 1.5px solid #CBD5E1; color: #1E293B; text-decoration: none; background: #FFF;"
+                )
+                  i(data-lucide="shield", style="width: 16px; height: 16px; color: #2563EB;")
+                  | Quản Lý Mật Khẩu Tại Google
                   i(data-lucide="external-link", style="width: 14px; height: 14px;")
             else
-              h2(style="font-size: 1.5rem; font-weight: 800; margin-bottom: 20px;") Đổi Mật Khẩu
-              form(onsubmit="handleChangePassword(event)")
-                .form-group
-                  label.form-label Mật khẩu hiện tại *
-                  input#currentPassword.form-control(type="password", required)
-                .form-group
-                  label.form-label Mật khẩu mới (tối thiểu 6 ký tự) *
-                  input#newPassword.form-control(type="password", required)
-                .form-group
-                  label.form-label Xác nhận mật khẩu mới *
-                  input#confirmPassword.form-control(type="password", required)
-                button.btn.btn-primary(type="submit") Cập Nhật Mật Khẩu
+              .profile-card-header(style="border-bottom: 1px solid #F1F5F9; padding-bottom: 18px; margin-bottom: 24px;")
+                h2(style="font-size: 1.35rem; font-weight: 800; color: #0F172A; margin: 0; display: flex; align-items: center; gap: 10px;")
+                  i(data-lucide="lock", style="width: 24px; height: 24px; color: var(--accent-gold);")
+                  | Đổi Mật Khẩu Bảo Mật
+                p(style="color: var(--text-muted); font-size: 0.8125rem; margin: 4px 0 0;")
+                  | Mật khẩu mới cần tối thiểu 6 ký tự để bảo vệ tài khoản và lịch sử mua sắm của bạn.
+
+              form#profile-password-form(onsubmit="handleChangePassword(event)")
+                //- Current Password
+                .form-group(style="margin-bottom: 18px;")
+                  label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                    | Mật khẩu hiện tại *
+                  .input-password-wrap(style="position: relative;")
+                    input#currentPassword.form-control(
+                      type="password",
+                      required,
+                      placeholder="Nhập mật khẩu hiện tại...",
+                      style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 42px 0 14px; font-size: 0.9rem;"
+                    )
+                    button.toggle-pass-btn(
+                      type="button",
+                      onclick="togglePassVisibility('currentPassword', this)",
+                      style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #94A3B8; padding: 6px;"
+                    )
+                      i(data-lucide="eye", style="width: 16px; height: 16px;")
+
+                //- New Password & Confirm Grid
+                .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 24px;")
+                  .form-group
+                    label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                      | Mật khẩu mới *
+                    .input-password-wrap(style="position: relative;")
+                      input#newPassword.form-control(
+                        type="password",
+                        required,
+                        minlength="6",
+                        placeholder="Tối thiểu 6 ký tự...",
+                        oninput="checkPasswordStrength(this.value)",
+                        style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 42px 0 14px; font-size: 0.9rem;"
+                      )
+                      button.toggle-pass-btn(
+                        type="button",
+                        onclick="togglePassVisibility('newPassword', this)",
+                        style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #94A3B8; padding: 6px;"
+                      )
+                        i(data-lucide="eye", style="width: 16px; height: 16px;")
+                    #password-strength-wrap(style="margin-top: 6px; display: none;")
+                      .strength-bar(style="height: 4px; border-radius: 2px; background: #E2E8F0; overflow: hidden;")
+                        #strength-fill(style="height: 100%; width: 0%; transition: width 0.3s, background 0.3s;")
+                      span#strength-text(style="font-size: 0.72rem; color: #64748B; margin-top: 3px; display: block;")
+
+                  .form-group
+                    label.form-label(style="font-weight: 700; font-size: 0.84rem; color: #334155; margin-bottom: 6px; display: block;")
+                      | Xác nhận mật khẩu mới *
+                    .input-password-wrap(style="position: relative;")
+                      input#confirmPassword.form-control(
+                        type="password",
+                        required,
+                        minlength="6",
+                        placeholder="Nhập lại mật khẩu mới...",
+                        style="width: 100%; height: 44px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 42px 0 14px; font-size: 0.9rem;"
+                      )
+                      button.toggle-pass-btn(
+                        type="button",
+                        onclick="togglePassVisibility('confirmPassword', this)",
+                        style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #94A3B8; padding: 6px;"
+                      )
+                        i(data-lucide="eye", style="width: 16px; height: 16px;")
+
+                .form-actions(style="border-top: 1px solid #F1F5F9; padding-top: 20px;")
+                  button#btnChangePassSubmit.btn.btn-primary(
+                    type="submit",
+                    style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 0.875rem; font-weight: 700; background: #0F172A; color: #FFF; border: none; border-radius: var(--radius-sm); cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.18); transition: background 0.2s;"
+                  )
+                    i(data-lucide="shield-check", style="width: 16px; height: 16px; color: var(--accent-gold);")
+                    span Cập Nhật Mật Khẩu Mới
+
+        //- ----------------------------------------------------
+        //- TAB 4: RETURNS & WARRANTY (Đổi trả & Bảo hành)
+        //- ----------------------------------------------------
+        #tab-returns.tab-content(style="display: none;")
+          div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;")
+            div
+              h2(style="font-size: 1.4rem; font-weight: 800; margin: 0; color: #0F172A; display: flex; align-items: center; gap: 10px;")
+                i(data-lucide="rotate-ccw", style="width: 24px; height: 24px; color: var(--accent-gold);")
+                | Yêu Cầu Đổi Trả &amp; Bảo Hành
+              p(style="color: var(--text-muted); font-size: 0.83rem; margin: 4px 0 0;")
+                | Đổi trả / Đổi size miễn phí trong 30 ngày • Bảo hành chính hãng 24 tháng 1 đổi 1 (hoặc theo thông số từng sản phẩm).
+            button.btn.btn-sm(type="button", onclick="switchTab('orders'); const cBtn = document.querySelector('.profile-ord-tab[data-ord-tab=\"completed\"]'); if (cBtn) setProfileOrderTab(cBtn, 'completed');", style="background: #0F172A; color: #FFF; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer;")
+              | + Chọn đơn đã giao để gửi yêu cầu
+
+          #profileReturnsContainer(style="display: flex; flex-direction: column; gap: 14px;")
+
+        //- ----------------------------------------------------
+        //- TAB 5: WISHLIST (Sản phẩm yêu thích)
+        //- ----------------------------------------------------
+        - const _profileWishlistItems = (wishlist && Array.isArray(wishlist.items)) ? wishlist.items : []
+        #tab-wishlist.tab-content(style="display: none;")
+          div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;")
+            div
+              h2(style="font-size: 1.4rem; font-weight: 800; margin: 0; color: #0F172A; display: flex; align-items: center; gap: 10px;")
+                i(data-lucide="heart", style="width: 24px; height: 24px; color: #E11D48;")
+                | Sản Phẩm Yêu Thích
+              p#profileWishlistSubtitle(style="color: var(--text-muted); font-size: 0.83rem; margin: 4px 0 0;")
+                = _profileWishlistItems.length > 0 ? `Bạn đang lưu ${_profileWishlistItems.length} sản phẩm trong tài khoản của mình.` : 'Danh sách sản phẩm yêu thích được lưu riêng theo tài khoản của bạn.'
+            a.btn.btn-sm(href="/shop", style="background: #0F172A; color: #FFF; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; text-decoration: none;")
+              | + Khám Phá Sản Phẩm
+
+          #profileWishlistContainer
+            if _profileWishlistItems.length === 0
+              div(style="text-align: center; padding: 48px 20px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px;")
+                i(data-lucide="heart", style="width: 40px; height: 40px; color: #CBD5E1; margin-bottom: 10px;")
+                h3(style="font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Bạn chưa lưu sản phẩm yêu thích nào
+                p(style="font-size: 0.85rem; color: #64748B; margin: 0 0 16px;") Nhấn biểu tượng trái tim trên sản phẩm bạn thích để lưu lại xem sau trên mọi thiết bị.
+                a.btn.btn-primary(href="/shop", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;") Xem Cửa Hàng
+            else
+              .profile-wishlist-grid(style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 16px;")
+                each item in _profileWishlistItems
+                  .profile-wishlist-card(data-product-id=item.productId, style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);")
+                    a(href=`/product/${item.slug}`, style="display: block; aspect-ratio: 1/1; background: #F8FAFC; overflow: hidden; position: relative;")
+                      img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.name, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 100%; height: 100%; object-fit: cover; display: block;")
+                      if !item.inStock
+                        span(style="position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.85); color: #FFF; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 4px;") Tạm hết hàng
+                    div(style="padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1;")
+                      span(style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;")= item.categoryName || 'Phụ kiện'
+                      a(href=`/product/${item.slug}`, style="font-size: 0.9rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.35;")= item.name
+                      div(style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;")
+                        strong(style="font-size: 0.95rem; font-weight: 800; color: #0F172A;")= `${new Intl.NumberFormat('vi-VN').format(item.price)}đ`
+                        if item.originalPrice > item.price && item.discount > 0
+                          span(style="font-size: 0.75rem; color: #94A3B8; text-decoration: line-through;")= `${new Intl.NumberFormat('vi-VN').format(item.originalPrice)}đ`
+                          span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FFF1F2; padding: 1px 6px; border-radius: 4px;")= `-${item.discount}%`
+                      div(style="margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F5F9; display: flex; gap: 8px;")
+                        a.btn.btn-sm.btn-secondary(href=`/product/${item.slug}`, style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;") Xem chi tiết
+                        button.btn.btn-sm(
+                          type="button",
+                          data-wishlist-managed="profile",
+                          onclick=`removeProfileWishlistItem('${item.productId}', this)`,
+                          title="Bỏ khỏi danh sách yêu thích",
+                          style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                        )
+                          i(data-lucide="heart-off", style="width: 13px; height: 13px;")
+                          span Bỏ tim
+
+  include ../partials/return-request-modal
+  script(src="/js/vn-banks.js?v=20261201c")
+  script(src="/js/return-request-client.js?v=20261201c")
+
+  style.
+    .profile-tab-btn.active {
+      background: #0F172A !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+    }
+    .profile-tab-btn:hover:not(.active) {
+      background: #F1F5F9 !important;
+      color: #0F172A !important;
+    }
+    .tab-content {
+      animation: tabFadeIn 0.25s ease;
+    }
+    .profile-ord-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .profile-ord-tab.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15);
+    }
+    .profile-ord-tab:hover:not(.active) {
+      background: #E2E8F0;
+      color: #0F172A;
+    }
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (max-width: 900px) {
+      .profile-layout {
+        grid-template-columns: 1fr !important;
+      }
+      .profile-sidebar {
+        position: static !important;
+      }
+    }
 
   script.
+    let currentProfileOrderTab = 'active';
+    function setProfileOrderTab(btn, tab) {
+      currentProfileOrderTab = tab || 'active';
+      document.querySelectorAll('.profile-ord-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      filterProfileOrders();
+    }
+
+    function filterProfileOrders() {
+      const cards = document.querySelectorAll('.profile-order-card');
+      if (!cards.length) return;
+      let visibleCount = 0;
+      cards.forEach(card => {
+        let show = false;
+        if (currentProfileOrderTab === 'all') show = true;
+        else if (currentProfileOrderTab === 'active') show = card.getAttribute('data-active') === 'true';
+        else if (currentProfileOrderTab === 'awaiting_payment') show = card.getAttribute('data-awaiting') === 'true';
+        else if (currentProfileOrderTab === 'completed') show = card.getAttribute('data-completed') === 'true';
+        else if (currentProfileOrderTab === 'closed') show = card.getAttribute('data-closed') === 'true';
+        card.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+      });
+      const emptyBox = document.getElementById('profile-orders-empty-filter');
+      if (emptyBox) emptyBox.style.display = visibleCount === 0 ? 'block' : 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      filterProfileOrders();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    // ----------------------------------------------------
+    // Tab Switching with Auto Smooth-Scroll to Top of View
+    // ----------------------------------------------------
     function switchTab(tabName) {
-      document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+      document.querySelectorAll('.tab-content').forEach(el => {
+        el.style.display = 'none';
+        el.classList.remove('active');
+      });
       document.querySelectorAll('.profile-tab-btn').forEach(btn => {
         btn.classList.remove('active');
         btn.style.background = 'transparent';
@@ -302,15 +735,175 @@ block content
       });
 
       const activeTab = document.getElementById(`tab-${tabName}`);
-      if (activeTab) activeTab.style.display = 'block';
+      if (activeTab) {
+        activeTab.style.display = 'block';
+        activeTab.classList.add('active');
+      }
 
-      const activeBtn = event.currentTarget;
+      const activeBtn = document.querySelector(`.profile-tab-btn[data-tab="${tabName}"]`);
       if (activeBtn) {
         activeBtn.classList.add('active');
-        activeBtn.style.background = 'var(--bg-secondary)';
+        activeBtn.style.background = '#0F172A';
+        activeBtn.style.color = '#FFFFFF';
+      }
+
+      // Smooth scroll up to top of profile layout so content is immediately visible
+      const layout = document.querySelector('.profile-layout');
+      if (layout) {
+        const topY = layout.getBoundingClientRect().top + window.pageYOffset - 90;
+        if (window.pageYOffset > topY + 40) {
+          window.scrollTo({ top: Math.max(0, topY), behavior: 'smooth' });
+        }
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ----------------------------------------------------
+    // Update User Profile (Họ tên, SĐT, Địa chỉ)
+    // ----------------------------------------------------
+    async function handleUpdateProfile(e) {
+      e.preventDefault();
+      const name = document.getElementById('infoName').value.trim();
+      const phone = document.getElementById('infoPhone').value.trim();
+      const address = document.getElementById('infoAddress').value.trim();
+
+      if (!name) {
+        showToast('Vui lòng nhập họ và tên!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveProfile');
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang lưu...';
+
+      try {
+        const res = await fetch('/api/auth/me', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone, address })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Cập nhật thông tin thành công!', 'success');
+          // Cập nhật tên hiển thị trên card sidebar
+          const nameEl = document.getElementById('profile-userName-display');
+          if (nameEl) nameEl.textContent = name;
+        } else {
+          showToast(data.message || 'Lỗi cập nhật thông tin', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="save" style="width: 16px; height: 16px; color: var(--accent-gold);"></i> <span>Lưu Thay Đổi Thông Tin</span>';
+        if (window.lucide) lucide.createIcons();
       }
     }
 
+    // ----------------------------------------------------
+    // Change Password Form
+    // ----------------------------------------------------
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      const currentPassword = document.getElementById('currentPassword').value;
+      const newPassword = document.getElementById('newPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+
+      if (newPassword !== confirmPassword) {
+        showToast('Mật khẩu xác nhận không khớp với mật khẩu mới!', 'error');
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        showToast('Mật khẩu mới phải có tối thiểu 6 ký tự!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnChangePassSubmit');
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Đang đổi mật khẩu...';
+
+      try {
+        const res = await fetch('/api/auth/change-password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('Đổi mật khẩu thành công!', 'success');
+          e.target.reset();
+          const strengthWrap = document.getElementById('password-strength-wrap');
+          if (strengthWrap) strengthWrap.style.display = 'none';
+        } else {
+          showToast(data.message || 'Lỗi đổi mật khẩu', 'error');
+        }
+      } catch (err) {
+        showToast('Có lỗi xảy ra khi kết nối máy chủ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="shield-check" style="width: 16px; height: 16px; color: var(--accent-gold);"></i> <span>Cập Nhật Mật Khẩu Mới</span>';
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    // ----------------------------------------------------
+    // Toggle Password Visibility Eye
+    // ----------------------------------------------------
+    function togglePassVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.innerHTML = '<i data-lucide="eye-off" style="width: 16px; height: 16px;"></i>';
+      } else {
+        input.type = 'password';
+        btn.innerHTML = '<i data-lucide="eye" style="width: 16px; height: 16px;"></i>';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ----------------------------------------------------
+    // Password Strength Meter
+    // ----------------------------------------------------
+    function checkPasswordStrength(val) {
+      const wrap = document.getElementById('password-strength-wrap');
+      const fill = document.getElementById('strength-fill');
+      const text = document.getElementById('strength-text');
+      if (!wrap || !fill || !text) return;
+
+      if (!val) {
+        wrap.style.display = 'none';
+        return;
+      }
+
+      wrap.style.display = 'block';
+      let score = 0;
+      if (val.length >= 6) score += 25;
+      if (val.length >= 10) score += 25;
+      if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score += 25;
+      if (/[0-9]/.test(val) && /[^A-Za-z0-9]/.test(val)) score += 25;
+
+      fill.style.width = `${score}%`;
+      if (score <= 25) {
+        fill.style.background = '#EF4444';
+        text.textContent = 'Mức độ: Yếu (Hãy thêm chữ hoa, số và ký tự đặc biệt)';
+        text.style.color = '#DC2626';
+      } else if (score <= 75) {
+        fill.style.background = '#F59E0B';
+        text.textContent = 'Mức độ: Trung bình';
+        text.style.color = '#D97706';
+      } else {
+        fill.style.background = '#10B981';
+        text.textContent = 'Mức độ: Rất mạnh (An toàn tuyệt đối)';
+        text.style.color = '#059669';
+      }
+    }
+
+    // ----------------------------------------------------
+    // Cancel Order
+    // ----------------------------------------------------
     async function cancelUserOrder(orderId) {
       if (!confirm('Bạn có chắc chắn muốn hủy đơn hàng này không?')) return;
 
@@ -330,35 +923,9 @@ block content
       }
     }
 
-    async function handleChangePassword(e) {
-      e.preventDefault();
-      const currentPassword = document.getElementById('currentPassword').value;
-      const newPassword = document.getElementById('newPassword').value;
-      const confirmPassword = document.getElementById('confirmPassword').value;
-
-      if (newPassword !== confirmPassword) {
-        showToast('Mật khẩu mới không trùng khớp!', 'error');
-        return;
-      }
-
-      try {
-        const res = await fetch('/api/auth/change-password', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword, newPassword })
-        });
-        const data = await res.json();
-        if (data.success) {
-          showToast('Đổi mật khẩu thành công!', 'success');
-          e.target.reset();
-        } else {
-          showToast(data.message || 'Lỗi đổi mật khẩu', 'error');
-        }
-      } catch (err) {
-        showToast('Có lỗi xảy ra', 'error');
-      }
-    }
-
+    // ----------------------------------------------------
+    // Avatar Upload & Reset
+    // ----------------------------------------------------
     async function handleAvatarUpload(input) {
       const file = input.files[0];
       if (!file) return;
@@ -383,10 +950,8 @@ block content
 
         if (data.success) {
           showToast(data.message, 'success');
-          // Cập nhật avatar trên trang Profile
           const img = document.getElementById('profile-avatar-img');
           if (img) img.src = data.avatar;
-          // Cập nhật các avatar trên header
           document.querySelectorAll('.user-avatar-btn img, .user-avatar-mini img, .admin-user-pill img').forEach(el => {
             el.src = data.avatar;
           });
@@ -425,3 +990,195 @@ block content
         showToast('Lỗi kết nối máy chủ', 'error');
       }
     }
+
+    // ----------------------------------------------------
+    // After-Sales Return / Exchange / Warranty
+    // ----------------------------------------------------
+    window.__PROFILE_COMPLETED_ORDERS__ = !{JSON.stringify((orders || []).filter(o => ((o.workflow && o.workflow.effectiveStatus) || o.orderStatus) === 'completed').map(o => ({ id: o.id, orderCode: o.orderCode, orderStatus: 'completed', paymentMethod: o.paymentMethod || 'cod', subtotal: Number(o.subtotal) || 0, discountAmount: Number(o.discountAmount) || 0, shippingFee: Number(o.shippingFee) || 0, totalAmount: Number(o.totalAmount) || 0, voucherCode: o.voucherCode || '', refundStatus: o.refundStatus || 'none', refundedAmount: Number(o.refundedAmount) || 0, createdAt: o.createdAt, completedAt: o.completedAt || null, items: o.items || [] }))).replace(/</g, '\\u003c')};
+    window.__PROFILE_RETURN_REQUESTS__ = !{JSON.stringify(returnRequests || []).replace(/</g, '\\u003c')};
+
+    function renderProfileReturnsList() {
+      const container = document.getElementById('profileReturnsContainer');
+      if (!container || !window.AtelierReturnModal) return;
+      const list = Array.isArray(window.__PROFILE_RETURN_REQUESTS__) ? window.__PROFILE_RETURN_REQUESTS__ : [];
+      if (!list.length) {
+        container.innerHTML = `
+          <div style="text-align:center;padding:42px 20px;background:#FFF;border:1px solid var(--border-subtle);border-radius:12px;">
+            <h3 style="font-size:1.05rem;font-weight:700;color:#0F172A;margin-bottom:6px;">Bạn chưa có yêu cầu Đổi trả / Bảo hành nào</h3>
+            <p style="font-size:0.85rem;color:#64748B;margin:0;">Với các đơn hàng đã Hoàn thành, bạn có thể bấm nút <strong>Đổi trả / Bảo hành</strong> ngay trên thẻ đơn hàng.</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = window.AtelierReturnModal.renderRequestsListHtml(list);
+        container.querySelectorAll('.rma-cancel-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            window.AtelierReturnModal.cancelRequest(btn.dataset.rmaId, {
+              orderCode: btn.dataset.orderCode,
+              onSuccess: async () => {
+                await refreshProfileReturns();
+              }
+            });
+          });
+        });
+      }
+      const badge = document.getElementById('profileReturnsNavBadge');
+      if (badge) badge.textContent = String(list.length);
+    }
+
+    async function refreshProfileReturns() {
+      try {
+        const res = await fetch('/api/returns/my', { cache: 'no-store' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.__PROFILE_RETURN_REQUESTS__ = data.data || [];
+          renderProfileReturnsList();
+        }
+      } catch (e) {}
+    }
+
+    function openProfileReturnModal(orderCode) {
+      const ordersList = Array.isArray(window.__PROFILE_COMPLETED_ORDERS__) ? window.__PROFILE_COMPLETED_ORDERS__ : [];
+      const order = ordersList.find(o => String(o.orderCode || '').toUpperCase() === String(orderCode || '').toUpperCase());
+      if (!order || !window.AtelierReturnModal) return;
+      const existing = (window.__PROFILE_RETURN_REQUESTS__ || []).filter(
+        r => String(r.orderCode || '').toUpperCase() === String(order.orderCode || '').toUpperCase()
+      );
+      window.AtelierReturnModal.open(order, {
+        existingRequests: existing,
+        onSuccess: async () => {
+          await refreshProfileReturns();
+          switchTab('returns');
+          setTimeout(() => location.reload(), 900);
+        }
+      });
+    }
+
+    // ----------------------------------------------------
+    // Account Wishlist (Sản phẩm yêu thích)
+    // ----------------------------------------------------
+    window.__PROFILE_WISHLIST_ITEMS__ = !{JSON.stringify((wishlist && wishlist.items) || []).replace(/</g, '\\u003c')};
+
+    function escWishlistHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtVndWishlist(n) {
+      return new Intl.NumberFormat('vi-VN').format(Math.max(0, Number(n) || 0)) + 'đ';
+    }
+
+    function renderProfileWishlist() {
+      const container = document.getElementById('profileWishlistContainer');
+      if (!container) return;
+      const items = Array.isArray(window.__PROFILE_WISHLIST_ITEMS__) ? window.__PROFILE_WISHLIST_ITEMS__ : [];
+      const badge = document.getElementById('profileWishlistNavBadge');
+      const subtitle = document.getElementById('profileWishlistSubtitle');
+
+      if (badge) {
+        badge.textContent = String(items.length);
+        badge.style.display = items.length > 0 ? 'inline-flex' : 'none';
+      }
+      if (subtitle) {
+        subtitle.textContent = items.length > 0
+          ? `Bạn đang lưu ${items.length} sản phẩm trong tài khoản của mình.`
+          : 'Danh sách sản phẩm yêu thích được lưu riêng theo tài khoản của bạn.';
+      }
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 48px 20px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px;">
+            <i data-lucide="heart" style="width: 40px; height: 40px; color: #CBD5E1; margin-bottom: 10px;"></i>
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;">Bạn chưa lưu sản phẩm yêu thích nào</h3>
+            <p style="font-size: 0.85rem; color: #64748B; margin: 0 0 16px;">Nhấn biểu tượng trái tim trên sản phẩm bạn thích để lưu lại xem sau trên mọi thiết bị.</p>
+            <a class="btn btn-primary" href="/shop" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;">Xem Cửa Hàng</a>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="profile-wishlist-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 16px;">
+            ${items.map(item => `
+              <div class="profile-wishlist-card" data-product-id="${escWishlistHtml(item.productId)}" style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="display: block; aspect-ratio: 1/1; background: #F8FAFC; overflow: hidden; position: relative;">
+                  <img src="${escWishlistHtml(item.image || '/images/placeholder-accessory.svg')}" alt="${escWishlistHtml(item.name)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                  ${item.inStock ? '' : '<span style="position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.85); color: #FFF; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 4px;">Tạm hết hàng</span>'}
+                </a>
+                <div style="padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                  <span style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;">${escWishlistHtml(item.categoryName || 'Phụ kiện')}</span>
+                  <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="font-size: 0.9rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.35;">${escWishlistHtml(item.name)}</a>
+                  <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+                    <strong style="font-size: 0.95rem; font-weight: 800; color: #0F172A;">${fmtVndWishlist(item.price)}</strong>
+                    ${item.originalPrice > item.price && item.discount > 0 ? `<span style="font-size: 0.75rem; color: #94A3B8; text-decoration: line-through;">${fmtVndWishlist(item.originalPrice)}</span><span style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FFF1F2; padding: 1px 6px; border-radius: 4px;">-${Number(item.discount)}%</span>` : ''}
+                  </div>
+                  <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F5F9; display: flex; gap: 8px;">
+                    <a class="btn btn-sm btn-secondary" href="/product/${encodeURIComponent(item.slug || item.productId)}" style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;">Xem chi tiết</a>
+                    <button class="btn btn-sm" type="button" data-wishlist-managed="profile" onclick="removeProfileWishlistItem('${escWishlistHtml(item.productId)}', this)" title="Bỏ khỏi danh sách yêu thích" style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                      <i data-lucide="heart-off" style="width: 13px; height: 13px;"></i>
+                      <span>Bỏ tim</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function refreshProfileWishlist() {
+      try {
+        const res = await fetch('/api/wishlist', { cache: 'no-store' });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.data) {
+          window.__PROFILE_WISHLIST_ITEMS__ = Array.isArray(payload.data.items) ? payload.data.items : [];
+          renderProfileWishlist();
+          if (window.AtelierWishlist && typeof window.AtelierWishlist.syncFromServer === 'function') {
+            window.AtelierWishlist.syncFromServer(payload.data.productIds || []);
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function removeProfileWishlistItem(productId, btn) {
+      if (!productId) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`/api/wishlist/items/${encodeURIComponent(productId)}`, {
+          method: 'DELETE'
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) {
+          throw new Error(payload.message || 'Không thể bỏ sản phẩm yêu thích.');
+        }
+        window.__PROFILE_WISHLIST_ITEMS__ = (payload.data && Array.isArray(payload.data.items))
+          ? payload.data.items
+          : (window.__PROFILE_WISHLIST_ITEMS__ || []).filter(i => String(i.productId) !== String(productId));
+        renderProfileWishlist();
+        if (window.AtelierWishlist && typeof window.AtelierWishlist.syncFromServer === 'function') {
+          window.AtelierWishlist.syncFromServer((payload.data && payload.data.productIds) || []);
+        }
+        if (typeof showToast === 'function') {
+          showToast(payload.message || 'Đã bỏ khỏi danh sách yêu thích.', 'info');
+        }
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        if (typeof showToast === 'function') showToast(err.message || 'Lỗi kết nối máy chủ.', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderProfileReturnsList();
+      renderProfileWishlist();
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam === 'returns') {
+        switchTab('returns');
+      } else if (tabParam === 'wishlist' || window.location.hash === '#wishlist') {
+        switchTab('wishlist');
+        refreshProfileWishlist();
+      }
+    });

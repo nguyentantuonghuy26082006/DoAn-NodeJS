@@ -1,0 +1,869 @@
+/* ATELIER LUXURY MINIMALIST AI + LIVE SUPPORT CHAT DOCK */
+#atelierChatDock {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1040;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+#atelierChatWidget,
+#atelierSupportWidget {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.atelier-chat-launcher,
+.atelier-support-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px 0 14px;
+  border: 1.5px solid rgba(15, 23, 42, 0.88);
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(197, 160, 89, 0.14);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.atelier-chat-launcher:hover,
+.atelier-support-launcher:hover {
+  transform: translateY(-2px);
+  background: #F8FAFC;
+  border-color: #C5A059;
+  box-shadow: 0 16px 34px -6px rgba(15, 23, 42, 0.28);
+}
+
+.atelier-chat-launcher-icon,
+.atelier-support-launcher-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0F172A;
+  color: #E5C178;
+}
+
+.atelier-support-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #E11D48;
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.atelier-chat-launcher-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.atelier-chat-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: 392px;
+  max-width: calc(100vw - 32px);
+  height: min(530px, calc(100vh - 165px));
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 24px 55px -12px rgba(15, 23, 42, 0.28), 0 4px 16px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px) scale(0.97);
+  transform-origin: bottom right;
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+}
+
+.atelier-chat-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.atelier-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #0F172A;
+  color: #FFFFFF;
+  border-bottom: 1px solid rgba(197, 160, 89, 0.25);
+  flex-shrink: 0;
+}
+
+.atelier-chat-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.atelier-chat-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(197, 160, 89, 0.26), rgba(197, 160, 89, 0.1));
+  border: 1px solid rgba(197, 160, 89, 0.45);
+  color: #E5C178;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.atelier-chat-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.atelier-chat-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atelier-chat-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: #CBD5E1;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atelier-chat-status .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.atelier-chat-status .status-dot.online {
+  background: #34D399;
+}
+
+.atelier-chat-status .status-dot.guest {
+  background: #C5A059;
+}
+
+.atelier-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.atelier-chat-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #E2E8F0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.atelier-chat-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+}
+
+.atelier-chat-messages {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+  background: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-behavior: smooth;
+}
+
+.atelier-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 88%;
+}
+
+.atelier-chat-msg.user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.atelier-chat-msg.assistant {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.atelier-chat-bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 0.845rem;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.atelier-chat-msg.user .atelier-chat-bubble {
+  background: #0F172A;
+  color: #FFFFFF;
+  border-bottom-right-radius: 4px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+.atelier-chat-msg.assistant .atelier-chat-bubble {
+  background: #FFFFFF;
+  color: #1E293B;
+  border: 1px solid #E2E8F0;
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.atelier-chat-bubble strong {
+  font-weight: 700;
+  color: inherit;
+}
+
+.atelier-chat-bubble code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  background: #F1F5F9;
+  color: #0F172A;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.atelier-chat-products {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 255px;
+}
+
+.atelier-chat-product-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  text-decoration: none;
+  color: #0F172A;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.atelier-chat-product-card:hover {
+  border-color: #C5A059;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.atelier-chat-product-thumb {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #F1F5F9;
+  border: 1px solid #F1F5F9;
+  flex-shrink: 0;
+}
+
+.atelier-chat-product-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.atelier-chat-product-name {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+
+.atelier-chat-product-color-pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 7px;
+  margin-bottom: 3px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  font-size: 0.67rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atelier-chat-product-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.atelier-chat-product-price {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #B45309;
+}
+
+.atelier-chat-product-old {
+  font-size: 0.71rem;
+  color: #94A3B8;
+  text-decoration: line-through;
+}
+
+.atelier-chat-product-arrow {
+  color: #94A3B8;
+  flex-shrink: 0;
+}
+
+.atelier-chat-quick-prompts {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  background: #FFFFFF;
+  border-top: 1px solid #F1F5F9;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+
+.atelier-chat-quick-prompts::-webkit-scrollbar {
+  display: none;
+}
+
+.atelier-chat-chip {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.atelier-chat-chip:hover {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.atelier-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  border-top: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.atelier-chat-input {
+  flex: 1;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 0.84rem;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.atelier-chat-input:focus {
+  border-color: #0F172A;
+  background: #FFFFFF;
+}
+
+.atelier-chat-send-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: none;
+  background: #0F172A;
+  color: #E5C178;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.atelier-chat-send-btn:hover:not(:disabled) {
+  background: #1E293B;
+}
+
+.atelier-chat-send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.atelier-chat-footer-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px 8px;
+  background: #FFFFFF;
+  color: #64748B;
+  font-size: 0.69rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.atelier-chat-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.atelier-chat-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94A3B8;
+  animation: atelierChatBounce 1.1s infinite ease-in-out;
+}
+
+.atelier-chat-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.atelier-chat-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes atelierChatBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* Live Support Chat Panel Extensions */
+.atelier-support-avatar {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(197, 160, 89, 0.14));
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #34D399;
+}
+
+.atelier-support-staff-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #FFFBEB;
+  border-bottom: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 0.74rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.atelier-support-staff-banner a {
+  color: #B45309;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.atelier-support-staff-banner a:hover {
+  text-decoration: underline;
+}
+
+.atelier-support-staff-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 22px 18px;
+  background: #F8FAFC;
+  gap: 10px;
+}
+
+.atelier-support-staff-card h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.4;
+}
+
+.atelier-support-staff-card p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.atelier-support-staff-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+  border-radius: 10px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.atelier-support-staff-cta:hover {
+  background: #1E293B;
+}
+
+.atelier-support-net-banner {
+  padding: 7px 14px;
+  background: #FEF2F2;
+  border-bottom: 1px solid #FECACA;
+  color: #B91C1C;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.atelier-support-load-older {
+  display: flex;
+  justify-content: center;
+  padding: 8px 12px 4px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.atelier-support-load-older button {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.atelier-support-load-older button:hover:not(:disabled) {
+  background: #F1F5F9;
+}
+
+.atelier-support-load-older button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.atelier-support-guest-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: #F8FAFC;
+  overflow-y: auto;
+  gap: 12px;
+}
+
+.atelier-support-guest-hero {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.guest-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #92400E;
+  background: #FEF3C7;
+  padding: 3px 9px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.atelier-support-guest-hero h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.atelier-support-guest-hero p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #64748B;
+  line-height: 1.45;
+}
+
+.atelier-support-guest-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.support-field label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.support-field input,
+.support-field textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 0.82rem;
+  padding: 8px 11px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.support-field input:focus,
+.support-field textarea:focus {
+  border-color: #0F172A;
+}
+
+.support-field textarea {
+  resize: none;
+  line-height: 1.45;
+}
+
+.atelier-support-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 2px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.atelier-support-start-btn:hover:not(:disabled) {
+  background: #1E293B;
+}
+
+.atelier-support-start-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.atelier-support-thread-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.atelier-support-status-banner {
+  padding: 7px 14px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-bottom: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.atelier-support-status-banner.is-pending {
+  background: #FFFBEB;
+  color: #92400E;
+  border-bottom-color: #FDE68A;
+}
+
+.atelier-support-status-banner.is-assigned {
+  background: #ECFDF5;
+  color: #065F46;
+  border-bottom-color: #A7F3D0;
+}
+
+.atelier-support-status-banner.is-closed {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.atelier-support-status-banner.is-locked {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border-bottom-color: #FECACA;
+}
+
+.atelier-chat-form.is-locked {
+  background: #F8FAFC;
+}
+
+.atelier-chat-form.is-locked .atelier-chat-input {
+  background: #F1F5F9;
+  color: #64748B;
+  cursor: not-allowed;
+}
+
+.atelier-chat-msg.system {
+  align-self: center;
+  align-items: center;
+  max-width: 96%;
+}
+
+.atelier-support-system-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  color: #475569;
+  font-size: 0.71rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.atelier-support-sender-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: #475569;
+  padding-left: 2px;
+}
+
+.atelier-support-sender-meta strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+.atelier-support-sender-meta span {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.65rem;
+}
+
+.atelier-support-msg-time {
+  font-size: 0.67rem;
+  color: #94A3B8;
+  padding: 0 2px;
+}
+
+.atelier-chat-link {
+  color: #B45309;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.atelier-chat-link:hover {
+  color: #92400E;
+}
+
+@media (max-width: 520px) {
+  #atelierChatDock {
+    right: 14px;
+    bottom: 14px;
+    gap: 8px;
+  }
+
+  .atelier-chat-launcher-label {
+    display: none;
+  }
+
+  .atelier-chat-launcher,
+  .atelier-support-launcher {
+    padding: 0 12px;
+  }
+
+  .atelier-chat-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 120px;
+    width: auto;
+    max-width: none;
+    height: min(500px, calc(100vh - 140px));
+  }
+}
+

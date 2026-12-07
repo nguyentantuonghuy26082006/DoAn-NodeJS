@@ -1,46 +1,117 @@
-//- Reusable Product Card Component
+//- Reusable Product Card Component (Uniform single-price layout + live variant swatch pricing)
+- let _computedDiscount = 0
+- let _minVar = null
+- let _minPrice = Number(product.price) || 0
+- let _displayOrig = Number(product.originalPrice) || _minPrice
+- let _displayDisc = 0
+- if (product.hasVariants && Array.isArray(product.variants) && product.variants.length) {
+-   const _validVars = product.variants.filter(v => v && Number(v.price) > 0).sort((a, b) => Number(a.price) - Number(b.price));
+-   _minVar = _validVars[0] || product.variants[0] || null;
+-   if (_minVar) {
+-     _minPrice = Number(_minVar.price) || _minPrice;
+-     _displayOrig = Number(_minVar.originalPrice) || _minPrice;
+-     _displayDisc = (_displayOrig > _minPrice && _minPrice > 0) ? Math.max(1, Math.floor(((_displayOrig - _minPrice) / _displayOrig) * 100 + 1e-9)) : 0;
+-   }
+-   _computedDiscount = Math.max(...product.variants.map(v => (v && v.originalPrice > v.price && v.price > 0) ? Math.max(1, Math.floor(((v.originalPrice - v.price) / v.originalPrice) * 100 + 1e-9)) : 0), 0);
+- } else if (product.originalPrice && product.originalPrice > product.price && product.price > 0) {
+-   _computedDiscount = Math.max(1, Math.floor(((product.originalPrice - product.price) / product.originalPrice) * 100 + 1e-9));
+-   _displayDisc = _computedDiscount;
+- }
+- const _isEffectiveFlashSale = Boolean(product.isSale) && _computedDiscount >= 15
+- const _defaultImg = (_minVar && _minVar.image) ? _minVar.image : (product.images && product.images[0] ? product.images[0] : (product.image || '/images/placeholder-accessory.svg'))
+- const _defaultColor = (_minVar && (_minVar.colorName || _minVar.name)) ? (_minVar.colorName || _minVar.name) : (product.colors && product.colors.length ? product.colors[0].name : 'Tiêu chuẩn')
+- const _cardHasMultiSizes = Boolean(product.hasSizes && Array.isArray(product.sizes) && product.sizes.length > 1)
+- const _cardSingleSize = (product.hasSizes && Array.isArray(product.sizes) && product.sizes.length === 1) ? String(product.sizes[0].name || '') : ''
+- const _cardSizeNames = (product.hasSizes && Array.isArray(product.sizes)) ? product.sizes.map(s => (typeof s === 'string' ? s : (s && s.name))).filter(Boolean) : []
+- const _cardUniqueColors = []
+- if (product.hasVariants && Array.isArray(product.variants)) { const _cSeen = new Set(); product.variants.forEach(v => { if (!v) return; const cName = String(v.colorName || (v.size ? String(v.name || '').split('/')[0] : v.name) || 'Tiêu chuẩn').trim(); const k = cName.toLowerCase(); if (!_cSeen.has(k)) { _cSeen.add(k); _cardUniqueColors.push({ ...v, displayColor: cName }); } }); }
+- const _badgeDiscLabel = _displayDisc > 0 ? `-${_displayDisc}%` : ''
+- const _isWishlisted = Array.isArray(initialWishlistIds) && initialWishlistIds.includes(String(product.id))
+
 .product-card(
   data-id=product.id,
   data-name=product.name,
-  data-price=product.price,
-  data-image=product.images[0],
-  data-color=(product.colors && product.colors.length ? product.colors[0].name : 'Tiêu chuẩn')
+  data-price=_minPrice,
+  data-image=_defaultImg,
+  data-color=_defaultColor,
+  data-size=_cardSingleSize,
+  data-variant-id=(_minVar && _minVar.id ? _minVar.id : '')
 )
   //- Thumbnail with dual-image hover effect
   .product-thumb
     a(href=`/product/${product.slug}`)
-      img.primary-img(src=product.images[0], alt=product.name)
-      if product.images[1]
-        img.hover-img(src=product.images[1], alt=product.name)
+      img.primary-img(
+        src=_defaultImg,
+        alt=product.name,
+        loading="lazy",
+        onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';"
+      )
+      if product.images && product.images[1]
+        img.hover-img(
+          src=product.images[1],
+          alt=product.name,
+          loading="lazy",
+          onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';"
+        )
       else
-        img.hover-img(src=product.images[0], alt=product.name)
+        img.hover-img(
+          src=_defaultImg,
+          alt=product.name,
+          loading="lazy",
+          onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';"
+        )
 
-    //- Status Badges
+    //- Status Badges (Always matches active variant price & discount)
     .product-badges
-      if product.isSale
-        span.badge.badge-sale= `-${product.discount}%`
+      if _isEffectiveFlashSale && _displayDisc > 0
+        span.badge.badge-sale.js-card-discount-badge(title="Đang trong chương trình Flash Sale (>= 15%)")= _badgeDiscLabel
+      else if _displayDisc > 0
+        span.badge.js-card-discount-badge(style="background: #0F172A; color: #FFFFFF;", title="Ưu đãi giảm giá thường")= _badgeDiscLabel
       if product.isFeatured
         span.badge.badge-hot HOT
       if product.stock <= 5 && product.stock > 0
         span.badge(style="background: #FEF3C7; color: #92400E;") SẮP HẾT
+
+    //- Wishlist Heart Toggle Button (Top-right corner)
+    button.wishlist-heart-btn.js-wishlist-toggle(
+      type="button",
+      class=(_isWishlisted ? 'is-wishlisted' : ''),
+      data-product-id=product.id,
+      data-product-name=product.name,
+      aria-pressed=(_isWishlisted ? 'true' : 'false'),
+      title=(_isWishlisted ? 'Bỏ khỏi danh sách yêu thích' : 'Lưu vào danh sách yêu thích')
+    )
+      svg.wishlist-heart-svg(viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
+        path(d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
 
     //- Quick Action Buttons on Hover
     .product-actions
       a.quick-view-btn(href=`/product/${product.slug}`, title="Xem chi tiết")
         i(data-lucide="eye")
         span Xem chi tiết
-      button.quick-add-btn(type="button", title="Thêm nhanh vào giỏ")
-        i(data-lucide="plus")
-        span Thêm giỏ
+      if _cardHasMultiSizes
+        a.quick-add-btn(href=`/product/${product.slug}`, title="Chọn size phù hợp", style="text-decoration: none;")
+          i(data-lucide="ruler")
+          span Chọn size
+      else
+        button.quick-add-btn(type="button", title="Thêm nhanh vào giỏ")
+          i(data-lucide="plus")
+          span Thêm giỏ
 
-  //- Color Swatches (Biến thể có giá riêng hoặc màu thông thường)
-  if product.hasVariants && product.variants && product.variants.length > 1
+  //- Color Swatches (Biến thể có giá riêng hoặc màu thông thường - không lặp màu khi có nhiều size)
+  if product.hasVariants && _cardUniqueColors.length > 1
     .color-swatches
-      each v, idx in product.variants
+      each v, idx in _cardUniqueColors
+        - const _isVarActive = (_minVar && v.id) ? (v.id === _minVar.id) : (idx === 0)
         span.swatch-dot(
-          class=(idx === 0 ? 'active' : ''),
+          class=(_isVarActive ? 'active' : ''),
           style=`background-color: ${v.color || '#000000'};`,
-          title=`${v.name}: ${new Intl.NumberFormat('vi-VN').format(v.price)} đ`
+          title=`${v.displayColor}: ${new Intl.NumberFormat('vi-VN').format(v.price)} đ`,
+          data-img=(v.image || ''),
+          data-price=(Number(v.price) || 0),
+          data-orig=(Number(v.originalPrice) || Number(v.price) || 0),
+          data-color=(v.displayColor || ''),
+          data-variant-id=(v.id || '')
         )
   else if product.colors && product.colors.length > 1
     .color-swatches
@@ -52,14 +123,20 @@
           data-img=color.image
         )
 
+  //- Compact Size Range Pill when product has sizes
+  if _cardSizeNames.length
+    div(style="padding: 0 12px; margin-bottom: 4px;")
+      span(style="display: inline-block; font-size: 0.7rem; font-weight: 700; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; padding: 2px 7px; border-radius: 4px;")
+        = _cardSizeNames.length === 1 ? `Size: ${_cardSizeNames[0]}` : `Size: ${_cardSizeNames[0]} – ${_cardSizeNames[_cardSizeNames.length - 1]}`
+
   //- ACFC-style Promo Ribbon
   .card-promo-ribbon
-    if product.isSale
+    if _isEffectiveFlashSale
       span Freeship + Giảm thêm đến 199K
     else if product.price >= 400000
       span Mua 2 Giảm 10% • Tặng Hộp Quà
     else
-      span Đổi trả 60 ngày • Bảo hành 24 tháng
+      span Đổi trả 30 ngày • Bảo hành 24 tháng
 
   //- Brand & Title
   .product-brand-line
@@ -68,21 +145,31 @@
   a(href=`/product/${product.slug}`)
     h3.product-title= product.name
 
-  //- Price Row
+  //- Price Row (100% uniform single-line pricing across all cards)
   .product-price-row
-    if product.hasVariants && product.variants && product.variants.length > 1
-      span.current-price= 'Từ ' + new Intl.NumberFormat('vi-VN').format(product.price) + ' đ'
+    span.current-price= `${new Intl.NumberFormat('vi-VN').format(_minPrice)} đ`
+    if _displayOrig > _minPrice && _displayDisc > 0
+      span.original-price= `${new Intl.NumberFormat('vi-VN').format(_displayOrig)} đ`
+      span.discount-rate= `-${_displayDisc}%`
     else
-      span.current-price= new Intl.NumberFormat('vi-VN').format(product.price) + ' đ'
-    if product.originalPrice > product.price
-      span.original-price= new Intl.NumberFormat('vi-VN').format(product.originalPrice) + ' đ'
-      span.discount-rate= `-${product.discount}%`
+      span.original-price(style="display: none;")
+      span.discount-rate(style="display: none;")
 
-  //- Sold Count Progress for Flash Sale items
-  if product.isSale
+  //- Sold Count Progress for Flash Sale items (Based on real stock & soldCount)
+  if _isEffectiveFlashSale
+    - const _cardStock = Math.max(0, Number(product.stock) || 0)
+    - const _cardSold = Math.max(0, Number(product.soldCount) || 0)
+    - const _soldPct = (_cardSold + _cardStock) > 0 ? Math.min(100, Math.floor((_cardSold / (_cardSold + _cardStock)) * 100)) : 0
     .sales-progress
       .progress-track
-        .progress-fill(style=`width: ${Math.min(95, Math.floor((product.soldCount / (product.soldCount + product.stock)) * 100))}%`)
+        .progress-fill(style=`width: ${_cardStock <= 0 ? 100 : Math.min(95, _soldPct)}%`)
       .progress-label
-        span= `Đã bán ${product.soldCount}`
-        span(style="color: var(--accent-coral); font-weight: 700;") Sắp hết hàng
+        span= `Đã bán ${_cardSold}`
+        if _cardStock <= 0
+          span(style="color: #94A3B8; font-weight: 700;") Hết hàng
+        else if _cardStock <= 10
+          span(style="color: var(--accent-coral); font-weight: 700;")= `Sắp hết (còn ${_cardStock})`
+        else if _soldPct >= 75
+          span(style="color: #D97706; font-weight: 700;") Đang bán chạy
+        else
+          span(style="color: #64748B; font-weight: 600;")= `Còn ${_cardStock} sản phẩm`

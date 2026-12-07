@@ -47,7 +47,7 @@ const validateLogin = (req, res, next) => {
 };
 
 const validateProduct = (req, res, next) => {
-  const { name, category, hasVariants, variants } = req.body;
+  const { name, category, hasVariants, variants, hasSizes, sizes } = req.body;
   let { price, stock } = req.body;
   const errors = [];
 
@@ -62,14 +62,18 @@ const validateProduct = (req, res, next) => {
   if (hasVariants && Array.isArray(variants) && variants.length > 0) {
     for (let i = 0; i < variants.length; i++) {
       const v = variants[i];
-      if (!v.name || !v.name.trim()) {
+      const colorText = String(v.colorName || v.name || '').trim();
+      if (!colorText) {
         errors.push(`Phân loại thứ ${i + 1} chưa có tên.`);
       }
+      if (hasSizes && (!v.size || !String(v.size).trim())) {
+        errors.push(`Phân loại "${colorText || 'thứ ' + (i + 1)}" chưa chọn Size / Kích thước.`);
+      }
       if (v.price === undefined || isNaN(v.price) || Number(v.price) < 0) {
-        errors.push(`Giá bán của "${v.name || 'Phân loại ' + (i + 1)}" phải là số không âm.`);
+        errors.push(`Giá bán của "${v.name || colorText || 'Phân loại ' + (i + 1)}" phải là số không âm.`);
       }
       if (v.stock === undefined || isNaN(v.stock) || Number(v.stock) < 0) {
-        errors.push(`Tồn kho của "${v.name || 'Phân loại ' + (i + 1)}" phải là số không âm.`);
+        errors.push(`Tồn kho của "${v.name || colorText || 'Phân loại ' + (i + 1)}" phải là số không âm.`);
       }
     }
     // Auto populate min price & total stock if not supplied
@@ -80,10 +84,31 @@ const validateProduct = (req, res, next) => {
       req.body.stock = variants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
     }
   } else {
-    if (price === undefined || isNaN(price) || Number(price) < 0) {
-      errors.push('Giá sản phẩm phải là một số không âm.');
+    if (price === undefined || isNaN(price) || Number(price) <= 0) {
+      errors.push('Giá sản phẩm phải là một số dương lớn hơn 0.');
     }
-    if (stock !== undefined && (isNaN(stock) || Number(stock) < 0)) {
+    if (hasSizes) {
+      if (!Array.isArray(sizes) || sizes.length === 0) {
+        errors.push('Vui lòng thêm ít nhất 1 kích thước (size) hoặc tắt tùy chọn nhiều kích thước.');
+      } else {
+        for (let i = 0; i < sizes.length; i++) {
+          const s = sizes[i];
+          const sName = typeof s === 'string' ? s.trim() : String((s && s.name) || '').trim();
+          if (!sName) {
+            errors.push(`Kích thước thứ ${i + 1} chưa có tên.`);
+          }
+          if (s && typeof s === 'object') {
+            if (s.stock !== undefined && (isNaN(s.stock) || Number(s.stock) < 0)) {
+              errors.push(`Tồn kho của size "${sName || (i + 1)}" phải là số không âm.`);
+            }
+            if (s.price !== undefined && s.price !== '' && s.price !== null && (isNaN(s.price) || Number(s.price) <= 0)) {
+              errors.push(`Giá riêng của size "${sName || (i + 1)}" phải lớn hơn 0 (hoặc để trống để dùng giá chung).`);
+            }
+          }
+        }
+        req.body.stock = sizes.reduce((sum, s) => sum + (Number(s && s.stock) || 0), 0);
+      }
+    } else if (stock !== undefined && (isNaN(stock) || Number(stock) < 0)) {
       errors.push('Số lượng tồn kho không được là số âm.');
     }
   }

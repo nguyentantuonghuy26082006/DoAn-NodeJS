@@ -15,7 +15,7 @@ footer.site-footer
       .footer-usp-item
         i(data-lucide="refresh-cw", style="width: 24px; height: 24px;")
         .usp-content
-          strong Đổi Trả 60 Ngày Tận Nơi
+          strong Đổi Trả 30 Ngày Tận Nơi
           p Đổi size đổi mẫu không mất phí
       .footer-usp-item
         i(data-lucide="gift", style="width: 24px; height: 24px;")
@@ -38,7 +38,7 @@ footer.site-footer
             strong(style="color: #FFF;") 1900 8888 (8:00 - 22:00)
           p
             i(data-lucide="mail", style="width: 15px; height: 15px;")
-            | Email: support@atelier.vn
+            | Email: cskh@atelier.vn
           p
             i(data-lucide="clock", style="width: 15px; height: 15px;")
             | Làm việc: Thứ Hai - Chủ Nhật (Kể cả ngày Lễ)
@@ -61,8 +61,8 @@ footer.site-footer
           li: a(href="/track-order") Tra cứu tình trạng đơn hàng
           li: a(href="/about") Câu chuyện thương hiệu Atelier
           li: a(href="/blog") Cẩm nang phối đồ &amp; Tạp chí
-          li: a(href="/contact") Chính sách đổi trả 60 ngày tận nơi
-          li: a(href="/contact") Chính sách bảo hành trọn đời
+          li: a(href="/contact") Chính sách đổi trả 30 ngày tận nơi
+          li: a(href="/contact") Chính sách bảo hành 24 tháng &amp; làm mới
           li: a(href="/contact") Hướng dẫn chọn size thắt lưng &amp; nón
 
       // Col 4: Store Locations
@@ -94,8 +94,8 @@ footer.site-footer
           | Đăng ký nhận thông báo bộ sưu tập giới hạn và nhận ngay 
           strong(style="color: #F59E0B;") voucher 100K
           |  cho đơn hàng đầu tiên:
-        form.footer-subscribe-form(onsubmit="event.preventDefault(); showToast('Đã đăng ký thành công! Mã ATELIER100 đã gửi đến email của bạn.', 'success');")
-          input(type="email", placeholder="Nhập email của bạn...", required)
+        form.footer-subscribe-form(onsubmit="handleNewsletterSubscribe(event, this, 'Chân trang Footer')")
+          input(type="email", name="email", placeholder="Nhập email của bạn...", required)
           button(type="submit")
             i(data-lucide="arrow-right", style="width: 18px; height: 18px;")
 
@@ -106,8 +106,8 @@ footer.site-footer
         
         .payment-badges(style="margin-top: 16px;")
           span.payment-pill COD
+          span.payment-pill VIETQR
           span.payment-pill VNPAY
-          span.payment-pill MOMO
           span.payment-pill VISA
           span.payment-pill MASTER
           span.payment-pill APPLE PAY

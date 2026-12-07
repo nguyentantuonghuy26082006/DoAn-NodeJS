@@ -1,62 +1,346 @@
 extends ../layouts/main
 
 block content
-  // Page Header Banner
-  section.page-hero-banner
+  // 1. Editorial Hero Header Banner
+  section.journal-hero-banner.wow.fadeInDown(data-wow-duration="0.75s")
     .container
       .breadcrumb
         a(href="/") Trang Chủ
         span.sep /
-        span Tạp Chí Thời Trang
-      h1.page-title Atelier Style Journal
-      p.page-subtitle Cẩm nang phụ kiện, xu hướng thời trang quốc tế và nghệ thuật định hình phong cách cá nhân.
+        span Tạp Chí Thời Trang &amp; Phong Cách
+      
+      .journal-eyebrow-pill
+        i(data-lucide="sparkles", style="width: 14px; height: 14px;")
+        span ATELIER STYLE JOURNAL &bull; THE EDITORIAL
+      
+      h1.journal-hero-title Tạp Chí Phong Cách &amp; Nghệ Thuật Phụ Kiện
+      p.journal-hero-desc
+        | Cẩm nang mix &amp; match phụ kiện chuẩn quý ông &amp; streetwear, giải mã xu hướng sàn diễn quốc tế và nghệ thuật chăm sóc chất liệu độc bản.
+      
+      .journal-highlights-chips
+        .journal-chip
+          i(data-lucide="gem", style="width: 14px; height: 14px; color: var(--accent-gold);")
+          span Da Bò Ý &amp; Titan 316L
+        .journal-chip
+          i(data-lucide="award", style="width: 14px; height: 14px; color: #3B82F6;")
+          span 100% Cẩm nang độc quyền Stylist
+        .journal-chip
+          i(data-lucide="calendar-clock", style="width: 14px; height: 14px; color: #10B981;")
+          span Cập nhật mỗi tuần
 
-  // Blog Listing Section
-  section.section-padding
+  // 2. Main Magazine Container
+  section.section-padding(style="padding-top: 40px; padding-bottom: 70px;")
     .container
-      // Filter Category Tags
-      .blog-filter-bar
-        a.filter-pill.active(href="/blog") Tất Cả Bài Viết
-        a.filter-pill(href="/blog") Phong Cách &amp; Phối Đồ
-        a.filter-pill(href="/blog") Xu Hướng Phụ Kiện
-        a.filter-pill(href="/blog") Bảo Quản Đồ Da
-        a.filter-pill(href="/blog") Kiến Thức Titan 316L
+      // Filter & Search Toolbar
+      .journal-toolbar
+        // Category Filter Pills
+        .journal-filter-pills#categoryPills
+          a.journal-filter-btn(
+            href="/blog",
+            class=(selectedCategory === 'all' || !selectedCategory || selectedCategory === 'Tất Cả Bài Viết' ? 'active' : ''),
+            data-category="all"
+          )
+            i(data-lucide="layout-grid", style="width: 14px; height: 14px;")
+            span Tất Cả Bài Viết
+          
+          - const standardCategories = ['Mẹo Phối Đồ', 'Xu Hướng Phụ Kiện', 'Phong Cách & Phối Đồ', 'Bảo Quản Đồ Da', 'Kiến Thức Titan 316L']
+          each cat in standardCategories
+            a.journal-filter-btn(
+              href=`/blog?category=${encodeURIComponent(cat)}`,
+              class=(selectedCategory === cat ? 'active' : ''),
+              data-category=cat
+            )= cat
 
-      .blog-main-grid
-        each blog, index in blogs
-          article.blog-entry-card(class=(index === 0 ? 'featured-entry' : ''))
-            .blog-entry-img-wrap
-              img(src=blog.coverImage, alt=blog.title, loading="lazy")
-              span.blog-category-tag= blog.category
+        // Fast Search Box
+        .journal-search-wrap
+          i.search-icon(data-lucide="search")
+          input#journalSearchInput.journal-search-input(
+            type="text",
+            placeholder="Tìm theo tiêu đề, tác giả...",
+            value=searchQuery,
+            autocomplete="off"
+          )
+          button#journalSearchClear.journal-search-clear(type="button", title="Xóa tìm kiếm")
+            i(data-lucide="x", style="width: 14px; height: 14px;")
+
+      // Empty State (Initially hidden or shown if no blogs)
+      #journalEmptyState.journal-empty-state(style=(!blogs || blogs.length === 0 ? 'display: block;' : 'display: none;'))
+        i.journal-empty-icon(data-lucide="newspaper")
+        h3 Không tìm thấy bài viết phù hợp
+        p Rất tiếc, không có bài viết nào khớp với từ khóa hoặc chuyên mục bạn vừa chọn.
+        a.btn.btn-primary(href="/blog", style="padding: 10px 22px; border-radius: 8px; font-weight: 700;")
+          i(data-lucide="rotate-ccw", style="width: 15px; height: 15px; margin-right: 6px;")
+          | Xem Tất Cả Bài Viết
+
+      // 3. Featured Cover Story (Tiêu Điểm Tuần Này)
+      if coverStory
+        article#journalCoverStory.journal-cover-story.wow.fadeInUp(
+          data-wow-duration="0.8s",
+          data-title=(coverStory.title || '').toLowerCase(),
+          data-category=coverStory.category,
+          data-author=(coverStory.author || '').toLowerCase(),
+          data-summary=(coverStory.summary || '').toLowerCase()
+        )
+          .cover-story-img-wrap
+            img(
+              src=coverStory.coverImage,
+              alt=coverStory.title,
+              loading="eager",
+              onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&q=80';"
+            )
+            span.cover-badge-category= coverStory.category
+            .cover-badge-featured
+              i(data-lucide="star", style="width: 14px; height: 14px; fill: currentColor;")
+              span TIÊU ĐIỂM TUẦN NÀY
+          
+          .cover-story-content
+            .cover-eyebrow
+              i(data-lucide="flame", style="width: 14px; height: 14px;")
+              span BÀI VIẾT NỔI BẬT &bull; SỐ RA MỚI NHẤT
             
-            .blog-entry-body
-              .blog-meta-strip
-                span.author
-                  img(src=blog.authorAvatar, alt=blog.author)
-                  span= blog.author
-                span.dot &bull;
-                span.date= new Date(blog.createdAt).toLocaleDateString('vi-VN')
-                span.dot &bull;
-                span.read-time= blog.readTime
+            h2.cover-story-title
+              a(href=`/blog/${coverStory.slug}`)= coverStory.title
+            
+            p.cover-story-summary= coverStory.summary
+            
+            .cover-meta-strip
+              .cover-author-block
+                img(
+                  src=coverStory.authorAvatar,
+                  alt=coverStory.author,
+                  referrerpolicy="no-referrer",
+                  onerror="this.onerror=null; this.src='/images/default-avatar.svg';"
+                )
+                .cover-author-info
+                  strong= coverStory.author
+                  span Biên tập viên thời trang
               
-              h2.entry-title
-                a(href=`/blog/${blog.slug}`)= blog.title
+              .cover-meta-item
+                i(data-lucide="calendar", style="width: 14px; height: 14px; color: #94A3B8;")
+                span= new Date(coverStory.createdAt).toLocaleDateString('vi-VN')
               
-              p.entry-summary= blog.summary
+              .cover-meta-item
+                i(data-lucide="clock", style="width: 14px; height: 14px; color: #94A3B8;")
+                span= coverStory.readTime
+            
+            .cover-footer-action
+              a.btn-cover-read(href=`/blog/${coverStory.slug}`)
+                span Đọc Toàn Bộ Bài Viết
+                i(data-lucide="arrow-right", style="width: 16px; height: 16px;")
               
-              .entry-footer
-                a.btn-read-more(href=`/blog/${blog.slug}`)
-                  span Đọc toàn bộ bài viết
-                  i(data-lucide="arrow-right", style="width: 15px; height: 15px;")
-                span.entry-views
-                  i(data-lucide="eye", style="width: 14px; height: 14px;")
-                  = `${blog.views} lượt xem`
+              span.cover-views-badge(title="Lượt xem thực tế từ độc giả")
+                i(data-lucide="eye", style="width: 14px; height: 14px; color: #D97706;")
+                = `${Number(coverStory.views || 0).toLocaleString('vi-VN')} lượt đọc`
 
-      // Newsletter banner inside blog
-      .blog-newsletter-box
-        .box-text
-          h3 Đăng Ký Nhận Bản Tin Thời Trang Mỗi Tuần
-          p Nhận ngay cẩm nang phối đồ nam nữ và ưu đãi 100K vào thứ 6 hàng tuần.
-        form.box-form(onsubmit="event.preventDefault(); showToast('Cảm ơn bạn đã đăng ký nhận bản tin Atelier!', 'success');")
-          input(type="email", placeholder="Email của bạn...", required)
-          button.btn.btn-primary(type="submit") Đăng Ký
+      // 4. Magazine Articles Grid
+      if gridBlogs && gridBlogs.length
+        .journal-grid-header
+          h3.journal-grid-title Tuyển Tập Bài Viết Chọn Lọc
+          span.journal-grid-count#visibleArticleCount= `Hiển thị ${gridBlogs.length} bài viết`
+
+        .journal-cards-grid#journalCardsGrid
+          each blog, index in gridBlogs
+            article.journal-card.wow.fadeInUp(
+              data-wow-delay=`${(index * 0.08).toFixed(2)}s`,
+              data-wow-duration="0.65s",
+              data-title=(blog.title || '').toLowerCase(),
+              data-category=blog.category,
+              data-author=(blog.author || '').toLowerCase(),
+              data-summary=(blog.summary || '').toLowerCase()
+            )
+              .journal-card-img-wrap
+                img(
+                  src=blog.coverImage,
+                  alt=blog.title,
+                  loading="lazy",
+                  onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80';"
+                )
+                span.card-badge-category= blog.category
+                span.card-badge-readtime
+                  i(data-lucide="clock", style="width: 12px; height: 12px;")
+                  = blog.readTime
+              
+              .journal-card-body
+                .journal-card-meta
+                  .author-info
+                    img(
+                      src=blog.authorAvatar,
+                      alt=blog.author,
+                      referrerpolicy="no-referrer",
+                      onerror="this.onerror=null; this.src='/images/default-avatar.svg';"
+                    )
+                    span= blog.author
+                  span.meta-dot &bull;
+                  span= new Date(blog.createdAt).toLocaleDateString('vi-VN')
+                
+                h3.journal-card-title
+                  a(href=`/blog/${blog.slug}`)= blog.title
+                
+                p.journal-card-summary= blog.summary
+                
+                .journal-card-footer
+                  a.btn-card-read(href=`/blog/${blog.slug}`)
+                    span Khám phá bài viết
+                    i(data-lucide="arrow-right", style="width: 14px; height: 14px;")
+                  
+                  span.card-views-count
+                    i(data-lucide="eye", style="width: 13px; height: 13px;")
+                    = `${Number(blog.views || 0).toLocaleString('vi-VN')} lượt đọc`
+
+      // 5. Editorial Style Principles Section
+      section.journal-principles-section.wow.fadeInUp(data-wow-duration="0.75s")
+        .principles-header
+          span TRIẾT LÝ PHONG CÁCH
+          h3 3 Quy Tắc Phối Phụ Kiện Bất Biến Từ Stylist Atelier
+        
+        .principles-grid
+          .principle-card
+            .principle-icon-wrap
+              i(data-lucide="feather", style="width: 22px; height: 22px;")
+            h4 1. Less is More (Tinh Giản Tinh Tế)
+            p Phụ kiện sinh ra để tôn vinh bộ trang phục chứ không phải để lấn át. Chỉ nên tập trung 1-2 điểm nhấn chính (dây chuyền ấn tượng hoặc thắt lưng da cao cấp).
+          
+          .principle-card
+            .principle-icon-wrap
+              i(data-lucide="scale", style="width: 22px; height: 22px;")
+            h4 2. Đồng Nhất Tone Kim Loại
+            p Luôn đồng điệu sắc thái giữa mặt thắt lưng, vỏ đồng hồ, khóa túi và vòng tay titan. Tránh pha trộn lộn xộn giữa vàng bóng và bạc xước.
+          
+          .principle-card
+            .principle-icon-wrap
+              i(data-lucide="shield-check", style="width: 22px; height: 22px;")
+            h4 3. Đầu Tư Vào Chất Liệu Bền Bỉ
+            p Da Bò Ý thật nguyên tấm và Thép Titan y tế 316L là những chất liệu giữ vẻ đẹp sáng bóng, không hoen gỉ và càng dùng càng đượm chất thời gian.
+
+      // 6. VIP Editorial Newsletter Banner
+      .journal-vip-newsletter.wow.fadeInUp(data-wow-duration="0.75s")
+        .vip-text-wrap
+          .vip-badge
+            i(data-lucide="crown", style="width: 14px; height: 14px; fill: currentColor;")
+            span ATELIER VIP STYLE CLUB
+          h3 Đăng Ký Nhận Cẩm Nang &amp; Ưu Đãi 100.000đ Mỗi Tuần
+          p Nhận bài viết phân tích xu hướng mới nhất vào mỗi sáng thứ 6 cùng Voucher đặc quyền 100K cho đơn hàng tiếp theo.
+        
+        .vip-form-wrap
+          form.vip-form-box(onsubmit="handleNewsletterSubscribe(event, this, 'Tạp chí Blog')")
+            input.vip-form-input(type="email", name="email", placeholder="Nhập địa chỉ email của bạn...", required)
+            button.vip-form-btn(type="submit")
+              span Đăng Ký Ngay
+
+  // 7. Client-Side Instant Interactive Search & Filter Script
+  script.
+    document.addEventListener('DOMContentLoaded', function() {
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+
+      const searchInput = document.getElementById('journalSearchInput');
+      const searchClear = document.getElementById('journalSearchClear');
+      const coverStory = document.getElementById('journalCoverStory');
+      const cardsGrid = document.getElementById('journalCardsGrid');
+      const cards = cardsGrid ? Array.from(cardsGrid.querySelectorAll('.journal-card')) : [];
+      const emptyState = document.getElementById('journalEmptyState');
+      const countEl = document.getElementById('visibleArticleCount');
+      const categoryPills = document.querySelectorAll('#categoryPills .journal-filter-btn');
+
+      let currentCategory = '#{selectedCategory || "all"}';
+
+      function removeVN(str) {
+        if (!str) return '';
+        str = String(str).toLowerCase();
+        str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
+        str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
+        str = str.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
+        str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
+        str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
+        str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
+        str = str.replace(/đ/g, 'd');
+        return str.trim();
+      }
+
+      function filterArticles() {
+        const query = removeVN(searchInput ? searchInput.value : '');
+        if (searchClear) {
+          searchClear.style.display = query ? 'block' : 'none';
+        }
+
+        let visibleCount = 0;
+
+        // Cover story check
+        let coverVisible = false;
+        if (coverStory) {
+          const cTitle = removeVN(coverStory.getAttribute('data-title'));
+          const cAuthor = removeVN(coverStory.getAttribute('data-author'));
+          const cSummary = removeVN(coverStory.getAttribute('data-summary'));
+          const cCategory = coverStory.getAttribute('data-category');
+
+          const matchCat = (currentCategory === 'all' || currentCategory === 'Tất Cả Bài Viết' || cCategory === currentCategory);
+          const matchQuery = !query || cTitle.includes(query) || cAuthor.includes(query) || cSummary.includes(query);
+
+          if (matchCat && matchQuery) {
+            coverStory.style.display = 'grid';
+            coverVisible = true;
+            visibleCount++;
+          } else {
+            coverStory.style.display = 'none';
+          }
+        }
+
+        // Grid cards check
+        cards.forEach(card => {
+          const title = removeVN(card.getAttribute('data-title'));
+          const author = removeVN(card.getAttribute('data-author'));
+          const summary = removeVN(card.getAttribute('data-summary'));
+          const category = card.getAttribute('data-category');
+
+          const matchCat = (currentCategory === 'all' || currentCategory === 'Tất Cả Bài Viết' || category === currentCategory);
+          const matchQuery = !query || title.includes(query) || author.includes(query) || summary.includes(query);
+
+          if (matchCat && matchQuery) {
+            card.style.display = 'flex';
+            visibleCount++;
+          } else {
+            card.style.display = 'none';
+          }
+        });
+
+        // Update count
+        if (countEl) {
+          const gridVisibleCount = cards.filter(c => c.style.display !== 'none').length;
+          countEl.textContent = 'Hiển thị ' + gridVisibleCount + ' bài viết';
+        }
+
+        // Empty state
+        if (emptyState) {
+          emptyState.style.display = (visibleCount === 0) ? 'block' : 'none';
+        }
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', filterArticles);
+      }
+
+      if (searchClear) {
+        searchClear.addEventListener('click', function() {
+          searchInput.value = '';
+          searchInput.focus();
+          filterArticles();
+        });
+      }
+
+      // Handle Category Pill clicks client-side
+      categoryPills.forEach(pill => {
+        pill.addEventListener('click', function(e) {
+          e.preventDefault();
+          categoryPills.forEach(p => p.classList.remove('active'));
+          this.classList.add('active');
+          currentCategory = this.getAttribute('data-category');
+          
+          // Update URL without page reload
+          const newUrl = currentCategory === 'all' ? '/blog' : ('/blog?category=' + encodeURIComponent(currentCategory));
+          window.history.pushState({ category: currentCategory }, '', newUrl);
+
+          filterArticles();
+        });
+      });
+    });

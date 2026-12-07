@@ -6,14 +6,17 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node index.js",
-    "seed": "node src/services/seedMongo.js",
-    "deploy": "wrangler deploy"
+    "seed": "node src/services/seedMongo.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -24,6 +27,7 @@
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
     "nodemailer": "^10.2.1",
-    "pug": "^3.0.4"
+    "pug": "^3.0.4",
+    "swagger-ui-express": "^5.0.1"
   }
 }

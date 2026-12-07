@@ -1,0 +1,1449 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    //- Admin Sidebar
+    include ../../partials/admin-sidebar
+
+    //- Main Content Area
+    main.admin-content(style="padding: 28px 36px 60px; min-width: 0; background: #F8FAFC;")
+      
+      //- 1. Header & Breadcrumbs
+      .admin-page-header(style="margin-bottom: 26px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Quản lý liên hệ &amp; CSKH
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="mail", style="width: 26px; height: 26px; color: #D97706;")
+            | Hộp Thư Liên Hệ &amp; Chăm Sóc Khách Hàng
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 6px 0 0;")
+            | Tiếp nhận các yêu cầu tư vấn, khiếu nại, phản hồi ý kiến từ khách hàng và trả lời trực tiếp qua Email theo phong cách Atelier sang trọng.
+
+      //- Top Tab Switcher: Hộp Thư Liên Hệ vs Đăng Ký Bản Tin VIP vs Trợ Lý AI Chatbot
+      .admin-card(style="margin-bottom: 24px; padding: 6px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; display: inline-flex; gap: 6px; flex-wrap: wrap;")
+        button#btnMainTabContacts.btn(
+          type="button",
+          onclick="switchMainTab('contacts')",
+          style=(activeTab !== 'subscribers' && activeTab !== 'chatbot' ? "background: #0F172A; color: #FFF; font-weight: 700; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" : "background: transparent; color: #64748B; font-weight: 600; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;")
+        )
+          i(data-lucide="mail", style="width: 16px; height: 16px;")
+          span Hộp Thư Khách Hàng
+          span.badge(style="background: rgba(255,255,255,0.2); color: inherit; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem;")= contacts ? contacts.length : 0
+
+        button#btnMainTabSubscribers.btn(
+          type="button",
+          onclick="switchMainTab('subscribers')",
+          style=(activeTab === 'subscribers' ? "background: #0F172A; color: #FFF; font-weight: 700; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" : "background: transparent; color: #64748B; font-weight: 600; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;")
+        )
+          i(data-lucide="crown", style="width: 16px; height: 16px; color: #D97706;")
+          span Đăng Ký Bản Tin VIP (Newsletter)
+          span.badge(style="background: #FEF3C7; color: #B45309; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;")= subscribers ? subscribers.length : 0
+
+        button#btnMainTabChatbot.btn(
+          type="button",
+          onclick="switchMainTab('chatbot')",
+          style=(activeTab === 'chatbot' ? "background: #0F172A; color: #FFF; font-weight: 700; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" : "background: transparent; color: #64748B; font-weight: 600; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;")
+        )
+          i(data-lucide="bot", style="width: 16px; height: 16px; color: #C5A059;")
+          span Trợ Lý AI Chatbot
+          span#chatbotTabStatusBadge.badge(style=(chatbotConfig && chatbotConfig.enabled ? "background: #ECFDF5; color: #059669; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;" : "background: #FEF2F2; color: #DC2626; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;"))= (chatbotConfig && chatbotConfig.enabled) ? 'Đang bật' : 'Đang tắt'
+
+      #contactsMainContainer(style=((activeTab === "subscribers" || activeTab === "chatbot") ? "display: none;" : "display: block;"))
+        //- 2. Quick Stat KPI Metric Cards
+        .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin-bottom: 26px;")
+          //- Card 1: Tổng số thư
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #64748B;")
+            .kpi-label(style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Tổng Yêu Cầu
+            .kpi-value#statTotalCount(style="font-size: 1.625rem; font-weight: 800; color: #0F172A;")= stats ? stats.total : (contacts ? contacts.length : 0)
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Toàn bộ thư đã tiếp nhận
+
+          //- Card 2: Chờ phản hồi
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #F59E0B;")
+            .kpi-label(style="font-size: 0.8125rem; color: #D97706; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Chờ Phản Hồi
+            .kpi-value#statPendingCount(style="font-size: 1.625rem; font-weight: 800; color: #B45309; display: flex; align-items: center; gap: 8px;")
+              span= stats ? stats.pending : 0
+              i(data-lucide="clock", style="width: 20px; height: 20px; color: #F59E0B;")
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Cần chuyên viên phản hồi
+
+          //- Card 3: Đã phản hồi
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #10B981;")
+            .kpi-label(style="font-size: 0.8125rem; color: #059669; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Đã Phản Hồi
+            .kpi-value#statRepliedCount(style="font-size: 1.625rem; font-weight: 800; color: #065F46; display: flex; align-items: center; gap: 8px;")
+              span= stats ? stats.replied : 0
+              i(data-lucide="check-circle", style="width: 20px; height: 20px; color: #10B981;")
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Đã gửi email phản hồi
+
+          //- Card 4: Đã đóng
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #3B82F6;")
+            .kpi-label(style="font-size: 0.8125rem; color: #2563EB; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Đã Hoàn Tất
+            .kpi-value#statClosedCount(style="font-size: 1.625rem; font-weight: 800; color: #1D4ED8; display: flex; align-items: center; gap: 8px;")
+              span= stats ? stats.closed : 0
+              i(data-lucide="archive", style="width: 20px; height: 20px; color: #3B82F6;")
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Đã xử lý và đóng yêu cầu
+
+        //- 3. Tabs & Filter Toolbar Card
+        .admin-card(style="margin-bottom: 20px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);")
+          .segmented-tabs(style="display: flex; background: #F1F5F9; padding: 3px; border-radius: 8px; gap: 2px;")
+            button.tab-btn.active#tabBtnActiveContacts(type="button", onclick="setContactTab('active')", style="border: none; background: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06);")
+              | Hoạt Động (
+              span#tabActiveContactsCount= contacts ? contacts.length : 0
+              | )
+            button.tab-btn#tabBtnTrashContacts(type="button", onclick="setContactTab('trash')", style="border: none; background: transparent; font-weight: 700; font-size: 0.8125rem; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #DC2626;")
+              i(data-lucide="trash-2", style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px; margin-right: 3px;")
+              span#tabTrashContactsLabel Thùng rác (
+                span#tabTrashContactsCount= trashContacts ? trashContacts.length : 0
+              | )
+
+        //- 4. Search & Filter Bar
+        .admin-card(style="margin-bottom: 26px; padding: 20px 24px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          form(action="/admin/contacts", method="GET", style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center;")
+            //- Search input
+            .search-box(style="flex: 1; min-width: 260px; position: relative;")
+              i(data-lucide="search", style="width: 17px; height: 17px; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94A3B8;")
+              input.form-control(
+                type="text",
+                name="search",
+                placeholder="Tìm theo tên khách, email, SĐT hoặc nội dung thắc mắc...",
+                value=(query.search || ''),
+                style="padding-left: 40px; border-radius: 8px; width: 100%; height: 42px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;"
+              )
+
+            //- Filter by Status
+            select.form-control(name="status", style="width: auto; min-width: 170px; height: 42px; border-radius: 8px; border: 1.5px solid #CBD5E1; font-size: 0.875rem; font-weight: 600;", onchange="this.form.submit()")
+              option(value="all", selected=(!query.status || query.status === 'all')) 📑 Tất cả trạng thái
+              option(value="pending", selected=(query.status === 'pending')) ⏳ Chờ phản hồi
+              option(value="replied", selected=(query.status === 'replied'))  Đã phản hồi
+              option(value="closed", selected=(query.status === 'closed')) 📁 Đã đóng hoàn tất
+
+            button.btn.btn-primary(type="submit", style="border-radius: 8px; padding: 10px 22px; height: 42px; display: inline-flex; align-items: center; gap: 7px; font-weight: 700; background: #0F172A; color: #FFF; border: none; cursor: pointer;")
+              i(data-lucide="filter", style="width: 16px; height: 16px; color: var(--accent-gold);")
+              | Lọc
+
+            if query.search || (query.status && query.status !== 'all')
+              a.btn.btn-outline(href="/admin/contacts", style="border-radius: 8px; padding: 10px 16px; height: 42px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); border: 1.5px solid #CBD5E1; text-decoration: none; font-weight: 600;")
+                | Bỏ lọc
+
+        //- 5. Table Container
+        .admin-card(style="padding: 0; overflow: hidden; border-radius: 12px; background: #FFF; border: 1px solid var(--border-subtle); box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          
+          //- Trash Mode Warning Banner
+          #trashBanner(style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 18px; margin: 16px 18px 10px; border-radius: 8px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;")
+            div(style="display: flex; align-items: center; gap: 8px; color: #991B1B; font-size: 0.85rem;")
+              i(data-lucide="info", style="width: 18px; height: 18px; flex-shrink: 0; color: #DC2626;")
+              div
+                strong Thùng Rác &amp; Đã Xóa Gần Đây: 
+                span Các yêu cầu tại đây được lưu trữ an toàn. Bạn có thể <strong>Khôi Phục</strong> lại danh sách hoặc <strong>Xóa Vĩnh Viễn</strong> hoàn toàn khỏi cơ sở dữ liệu MongoDB Atlas.
+            div(style="display: flex; gap: 8px;")
+              button.btn.btn-sm(type="button", onclick="emptyTrashContactsConfirm()", style="background: #DC2626; color: #FFF; font-weight: 700; font-size: 0.78rem; padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;")
+                i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                | Dọn Sạch Thùng Rác
+
+          .table-responsive(style="overflow-x: auto;")
+            table.admin-table(style="width: 100%; border-collapse: collapse; font-size: 0.875rem;")
+              thead(style="background: #F8FAFC; border-bottom: 1.5px solid #E2E8F0; text-align: left;")
+                tr
+                  th(style="padding: 16px 20px; width: 240px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Khách Hàng
+                  th(style="padding: 16px 20px; width: 210px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Chủ Đề &amp; Mã
+                  th(style="padding: 16px 20px; min-width: 260px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Nội Dung Yêu Cầu
+                  th(style="padding: 16px 20px; min-width: 260px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Phản Hồi Từ Quản Trị
+                  th(style="padding: 16px 20px; width: 140px; text-align: center; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Trạng Thái
+                  th(style="padding: 16px 20px; width: 150px; text-align: right; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Hành Động
+              tbody
+                //- Render Active Contacts
+                if contacts && contacts.length
+                  each c in contacts
+                    - const initials = (c.name || 'KH').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+                    tr.contact-row(id=`con-row-${c.id}`, data-id=c.id, data-is-deleted="false", data-status=c.status, style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease;")
+                      //- 1. Customer Info
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        .user-cell(style="display: flex; gap: 12px; align-items: flex-start;")
+                          .avatar-circle(style="width: 38px; height: 38px; border-radius: 50%; background: #0F172A; color: #F8FAFC; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8125rem; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1);")= initials
+                          div(style="overflow: hidden;")
+                            div(style="font-weight: 700; color: #0F172A; font-size: 0.875rem;")= c.name
+                            div(style="font-size: 0.75rem; color: #2563EB; margin-top: 3px; display: flex; align-items: center; gap: 4px;")
+                              i(data-lucide="mail", style="width: 12px; height: 12px;")
+                              a(href=`mailto:${c.email}`, style="color: #2563EB; text-decoration: none;")= c.email
+                            if c.phone
+                              div(style="font-size: 0.75rem; color: #475569; margin-top: 2px; display: flex; align-items: center; gap: 4px;")
+                                i(data-lucide="phone", style="width: 12px; height: 12px;")
+                                a(href=`tel:${c.phone}`, style="color: #475569; text-decoration: none;")= c.phone
+                            div(style="font-size: 0.7rem; color: #94A3B8; margin-top: 4px;")
+                              = new Date(c.createdAt).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+
+                      //- 2. Topic & ID
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        - let topicBg = '#EFF6FF', topicColor = '#1D4ED8', topicBorder = '#BFDBFE'
+                        - if (c.topic === 'warranty') { topicBg = '#FEF3C7'; topicColor = '#B45309'; topicBorder = '#FDE68A'; }
+                        - else if (c.topic === 'cooperation') { topicBg = '#F5F3FF'; topicColor = '#6D28D9'; topicBorder = '#DDD6FE'; }
+                        - else if (c.topic === 'feedback') { topicBg = '#ECFDF5'; topicColor = '#047857'; topicBorder = '#A7F3D0'; }
+                        span.badge(style=`background: ${topicBg}; color: ${topicColor}; border: 1px solid ${topicBorder}; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block; margin-bottom: 6px;`)
+                          = c.topicLabel || c.topic || 'Yêu cầu tư vấn'
+                        div(style="font-family: monospace; font-size: 0.7rem; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px; display: inline-block;")
+                          = `MÃ: ${c.id}`
+
+                      //- 3. Customer Message
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        .message-box(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; color: #1E293B; line-height: 1.55;")
+                          div(style="white-space: pre-wrap; word-break: break-word;")= c.message
+
+                      //- 4. Admin Reply
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        if c.adminReply && c.adminReply.replyContent
+                          .reply-box(id=`reply-box-${c.id}`, style="background: #F0FDF4; border-left: 3px solid #10B981; border: 1px solid #DCFCE7; border-left-width: 3px; border-radius: 0 8px 8px 0; padding: 10px 14px;")
+                            div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; flex-wrap: wrap; gap: 4px;")
+                              span(style="font-size: 0.75rem; font-weight: 800; color: #047857; display: flex; align-items: center; gap: 4px;")
+                                i(data-lucide="corner-down-right", style="width: 12px; height: 12px;")
+                                = c.adminReply.repliedBy || 'Quản Trị Viên'
+                              if c.adminReply.repliedAt
+                                span(style="font-size: 0.7rem; color: #94A3B8;")
+                                  = new Date(c.adminReply.repliedAt).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+                            div(style="font-size: 0.825rem; color: #14532D; line-height: 1.5; white-space: pre-wrap;")= c.adminReply.replyContent
+                            if c.adminReply.emailSent
+                              div(style="margin-top: 6px;")
+                                span(style="display: inline-flex; align-items: center; gap: 3px; font-size: 0.6875rem; font-weight: 700; color: #047857; background: #DCFCE7; padding: 2px 6px; border-radius: 4px;")
+                                  i(data-lucide="check", style="width: 11px; height: 11px;")
+                                  | Đã gửi tới email khách
+                        else
+                          div(id=`reply-box-${c.id}`, style="margin-top: 4px;")
+                            button.btn.btn-sm(
+                              type="button",
+                              onclick=`openReplyModal(${JSON.stringify({ id: c.id, name: c.name, email: c.email, phone: c.phone, topicLabel: c.topicLabel || c.topic, message: c.message, replyContent: '' })})`,
+                              style="padding: 6px 14px; font-size: 0.78rem; border-radius: 6px; background: #EFF6FF; color: #2563EB; border: 1.5px solid #BFDBFE; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"
+                            )
+                              i(data-lucide="send", style="width: 13px; height: 13px;")
+                              | Trả lời khách &amp; Gửi Email
+
+                      //- 5. Status
+                      td(style="padding: 16px 20px; vertical-align: top; text-align: center;")
+                        if c.status === 'pending'
+                          span.badge(id=`badge-status-${c.id}`, style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block;")
+                            | ⏳ Chờ phản hồi
+                        else if c.status === 'replied'
+                          span.badge(id=`badge-status-${c.id}`, style="background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block;")
+                            |  Đã phản hồi
+                        else
+                          span.badge(id=`badge-status-${c.id}`, style="background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block;")
+                            | 📁 Đã đóng
+
+                      //- 6. Actions
+                      td(style="padding: 16px 20px; vertical-align: top; text-align: right;")
+                        .action-group(style="display: flex; gap: 8px; justify-content: flex-end;")
+                          //- Reply Button
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`openReplyModal(${JSON.stringify({ id: c.id, name: c.name, email: c.email, phone: c.phone, topicLabel: c.topicLabel || c.topic, message: c.message, replyContent: c.adminReply ? c.adminReply.replyContent : '' })})`,
+                            title="Soạn phản hồi hoặc gửi lại Email cho khách",
+                            style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #2563EB; cursor: pointer;"
+                          )
+                            i(data-lucide="mail-plus", style="width: 15px; height: 15px;")
+
+                          //- Toggle Status (Close / Reopen)
+                          if c.status === 'closed'
+                            button.btn.btn-sm(
+                              type="button",
+                              onclick=`updateContactStatus('${c.id}', 'pending')`,
+                              title="Mở lại yêu cầu",
+                              style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #F8FAFC; border: 1.5px solid #CBD5E1; color: #475569; cursor: pointer;"
+                            )
+                              i(data-lucide="rotate-ccw", style="width: 15px; height: 15px;")
+                          else
+                            button.btn.btn-sm(
+                              type="button",
+                              onclick=`updateContactStatus('${c.id}', 'closed')`,
+                              title="Đánh dấu đã đóng / hoàn tất",
+                              style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #F8FAFC; border: 1.5px solid #CBD5E1; color: #475569; cursor: pointer;"
+                            )
+                              i(data-lucide="check", style="width: 15px; height: 15px;")
+
+                          //- Delete Button
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`deleteContact('${c.id}')`,
+                            title="Chuyển vào Thùng Rác",
+                            style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #FEF2F2; border: 1.5px solid #FECACA; color: #DC2626; cursor: pointer;"
+                          )
+                            i(data-lucide="trash-2", style="width: 15px; height: 15px;")
+
+                //- Render Trash Contacts (Hidden initially if active tab)
+                if trashContacts && trashContacts.length
+                  each c in trashContacts
+                    - const initials = (c.name || 'KH').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+                    tr.contact-row.trash-row(id=`con-row-${c.id}`, data-id=c.id, data-is-deleted="true", data-status=c.status, style="display: none; background: #FFF5F5; border-bottom: 1px solid #FECACA;")
+                      //- 1. Customer Info
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        .user-cell(style="display: flex; gap: 12px; align-items: flex-start;")
+                          .avatar-circle(style="width: 38px; height: 38px; border-radius: 50%; background: #94A3B8; color: #FFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8125rem; flex-shrink: 0;")= initials
+                          div(style="overflow: hidden;")
+                            div(style="font-weight: 700; color: #94A3B8; font-size: 0.875rem; text-decoration: line-through;")= c.name
+                            div(style="font-size: 0.75rem; color: #94A3B8; margin-top: 3px; text-decoration: line-through;")= c.email
+                            if c.phone
+                              div(style="font-size: 0.75rem; color: #94A3B8; margin-top: 2px; text-decoration: line-through;")= c.phone
+
+                      //- 2. Topic & ID
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        span.badge(style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block; margin-bottom: 6px;")
+                          = c.topicLabel || c.topic || 'Yêu cầu tư vấn'
+                        div(style="font-family: monospace; font-size: 0.7rem; color: #94A3B8; background: #F1F5F9; padding: 2px 6px; border-radius: 4px; display: inline-block;")
+                          = `MÃ: ${c.id}`
+
+                      //- 3. Customer Message
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        .message-box(style="background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; color: #94A3B8; line-height: 1.55; text-decoration: line-through;")
+                          div(style="white-space: pre-wrap; word-break: break-word;")= c.message
+
+                      //- 4. Admin Reply
+                      td(style="padding: 16px 20px; vertical-align: top;")
+                        if c.adminReply && c.adminReply.replyContent
+                          .reply-box(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; color: #94A3B8; text-decoration: line-through;")
+                            = c.adminReply.replyContent
+                        else
+                          span(style="font-size: 0.75rem; color: #94A3B8;") Chưa có phản hồi
+
+                      //- 5. Status
+                      td(style="padding: 16px 20px; vertical-align: top; text-align: center;")
+                        span.badge(style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 5px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;")
+                          i(data-lucide="trash-2", style="width: 11px; height: 11px;")
+                          | Trong Thùng Rác
+
+                      //- 6. Actions
+                      td(style="padding: 16px 20px; vertical-align: top; text-align: right;")
+                        .action-group(style="display: flex; gap: 6px; justify-content: flex-end;")
+                          button.btn.btn-sm(
+                            type="button",
+                            title="Khôi phục lại yêu cầu liên hệ",
+                            onclick=`restoreContact('${c.id}')`,
+                            style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;"
+                          )
+                            i(data-lucide="rotate-ccw", style="width: 13px; height: 13px;")
+                            | Khôi phục
+                          button.btn.btn-sm(
+                            type="button",
+                            title="Xóa vĩnh viễn khỏi MongoDB Atlas",
+                            onclick=`permanentDeleteContact('${c.id}')`,
+                            style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;"
+                          )
+                            i(data-lucide="trash-2", style="width: 13px; height: 13px;")
+                            | Xóa vĩnh viễn
+
+                //- Empty State
+                tr#emptyContactsRow(style=(contacts && contacts.length ? "display: none;" : ""))
+                  td(colspan="6", style="padding: 60px 20px; text-align: center;")
+                    div(style="max-width: 380px; margin: 0 auto;")
+                      i(data-lucide="inbox", style="width: 48px; height: 48px; color: #CBD5E1; margin-bottom: 12px;")
+                      h3(style="font-size: 1.1rem; font-weight: 700; color: #0F172A; margin: 0 0 6px;") Không Có Thư Liên Hệ Nào
+                      p(style="font-size: 0.85rem; color: #64748B; margin: 0;") Hộp thư hiện tại đang trống hoặc không có thư nào phù hợp với bộ lọc hiện tại.
+
+      //- ========================================================
+      //- SUB-SECTION: NEWSLETTER & VIP SUBSCRIBERS
+      //- ========================================================
+      #subscribersMainContainer(style=(activeTab === "subscribers" ? "display: block;" : "display: none;"))
+        //- Subscriber KPI Metric Cards
+        .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin-bottom: 26px;")
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #D97706;")
+            .kpi-label(style="font-size: 0.8125rem; color: #D97706; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Tổng Email VIP
+            .kpi-value#subStatTotal(style="font-size: 1.625rem; font-weight: 800; color: #0F172A;")= subscriberStats ? subscriberStats.total : (subscribers ? subscribers.length : 0)
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Khách đã để lại email nhận ưu đãi
+
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #3B82F6;")
+            .kpi-label(style="font-size: 0.8125rem; color: #2563EB; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Tạp Chí Blog
+            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #1D4ED8;")= subscriberStats ? subscriberStats.blogCount : 0
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ trang cẩm nang &amp; bài viết
+
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #10B981;")
+            .kpi-label(style="font-size: 0.8125rem; color: #059669; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Trang Chủ &amp; Footer
+            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #065F46;")= subscriberStats ? (subscriberStats.homeCount + subscriberStats.footerCount) : 0
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ Banner VIP &amp; Chân trang
+
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #8B5CF6;")
+            .kpi-label(style="font-size: 0.8125rem; color: #7C3AED; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Voucher Kích Cầu
+            .kpi-value(style="font-size: 1.4rem; font-weight: 800; color: #5B21B6;") ATELIER100
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Trị giá giảm 100.000đ cho đơn từ 399K
+
+        //- Subscribers Search & Action Toolbar
+        .admin-card(style="margin-bottom: 24px; padding: 18px 22px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(0,0,0,0.03); display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;")
+          .search-box(style="flex: 1; min-width: 260px; position: relative;")
+            i(data-lucide="search", style="width: 17px; height: 17px; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94A3B8;")
+            input#subscriberSearchInput.form-control(
+              type="text",
+              placeholder="Tìm kiếm theo địa chỉ email hoặc nguồn đăng ký...",
+              oninput="filterSubscriberRows()",
+              style="padding-left: 40px; border-radius: 8px; width: 100%; height: 40px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;"
+            )
+
+          div(style="display: flex; gap: 10px; align-items: center;")
+            button.btn.btn-sm(
+              type="button",
+              onclick="copyAllSubscriberEmails()",
+              style="background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.8125rem; padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;"
+            )
+              i(data-lucide="copy", style="width: 15px; height: 15px; color: var(--accent-gold);")
+              | Sao Chép Tất Cả Email
+
+            a.btn.btn-sm(
+              href="/api/newsletter/export",
+              target="_blank",
+              style="background: #F8FAFC; color: #334155; border: 1.5px solid #CBD5E1; font-weight: 700; font-size: 0.8125rem; padding: 9px 18px; border-radius: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s;"
+            )
+              i(data-lucide="download", style="width: 15px; height: 15px;")
+              | Xuất File CSV
+
+        //- Subscribers Table
+        .admin-card(style="padding: 0; overflow: hidden; border-radius: 12px; background: #FFF; border: 1px solid var(--border-subtle); box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          .table-responsive(style="overflow-x: auto;")
+            table.admin-table(style="width: 100%; border-collapse: collapse; font-size: 0.875rem;")
+              thead(style="background: #F8FAFC; border-bottom: 1.5px solid #E2E8F0; text-align: left;")
+                tr
+                  th(style="padding: 16px 20px; width: 60px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; text-align: center;") STT
+                  th(style="padding: 16px 20px; min-width: 250px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Email Đăng Ký
+                  th(style="padding: 16px 20px; width: 200px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Nguồn Đăng Ký
+                  th(style="padding: 16px 20px; width: 170px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Mã Ưu Đãi
+                  th(style="padding: 16px 20px; width: 180px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569;") Ngày Đăng Ký
+                  th(style="padding: 16px 20px; width: 140px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; text-align: center;") Trạng Thái
+                  th(style="padding: 16px 20px; width: 180px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; text-align: center;") Thao Tác
+              tbody#subscriberTableBody
+                if subscribers && subscribers.length
+                  each sub, idx in subscribers
+                    tr.subscriber-row(
+                      id=`sub-row-${sub.id}`,
+                      data-email=sub.email.toLowerCase(),
+                      data-source=(sub.source || "").toLowerCase(),
+                      style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease;"
+                    )
+                      td(style="padding: 16px 20px; text-align: center; color: #94A3B8; font-weight: 600;")= idx + 1
+                      td(style="padding: 16px 20px;")
+                        .sub-email-wrap(style="display: flex; align-items: center; gap: 10px;")
+                          .sub-avatar(style="width: 32px; height: 32px; border-radius: 50%; background: #EFF6FF; color: #2563EB; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0;")
+                            i(data-lucide="mail", style="width: 15px; height: 15px;")
+                          div
+                            strong(style="color: #0F172A; font-size: 0.9rem;")= sub.email
+                            button(
+                              type="button",
+                              onclick=`navigator.clipboard.writeText("${sub.email}"); showToast("Đã sao chép email: ${sub.email}", "success");`,
+                              title="Sao chép email này",
+                              style="border: none; background: transparent; color: #94A3B8; cursor: pointer; margin-left: 6px; padding: 2px;"
+                            )
+                              i(data-lucide="copy", style="width: 12px; height: 12px; vertical-align: -1px;")
+                      td(style="padding: 16px 20px;")
+                        span.badge(style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 6px; font-weight: 600; font-size: 0.78rem; background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0;")
+                          i(data-lucide="compass", style="width: 12px; height: 12px; color: #64748B;")
+                          = sub.source || "Website"
+                      td(style="padding: 16px 20px;")
+                        span.badge(style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A;")
+                          i(data-lucide="tag", style="width: 12px; height: 12px;")
+                          = sub.voucherCode || "ATELIER100"
+                      td(style="padding: 16px 20px; color: #64748B; font-size: 0.8125rem;")
+                        div(style="font-weight: 600; color: #334155;")= new Date(sub.createdAt).toLocaleDateString("vi-VN")
+                        div(style="font-size: 0.75rem; color: #94A3B8;")= new Date(sub.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+                      td(style="padding: 16px 20px; text-align: center;")
+                        span.badge(
+                          id=`sub-status-${sub.id}`,
+                          onclick=`toggleSubscriberStatusRow("${sub.id}")`,
+                          title="Bấm để đổi trạng thái Đang theo dõi / Tạm dừng",
+                          style=(sub.status === 'active' ? "display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; cursor: pointer;" : "display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; cursor: pointer;")
+                        )
+                          i(data-lucide=(sub.status === 'active' ? "check" : "pause"), style="width: 11px; height: 11px;")
+                          span= (sub.status === 'active' ? "Đang Theo Dõi" : "Tạm Dừng / Hủy")
+
+                      td(style="padding: 16px 20px; text-align: center;")
+                        .sub-actions-wrap(style="display: flex; gap: 6px; justify-content: center; align-items: center;")
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`resendVoucherRow("${sub.id}", "${sub.email}")`,
+                            title="Gửi lại Email Voucher 100K cho khách",
+                            style="background: #FFFBEB; color: #D97706; border: 1.5px solid #FDE68A; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+                          )
+                            i(data-lucide="send", style="width: 14px; height: 14px;")
+                          
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`openSubscriberEmailModal("${sub.id}", "${sub.email}")`,
+                            title="Soạn gửi email riêng cho khách hàng này",
+                            style="background: #EFF6FF; color: #2563EB; border: 1.5px solid #BFDBFE; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+                          )
+                            i(data-lucide="message-square", style="width: 14px; height: 14px;")
+
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`deleteSubscriberRow("${sub.id}", "${sub.email}")`,
+                            title="Xóa email này khỏi danh sách",
+                            style="background: #FEF2F2; color: #DC2626; border: 1.5px solid #FECACA; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+                          )
+                            i(data-lucide="trash-2", style="width: 14px; height: 14px;")
+                else
+                  tr#emptySubscriberRow
+                    td(colspan="7", style="padding: 60px 20px; text-align: center; color: #94A3B8;")
+                      i(data-lucide="mail-open", style="width: 48px; height: 48px; margin: 0 auto 12px; color: #CBD5E1;")
+                      h4(style="font-weight: 700; color: #475569; margin-bottom: 6px;") Chưa có email nào đăng ký nhận bản tin
+                      p(style="font-size: 0.875rem; margin: 0;") Khi khách hàng nhập email tại Tạp chí, Trang chủ hoặc Footer, danh sách sẽ hiển thị tại đây.
+
+      //- ========================================================
+      //- SUB-SECTION: AI CHATBOT MANAGEMENT
+      //- ========================================================
+      - const _canEditChatbot = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager')
+      - const _isSuperAdmin = currentUser && currentUser.role === 'admin'
+      - const _cbStats = chatbotStats || {}
+      - const _cbConfig = chatbotConfig || {}
+      #chatbotMainContainer(style=(activeTab === "chatbot" ? "display: block;" : "display: none;"))
+        //- 4 KPI Cards
+        .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin-bottom: 24px;")
+          .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+            .kpi-label(style="font-size: 0.76rem; color: #64748B; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Trạng Thái Widget
+            .kpi-value#cbKpiEnabled(style=(_cbConfig.enabled ? "font-size: 1.35rem; font-weight: 800; color: #059669;" : "font-size: 1.35rem; font-weight: 800; color: #DC2626;"))
+              = _cbConfig.enabled ? 'Đang hoạt động' : 'Đang tạm tắt'
+            .kpi-sub(style="font-size: 0.75rem; color: #64748B; margin-top: 4px;") Hiển thị ngoài cửa hàng (Storefront)
+
+          .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+            .kpi-label(style="font-size: 0.76rem; color: #64748B; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Động Cơ AI (Gemini)
+            .kpi-value#cbKpiEngine(style="font-size: 1.2rem; font-weight: 800; color: #0F172A;")
+              = _cbStats.hasGeminiKey ? (_cbStats.activeModel || 'gemini-4-hydrogen') : 'Local Fallback'
+            .kpi-sub#cbKpiEngineSub(style="font-size: 0.75rem; color: #64748B; margin-top: 4px;")
+              = _cbStats.hasGeminiKey ? 'Đã kết nối GEMINI_API_KEY (@google/genai)' : 'Chưa điền GEMINI_API_KEY trong .env (đang chạy dự phòng)'
+
+          .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+            .kpi-label(style="font-size: 0.76rem; color: #64748B; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Lượt Tư Vấn Ghi Nhận
+            .kpi-value#cbKpiTotal(style="font-size: 1.35rem; font-weight: 800; color: #0F172A;")= `${_cbStats.totalChats || 0} lượt`
+            .kpi-sub#cbKpiSplit(style="font-size: 0.75rem; color: #64748B; margin-top: 4px;")
+              = `Hôm nay: ${_cbStats.todayChats || 0} • ${_cbStats.authenticatedChats || 0} tài khoản • ${_cbStats.guestChats || 0} khách vãng lai`
+
+          .kpi-card(style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+            .kpi-label(style="font-size: 0.76rem; color: #64748B; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Bảo Mật &amp; Tốc Độ
+            .kpi-value#cbKpiLatency(style="font-size: 1.35rem; font-weight: 800; color: #B45309;")= `${_cbStats.avgLatencyMs || 0} ms`
+            .kpi-sub(style="font-size: 0.75rem; color: #059669; font-weight: 600; margin-top: 4px;") Cô lập nghiêm ngặt từng tài khoản (store: false)
+
+        if !_cbStats.hasGeminiKey
+          .admin-card(style="margin-bottom: 24px; padding: 16px 20px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; display: flex; align-items: flex-start; gap: 12px;")
+            i(data-lucide="key-round", style="width: 20px; height: 20px; color: #D97706; flex-shrink: 0; margin-top: 2px;")
+            div(style="font-size: 0.84rem; color: #78350F; line-height: 1.55;")
+              strong Chế độ dự phòng cục bộ đang hoạt động:
+              |  Chatbot vẫn trả lời tìm sản phẩm, voucher, chính sách và tra đơn riêng của từng tài khoản ngay lập tức. Khi bạn muốn bật suy luận tự nhiên bằng Google Gemini, chỉ cần thêm 
+              code(style="background: #FEF3C7; padding: 1px 6px; border-radius: 4px; color: #92400E;") GEMINI_API_KEY=...
+              |  vào file 
+              code(style="background: #FEF3C7; padding: 1px 6px; border-radius: 4px; color: #92400E;") .env
+              |  và khởi động lại server.
+
+        //- Chatbot Config Card
+        .admin-card(style="margin-bottom: 24px; padding: 24px; background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          div(style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #F1F5F9;")
+            div
+              h3(style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+                i(data-lucide="sliders-horizontal", style="width: 18px; height: 18px; color: #C5A059;")
+                | Cấu Hình &amp; Kiến Thức Tư Vấn Của Trợ Lý AI
+              p(style="margin: 4px 0 0; font-size: 0.8125rem; color: #64748B;") Điều chỉnh trạng thái hiển thị, quyền tra cứu đơn cá nhân và chính sách cửa hàng để AI trả lời chuẩn xác.
+            if !_canEditChatbot
+              span.badge(style="background: #F1F5F9; color: #475569; padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;") Chế độ chỉ xem (Support)
+
+          form#chatbotConfigForm(onsubmit="saveChatbotConfig(event)")
+            div(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px;")
+              label(style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; cursor: pointer;")
+                input#cbEnabledInput(type="checkbox", checked=Boolean(_cbConfig.enabled), disabled=!_canEditChatbot, style="width: 18px; height: 18px; margin-top: 2px; accent-color: #0F172A; cursor: pointer;")
+                span
+                  strong(style="display: block; font-size: 0.875rem; color: #0F172A;") Bật Chatbot ngoài cửa hàng
+                  span(style="display: block; font-size: 0.76rem; color: #64748B; margin-top: 2px;") Hiển thị nút Trợ lý AI ở góc dưới phải các trang mua sắm (tự ẩn trong trang Admin).
+
+              label(style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; cursor: pointer;")
+                input#cbPersonalLookupInput(type="checkbox", checked=Boolean(_cbConfig.allowPersonalOrderLookup), disabled=!_canEditChatbot, style="width: 18px; height: 18px; margin-top: 2px; accent-color: #0F172A; cursor: pointer;")
+                span
+                  strong(style="display: block; font-size: 0.875rem; color: #0F172A;") Cho phép tra cứu đơn &amp; giỏ riêng
+                  span(style="display: block; font-size: 0.76rem; color: #64748B; margin-top: 2px;") Chỉ đọc đơn &amp; giỏ hàng của chính tài khoản đã xác thực JWT; khách vãng lai không thấy bất kỳ đơn nào.
+
+            div(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px;")
+              div
+                label(for="cbBotNameInput", style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Tên hiển thị Trợ lý
+                input#cbBotNameInput.form-control(type="text", maxlength="60", value=(_cbConfig.botName || 'ATELIER Concierge'), disabled=!_canEditChatbot, style="width: 100%; height: 40px; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 0.875rem;")
+
+              div
+                label(for="cbWelcomeInput", style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Câu chào mở đầu
+                input#cbWelcomeInput.form-control(type="text", maxlength="500", value=(_cbConfig.welcomeMessage || ''), disabled=!_canEditChatbot, style="width: 100%; height: 40px; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 8px 12px; font-size: 0.875rem;")
+
+            div(style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 18px;")
+              div
+                label(for="cbKnowledgeInput", style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Kiến thức &amp; Chính sách cửa hàng (AI bám sát khi trả lời)
+                textarea#cbKnowledgeInput.form-control(rows="6", maxlength="4000", disabled=!_canEditChatbot, style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; font-size: 0.84rem; line-height: 1.55;")= _cbConfig.storeKnowledge || ''
+
+              div
+                label(for="cbPromptsInput", style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Gợi ý câu hỏi nhanh (mỗi dòng 1 gợi ý, tối đa 6)
+                textarea#cbPromptsInput.form-control(rows="6", disabled=!_canEditChatbot, style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; font-size: 0.84rem; line-height: 1.55;")= Array.isArray(_cbConfig.quickPrompts) ? _cbConfig.quickPrompts.join('\n') : ''
+
+            if _canEditChatbot
+              div(style="display: flex; justify-content: flex-end; gap: 10px;")
+                button#btnSaveChatbotConfig.btn(type="submit", style="background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.85rem; padding: 10px 22px; border-radius: 8px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;")
+                  i(data-lucide="save", style="width: 15px; height: 15px; color: #C5A059;")
+                  span Lưu Cấu Hình AI
+
+        //- Chatbot Audit Logs Table
+        .admin-card(style="padding: 0; overflow: hidden; border-radius: 12px; background: #FFF; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+          div(style="padding: 18px 22px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;")
+            div
+              h3(style="margin: 0; font-size: 1rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;")
+                i(data-lucide="history", style="width: 17px; height: 17px; color: #2563EB;")
+                | Nhật Ký Hội Thoại Gần Đây (Đã Che SĐT &amp; Email)
+              p(style="margin: 3px 0 0; font-size: 0.78rem; color: #64748B;") Chỉ lưu tóm tắt câu hỏi đã ẩn thông tin nhạy cảm để quản trị viên theo dõi chất lượng tư vấn.
+            div(style="display: flex; gap: 8px; align-items: center;")
+              button.btn.btn-sm(type="button", onclick="refreshChatbotOverview()", style="background: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; font-weight: 700; font-size: 0.8rem; padding: 7px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+                i(data-lucide="refresh-cw", style="width: 14px; height: 14px;")
+                | Làm mới
+              if _isSuperAdmin
+                button.btn.btn-sm(type="button", onclick="clearChatbotLogs()", style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; font-weight: 700; font-size: 0.8rem; padding: 7px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+                  i(data-lucide="trash-2", style="width: 14px; height: 14px;")
+                  | Xóa nhật ký
+
+          .table-responsive(style="overflow-x: auto;")
+            table.admin-table(style="width: 100%; border-collapse: collapse; font-size: 0.85rem;")
+              thead(style="background: #F8FAFC; border-bottom: 1.5px solid #E2E8F0; text-align: left;")
+                tr
+                  th(style="padding: 13px 18px; width: 155px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Thời Gian
+                  th(style="padding: 13px 18px; width: 175px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Phiên Khách Hàng
+                  th(style="padding: 13px 18px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Câu Hỏi &amp; Tóm Tắt Trả Lời
+                  th(style="padding: 13px 18px; width: 145px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Nguồn AI
+                  th(style="padding: 13px 18px; width: 110px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; text-align: right;") Tốc Độ
+              tbody#chatbotLogsTableBody
+                if chatbotLogs && chatbotLogs.length
+                  each log in chatbotLogs
+                    - const _dtObj = log.createdAt ? new Date(log.createdAt) : null
+                    - const _dtStr = (_dtObj && !Number.isNaN(_dtObj.getTime())) ? `${_dtObj.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })} ${_dtObj.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' })}` : ''
+                    tr(style="border-bottom: 1px solid #F1F5F9;")
+                      td(style="padding: 13px 18px; color: #64748B; font-size: 0.78rem; white-space: nowrap;")
+                        = _dtStr
+                      td(style="padding: 13px 18px;")
+                        if log.isAuthenticated
+                          span.badge(style="display: inline-flex; align-items: center; gap: 4px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; margin-bottom: 4px;") Tài khoản
+                          div(style="font-weight: 700; color: #0F172A; font-size: 0.8125rem;")= log.userName
+                        else
+                          span.badge(style="display: inline-flex; align-items: center; gap: 4px; background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;") Khách vãng lai
+                      td(style="padding: 13px 18px;")
+                        div(style="font-weight: 700; color: #0F172A; margin-bottom: 4px;")= log.question
+                        div(style="font-size: 0.78rem; color: #64748B; line-height: 1.5; white-space: pre-wrap; word-break: break-word;")= log.replyPreview
+                      td(style="padding: 13px 18px;")
+                        if log.source === 'gemini'
+                          span.badge(style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;") Gemini AI
+                        else
+                          span.badge(style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;") Local Fallback
+                        div(style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.69rem; color: #475569; margin-top: 4px;")= log.model || 'local-fallback'
+                        div(style="font-size: 0.7rem; color: #94A3B8; margin-top: 2px;")= `${log.recommendedCount || 0} SP gợi ý`
+                      td(style="padding: 13px 18px; text-align: right; color: #334155; font-weight: 700;")= `${log.latencyMs || 0} ms`
+                else
+                  tr
+                    td(colspan="5", style="padding: 46px 20px; text-align: center; color: #94A3B8;")
+                      | Chưa có lượt hội thoại nào được ghi nhận.
+
+      //- Modal: Soạn Email Riêng Cho Hội Viên VIP
+      #subscriberCustomEmailModal(style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 20px;")
+        .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 620px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; display: flex; flex-direction: column; max-height: 90vh;")
+          .modal-header(style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #0F172A; color: #FFF;")
+            div(style="display: flex; align-items: center; gap: 10px;")
+              .icon-wrap(style="width: 36px; height: 36px; border-radius: 8px; background: rgba(217, 119, 6, 0.2); display: flex; align-items: center; justify-content: center;")
+                i(data-lucide="mail", style="width: 20px; height: 20px; color: #D97706;")
+              div
+                h3(style="margin: 0; font-size: 1.125rem; font-weight: 800; color: #FFFFFF;") Gửi Email Trực Tiếp Đến Hội Viên VIP
+                p#subModalRecipient(style="margin: 2px 0 0; font-size: 0.78rem; color: #94A3B8;") Đến: email@example.com
+            button(type="button", onclick="closeSubscriberEmailModal()", style="background: transparent; border: none; color: #94A3B8; cursor: pointer; padding: 4px; border-radius: 6px; display: flex; align-items: center; justify-content: center;")
+              i(data-lucide="x", style="width: 20px; height: 20px;")
+          
+          .modal-body(style="padding: 24px; overflow-y: auto; flex: 1;")
+            input#subModalId(type="hidden")
+            .form-group(style="margin-bottom: 16px;")
+              label(style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Tiêu Đề Email: *
+              input#subModalSubject.form-control(type="text", placeholder="Ví dụ: [Atelier] Món quà tri ân đặc quyền dành riêng cho bạn...", style="width: 100%; border-radius: 8px; height: 40px; border: 1.5px solid #CBD5E1; padding: 8px 14px; font-size: 0.875rem;")
+            
+            .form-group(style="margin-bottom: 16px;")
+              label(style="display: block; font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Nội Dung Thư: *
+              textarea#subModalContent.form-control(rows="6", placeholder="Nhập nội dung thư gửi khách hàng...", style="width: 100%; border-radius: 8px; border: 1.5px solid #CBD5E1; padding: 12px 14px; font-size: 0.875rem; line-height: 1.6;")
+          
+          .modal-actions(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding: 18px 24px; background: #F8FAFC;")
+            button.btn.btn-outline(type="button", onclick="closeSubscriberEmailModal()", style="padding: 10px 18px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFF; color: #475569; font-weight: 700; cursor: pointer;") Hủy Bỏ
+            button.btn.btn-primary#btnSendSubEmail(type="button", onclick="submitSubscriberEmail()", style="padding: 10px 22px; border-radius: 8px; background: #0F172A; color: #FFF; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;")
+              i(data-lucide="send", style="width: 15px; height: 15px; color: var(--accent-gold);")
+              | Gửi Email Ngay
+
+      //- 6. Contact Reply Modal
+      #contactReplyModal(style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 20px;")
+        .modal-card(style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 680px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; display: flex; flex-direction: column; max-height: 90vh;")
+          //- Modal Header
+          .modal-header(style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #0F172A; color: #FFF;")
+            div(style="display: flex; align-items: center; gap: 10px;")
+              .icon-wrap(style="width: 36px; height: 36px; border-radius: 8px; background: rgba(217, 119, 6, 0.2); display: flex; align-items: center; justify-content: center;")
+                i(data-lucide="mail", style="width: 20px; height: 20px; color: #D97706;")
+              div
+                h3(style="margin: 0; font-size: 1.125rem; font-weight: 800; color: #FFFFFF;") Phản Hồi Yêu Cầu Khách Hàng
+                p(style="margin: 2px 0 0; font-size: 0.78rem; color: #94A3B8;") Gửi thư giải đáp trực tiếp đến Email chính thức của khách
+            button(type="button", onclick="closeReplyModal()", style="background: transparent; border: none; color: #94A3B8; cursor: pointer; padding: 4px; border-radius: 6px; display: flex; align-items: center; justify-content: center;")
+              i(data-lucide="x", style="width: 20px; height: 20px;")
+
+          //- Modal Body
+          .modal-body(style="padding: 24px; overflow-y: auto; flex: 1;")
+            //- Customer Info Summary Strip
+            .customer-strip(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;")
+              div
+                .strip-label(style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Khách Hàng
+                .strip-val#modalCustomerName(style="font-weight: 700; color: #0F172A; font-size: 0.875rem;") -
+              div
+                .strip-label(style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Email Nhận Phản Hồi
+                .strip-val#modalCustomerEmail(style="font-weight: 700; color: #2563EB; font-size: 0.875rem;") -
+              div
+                .strip-label(style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Chủ Đề Vấn Đề
+                .strip-val#modalCustomerTopic(style="font-weight: 700; color: #D97706; font-size: 0.875rem;") -
+
+            //- Customer Message Quote
+            div(style="margin-bottom: 18px;")
+              label(style="font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px;")
+                | Nội dung câu hỏi từ khách hàng:
+              .inquiry-quote(id="modalCustomerMessage", style="background: #FFFBEB; border-left: 4px solid #F59E0B; border: 1px solid #FEF3C7; border-left-width: 4px; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: 0.85rem; color: #78350F; line-height: 1.55; font-style: italic; white-space: pre-wrap;")
+                | -
+
+            //- Quick Templates Chips
+            div(style="margin-bottom: 16px;")
+              label(style="font-size: 0.75rem; font-weight: 700; color: #64748B; display: block; margin-bottom: 6px;")
+                | Mẫu câu trả lời nhanh (bấm để chèn tự động):
+              div(style="display: flex; gap: 8px; flex-wrap: wrap;")
+                button.template-chip(type="button", onclick="applyTemplate('greeting')", style="font-size: 0.75rem; padding: 4px 10px; border-radius: 6px; background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155; cursor: pointer; font-weight: 600;")
+                  | 👋 Chào mừng &amp; Đã tiếp nhận
+                button.template-chip(type="button", onclick="applyTemplate('order')", style="font-size: 0.75rem; padding: 4px 10px; border-radius: 6px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; cursor: pointer; font-weight: 600;")
+                  | 📦 Hỗ trợ đơn hàng
+                button.template-chip(type="button", onclick="applyTemplate('warranty')", style="font-size: 0.75rem; padding: 4px 10px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FDE68A; color: #B45309; cursor: pointer; font-weight: 600;")
+                  | 🛡️ Chính sách bảo hành &amp; Đổi mẫu
+
+            //- Reply Content Form
+            form#replyForm(onsubmit="submitContactReply(event)")
+              input(type="hidden", id="modalContactId", name="contactId")
+              div(style="margin-bottom: 16px;")
+                label(for="replyContent", style="font-size: 0.8125rem; font-weight: 800; color: #0F172A; display: block; margin-bottom: 6px;")
+                  | Nội dung phản hồi của Atelier: <span style="color: #DC2626;">*</span>
+                textarea.form-control#replyContent(
+                  name="replyContent",
+                  rows="6",
+                  required,
+                  placeholder="Kính chào Quý khách, cảm ơn bạn đã liên hệ với Atelier...",
+                  style="width: 100%; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; font-size: 0.875rem; line-height: 1.55; resize: vertical;"
+                )
+
+              //- Send Email Checkbox
+              .email-checkbox(style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 10px;")
+                input#sendEmailCheck(type="checkbox", name="sendEmail", checked, style="width: 18px; height: 18px; margin-top: 2px; accent-color: #059669; cursor: pointer;")
+                label(for="sendEmailCheck", style="font-size: 0.825rem; color: #14532D; cursor: pointer; font-weight: 600; line-height: 1.45;")
+                  strong Tự động gửi phản hồi này đến Email của khách hàng
+                  span(style="display: block; font-size: 0.75rem; color: #15803D; font-weight: 400; margin-top: 2px;") Email sẽ được gửi từ hòm thư chính thức Atelier với định dạng HTML chuẩn sang trọng.
+
+              //- Modal Footer Actions
+              .modal-actions(style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 18px;")
+                button.btn.btn-outline(type="button", onclick="closeReplyModal()", style="padding: 10px 18px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFF; color: #475569; font-weight: 700; cursor: pointer;")
+                  | Hủy bỏ
+                button.btn.btn-primary#btnSubmitReply(type="submit", style="padding: 10px 24px; border-radius: 8px; background: #0F172A; color: #FFF; border: none; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);")
+                  i(data-lucide="send", style="width: 16px; height: 16px; color: var(--accent-gold);")
+                  span#btnSubmitReplyText Gửi Phản Hồi &amp; Email
+
+  //- Script handling Client-side reactivity
+  script.
+    let currentContactTab = 'active';
+
+    function setContactTab(tab) {
+      currentContactTab = tab;
+      const btnActive = document.getElementById('tabBtnActiveContacts');
+      const btnTrash = document.getElementById('tabBtnTrashContacts');
+      const trashBanner = document.getElementById('trashBanner');
+
+      if (tab === 'trash') {
+        btnActive.classList.remove('active');
+        btnActive.style.background = 'transparent';
+        btnActive.style.boxShadow = 'none';
+
+        btnTrash.classList.add('active');
+        btnTrash.style.background = '#FFF';
+        btnTrash.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+        if (trashBanner) trashBanner.style.display = 'flex';
+      } else {
+        btnTrash.classList.remove('active');
+        btnTrash.style.background = 'transparent';
+        btnTrash.style.boxShadow = 'none';
+
+        btnActive.classList.add('active');
+        btnActive.style.background = '#FFF';
+        btnActive.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
+        if (trashBanner) trashBanner.style.display = 'none';
+      }
+
+      filterContactRows();
+    }
+
+    function filterContactRows() {
+      const rows = document.querySelectorAll('tr.contact-row');
+      let visibleCount = 0;
+
+      rows.forEach(r => {
+        const isDeleted = r.getAttribute('data-is-deleted') === 'true';
+        if (currentContactTab === 'trash') {
+          if (isDeleted) {
+            r.style.display = '';
+            visibleCount++;
+          } else {
+            r.style.display = 'none';
+          }
+        } else {
+          if (!isDeleted) {
+            r.style.display = '';
+            visibleCount++;
+          } else {
+            r.style.display = 'none';
+          }
+        }
+      });
+
+      const emptyRow = document.getElementById('emptyContactsRow');
+      if (emptyRow) {
+        emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+      }
+    }
+
+    function updateContactTabCounts() {
+      const rows = Array.from(document.querySelectorAll('tr.contact-row'));
+      const activeRows = rows.filter(r => r.getAttribute('data-is-deleted') !== 'true');
+      const trashRows = rows.filter(r => r.getAttribute('data-is-deleted') === 'true');
+
+      const countActive = document.getElementById('tabActiveContactsCount');
+      const countTrash = document.getElementById('tabTrashContactsCount');
+
+      if (countActive) countActive.textContent = activeRows.length;
+      if (countTrash) countTrash.textContent = trashRows.length;
+    }
+
+    // Modal Handlers
+    function openReplyModal(data) {
+      if (!data) return;
+      document.getElementById('modalContactId').value = data.id || '';
+      document.getElementById('modalCustomerName').textContent = data.name || '-';
+      document.getElementById('modalCustomerEmail').textContent = data.email || '-';
+      document.getElementById('modalCustomerTopic').textContent = data.topicLabel || '-';
+      document.getElementById('modalCustomerMessage').textContent = data.message || '-';
+      
+      const replyTextarea = document.getElementById('replyContent');
+      replyTextarea.value = data.replyContent || `Kính chào Quý khách ${data.name || ''},\n\nCảm ơn bạn đã liên hệ với Thương hiệu phụ kiện cao cấp Atelier Accessories.\n\n`;
+
+      const modal = document.getElementById('contactReplyModal');
+      modal.style.display = 'flex';
+      replyTextarea.focus();
+    }
+
+    function closeReplyModal() {
+      const modal = document.getElementById('contactReplyModal');
+      modal.style.display = 'none';
+    }
+
+    function applyTemplate(type) {
+      const name = document.getElementById('modalCustomerName').textContent || 'Quý khách';
+      const replyTextarea = document.getElementById('replyContent');
+      
+      if (type === 'greeting') {
+        replyTextarea.value = `Kính chào Quý khách ${name},\n\nAtelier Accessories đã tiếp nhận thông tin yêu cầu của bạn. Chuyên viên chăm sóc khách hàng của chúng tôi đang kiểm tra và sẽ hỗ trợ giải quyết thắc mắc của bạn trong thời gian sớm nhất.\n\nNếu bạn cần hỗ trợ khẩn cấp, xin vui lòng gọi Hotline 1900 8888.\n\nTrân trọng,\nĐội ngũ Atelier Accessories.`;
+      } else if (type === 'order') {
+        replyTextarea.value = `Kính chào Quý khách ${name},\n\nVề vấn đề kiểm tra tình trạng đơn hàng của bạn, Atelier xin thông báo đơn hàng đã được xác nhận và đóng gói theo tiêu chuẩn hộp quà Atelier. Đơn vị vận chuyển sẽ liên hệ giao hàng trong vòng 1-2 ngày làm việc tới.\n\nBạn có thể tra cứu hành trình trực tiếp tại trang web của chúng tôi.\n\nTrân trọng cảm ơn bạn đã tin chọn Atelier!`;
+      } else if (type === 'warranty') {
+        replyTextarea.value = `Kính chào Quý khách ${name},\n\nAtelier cam kết bảo hành chính hãng 24 tháng 1 đổi 1 đối với lỗi nhà sản xuất (hoặc theo thời hạn bảo hành ghi riêng trong thông số của từng sản phẩm) và hỗ trợ đổi trả / đổi size miễn phí trong 30 ngày kể từ khi nhận hàng thành công.\n\nQuý khách có thể gửi yêu cầu trực tiếp ngay tại mục Chi tiết đơn hàng trong Hồ sơ cá nhân (hoặc trang Tra Cứu Đơn bằng Mã đơn + SĐT), hoặc phản hồi ngay tại đây để chuyên viên CSKH Atelier hỗ trợ nhanh nhất.\n\nTrân trọng,\nĐội ngũ Chăm Sóc Khách Hàng Atelier.`;
+      }
+    }
+
+    // Submit Reply AJAX
+    async function submitContactReply(event) {
+      event.preventDefault();
+      const id = document.getElementById('modalContactId').value;
+      const replyContent = document.getElementById('replyContent').value;
+      const sendEmail = document.getElementById('sendEmailCheck').checked;
+
+      const btnSubmit = document.getElementById('btnSubmitReply');
+      const btnText = document.getElementById('btnSubmitReplyText');
+      const originalText = btnText.textContent;
+
+      btnSubmit.disabled = true;
+      btnText.textContent = 'Đang gửi...';
+
+      try {
+        const res = await fetch(`/api/contacts/${id}/reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ replyContent, sendEmail })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+          showToast(result.message || 'Đã gửi phản hồi thành công!', 'success');
+          closeReplyModal();
+
+          // Update Row in table
+          const replyBox = document.getElementById(`reply-box-${id}`);
+          if (replyBox) {
+            replyBox.outerHTML = `
+              <div class="reply-box" id="reply-box-${id}" style="background: #F0FDF4; border-left: 3px solid #10B981; border: 1px solid #DCFCE7; border-left-width: 3px; border-radius: 0 8px 8px 0; padding: 10px 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; flex-wrap: wrap; gap: 4px;">
+                  <span style="font-size: 0.75rem; font-weight: 800; color: #047857; display: flex; align-items: center; gap: 4px;">
+                    <i data-lucide="corner-down-right" style="width: 12px; height: 12px;"></i>
+                    Quản Trị Viên (Admin)
+                  </span>
+                  <span style="font-size: 0.7rem; color: #94A3B8;">Vừa xong</span>
+                </div>
+                <div style="font-size: 0.825rem; color: #14532D; line-height: 1.5; white-space: pre-wrap;">${replyContent}</div>
+                ${result.emailSent ? `
+                  <div style="margin-top: 6px;">
+                    <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 0.6875rem; font-weight: 700; color: #047857; background: #DCFCE7; padding: 2px 6px; border-radius: 4px;">
+                      <i data-lucide="check" style="width: 11px; height: 11px;"></i>
+                      Đã gửi tới email khách
+                    </span>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }
+
+          // Update Status Badge
+          const statusBadge = document.getElementById(`badge-status-${id}`);
+          if (statusBadge) {
+            statusBadge.className = 'badge';
+            statusBadge.style.background = '#DCFCE7';
+            statusBadge.style.color = '#15803D';
+            statusBadge.style.borderColor = '#BBF7D0';
+            statusBadge.textContent = ' Đã phản hồi';
+          }
+
+          // Update KPI stats
+          const statReplied = document.getElementById('statRepliedCount');
+          const statPending = document.getElementById('statPendingCount');
+          if (statReplied) statReplied.textContent = (parseInt(statReplied.textContent) || 0) + 1;
+          if (statPending && parseInt(statPending.textContent) > 0) {
+            statPending.textContent = parseInt(statPending.textContent) - 1;
+          }
+
+          if (window.lucide) lucide.createIcons();
+        } else {
+          showToast(result.message || 'Lỗi khi gửi phản hồi', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      } finally {
+        btnSubmit.disabled = false;
+        btnText.textContent = originalText;
+      }
+    }
+
+    // Update Status (Quick Toggle)
+    async function updateContactStatus(id, newStatus) {
+      try {
+        const res = await fetch(`/api/contacts/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: newStatus })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã cập nhật trạng thái!', 'success');
+          const badge = document.getElementById(`badge-status-${id}`);
+          if (badge) {
+            if (newStatus === 'closed') {
+              badge.style.background = '#F1F5F9';
+              badge.style.color = '#475569';
+              badge.style.borderColor = '#E2E8F0';
+              badge.textContent = '📁 Đã đóng';
+            } else if (newStatus === 'replied') {
+              badge.style.background = '#DCFCE7';
+              badge.style.color = '#15803D';
+              badge.style.borderColor = '#BBF7D0';
+              badge.textContent = ' Đã phản hồi';
+            } else {
+              badge.style.background = '#FEF3C7';
+              badge.style.color = '#B45309';
+              badge.style.borderColor = '#FDE68A';
+              badge.textContent = '⏳ Chờ phản hồi';
+            }
+          }
+          if (window.lucide) lucide.createIcons();
+        } else {
+          showToast(data.message || 'Lỗi cập nhật', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // Move to Trash (Soft Delete)
+    async function deleteContact(id) {
+      if (!confirm('Bạn có chắc muốn chuyển yêu cầu này vào Thùng Rác không?\n(Bạn có thể Khôi Phục lại bất cứ lúc nào trong mục Thùng Rác)')) return;
+
+      try {
+        const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã chuyển vào Thùng Rác!', 'success');
+          const row = document.getElementById(`con-row-${id}`);
+          if (row) {
+            row.setAttribute('data-is-deleted', 'true');
+            row.classList.add('trash-row');
+            row.style.background = '#FFF5F5';
+            row.style.borderBottom = '1px solid #FECACA';
+
+            // Change actions to Restore / Permanent Delete
+            const actionTd = row.cells[5];
+            if (actionTd) {
+              actionTd.innerHTML = `
+                <div class="action-group" style="display: flex; gap: 6px; justify-content: flex-end;">
+                  <button class="btn btn-sm" type="button" title="Khôi phục" onclick="restoreContact('${id}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1D4ED8; cursor: pointer;">
+                    <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
+                    Khôi phục
+                  </button>
+                  <button class="btn btn-sm" type="button" title="Xóa vĩnh viễn" onclick="permanentDeleteContact('${id}')" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #DC2626; border: 1.5px solid #DC2626; color: #FFFFFF; cursor: pointer;">
+                    <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+                    Xóa vĩnh viễn
+                  </button>
+                </div>
+              `;
+            }
+
+            // Update status cell
+            const statusTd = row.cells[4];
+            if (statusTd) {
+              statusTd.innerHTML = `
+                <span class="badge" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 5px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
+                  <i data-lucide="trash-2" style="width: 11px; height: 11px;"></i>
+                  Trong Thùng Rác
+                </span>
+              `;
+            }
+
+            updateContactTabCounts();
+            filterContactRows();
+            if (window.lucide) lucide.createIcons();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi xóa', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // Restore from Trash
+    async function restoreContact(id) {
+      try {
+        showToast('Đang khôi phục...', 'info');
+        const res = await fetch(`/api/contacts/${id}/restore`, { method: 'PATCH' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã khôi phục thành công!', 'success');
+          const row = document.getElementById(`con-row-${id}`);
+          if (row) {
+            row.setAttribute('data-is-deleted', 'false');
+            row.classList.remove('trash-row');
+            row.style.background = '#FFFFFF';
+            row.style.borderBottom = '1px solid #F1F5F9';
+
+            // Refresh actions
+            const actionTd = row.cells[5];
+            if (actionTd) {
+              actionTd.innerHTML = `
+                <div class="action-group" style="display: flex; gap: 8px; justify-content: flex-end;">
+                  <button class="btn btn-sm" type="button" onclick="openReplyModal({ id: '${id}', name: '${(data.data?.name || '').replace(/'/g, "\\'")}', email: '${data.data?.email || ''}', phone: '${data.data?.phone || ''}', topicLabel: '${data.data?.topicLabel || ''}', message: '${(data.data?.message || '').replace(/'/g, "\\'")}', replyContent: '${(data.data?.adminReply?.replyContent || '').replace(/'/g, "\\'")}' })" title="Soạn phản hồi" style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #2563EB; cursor: pointer;">
+                    <i data-lucide="mail-plus" style="width: 15px; height: 15px;"></i>
+                  </button>
+                  <button class="btn btn-sm" type="button" onclick="deleteContact('${id}')" title="Chuyển vào Thùng Rác" style="width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #FEF2F2; border: 1.5px solid #FECACA; color: #DC2626; cursor: pointer;">
+                    <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
+                  </button>
+                </div>
+              `;
+            }
+
+            // Restore status badge
+            const statusTd = row.cells[4];
+            if (statusTd) {
+              const st = data.data?.status || 'pending';
+              statusTd.innerHTML = `
+                <span class="badge" id="badge-status-${id}" style="background: ${st === 'replied' ? '#DCFCE7' : (st === 'closed' ? '#F1F5F9' : '#FEF3C7')}; color: ${st === 'replied' ? '#15803D' : (st === 'closed' ? '#475569' : '#B45309')}; border: 1px solid ${st === 'replied' ? '#BBF7D0' : (st === 'closed' ? '#E2E8F0' : '#FDE68A')}; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block;">
+                  ${st === 'replied' ? ' Đã phản hồi' : (st === 'closed' ? '📁 Đã đóng' : '⏳ Chờ phản hồi')}
+                </span>
+              `;
+            }
+
+            updateContactTabCounts();
+            filterContactRows();
+            if (window.lucide) lucide.createIcons();
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi khôi phục', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // Permanent Purge
+    async function permanentDeleteContact(id) {
+      if (!confirm('CẢNH BÁO NGUY HIỂM: Bạn có chắc chắn muốn XÓA VĨNH VIỄN yêu cầu liên hệ này khỏi cơ sở dữ liệu MongoDB Atlas?\n\nHành động này KHÔNG THỂ HOÀN TÁC!')) return;
+
+      try {
+        showToast('Đang xóa vĩnh viễn...', 'info');
+        const res = await fetch(`/api/contacts/${id}?permanent=true`, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã xóa vĩnh viễn!', 'success');
+          const row = document.getElementById(`con-row-${id}`);
+          if (row) {
+            row.style.transition = 'all 0.3s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(20px)';
+            setTimeout(() => {
+              row.remove();
+              updateContactTabCounts();
+              filterContactRows();
+            }, 300);
+          }
+        } else {
+          showToast(data.message || 'Lỗi khi xóa vĩnh viễn', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    // Empty Trash Bin
+    async function emptyTrashContactsConfirm() {
+      const rows = document.querySelectorAll('tr.contact-row[data-is-deleted="true"]');
+      if (rows.length === 0) {
+        showToast('Thùng rác hiện đang trống!', 'info');
+        return;
+      }
+
+      if (!confirm(`CẢNH BÁO NGUY HIỂM: Bạn có chắc chắn muốn DỌN SẠCH THÙNG RÁC?\n\nToàn bộ ${rows.length} yêu cầu liên hệ trong Thùng Rác sẽ bị XÓA VĨNH VIỄN khỏi MongoDB Atlas!`)) {
+        return;
+      }
+
+      try {
+        showToast('Đang dọn sạch thùng rác...', 'info');
+        const res = await fetch('/api/contacts/trash/empty', { method: 'DELETE' });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || 'Đã dọn sạch thùng rác!', 'success');
+          rows.forEach(r => r.remove());
+          updateContactTabCounts();
+          filterContactRows();
+        } else {
+          showToast(data.message || 'Lỗi khi dọn thùng rác', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    function switchMainTab(tab) {
+      const contactsContainer = document.getElementById("contactsMainContainer");
+      const subscribersContainer = document.getElementById("subscribersMainContainer");
+      const chatbotContainer = document.getElementById("chatbotMainContainer");
+      const btnContacts = document.getElementById("btnMainTabContacts");
+      const btnSubscribers = document.getElementById("btnMainTabSubscribers");
+      const btnChatbot = document.getElementById("btnMainTabChatbot");
+
+      const setBtnActive = (btn, active) => {
+        if (!btn) return;
+        btn.style.background = active ? "#0F172A" : "transparent";
+        btn.style.color = active ? "#FFF" : "#64748B";
+        btn.style.fontWeight = active ? "700" : "600";
+      };
+
+      if (contactsContainer) contactsContainer.style.display = tab === "contacts" || !tab ? "block" : "none";
+      if (subscribersContainer) subscribersContainer.style.display = tab === "subscribers" ? "block" : "none";
+      if (chatbotContainer) chatbotContainer.style.display = tab === "chatbot" ? "block" : "none";
+
+      setBtnActive(btnContacts, tab !== "subscribers" && tab !== "chatbot");
+      setBtnActive(btnSubscribers, tab === "subscribers");
+      setBtnActive(btnChatbot, tab === "chatbot");
+
+      const safeTab = tab === "subscribers" || tab === "chatbot" ? tab : "contacts";
+      window.history.replaceState({}, "", `/admin/contacts?tab=${safeTab}`);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function escapeAdminHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function saveChatbotConfig(event) {
+      event.preventDefault();
+      const btn = document.getElementById("btnSaveChatbotConfig");
+      const originalHtml = btn ? btn.innerHTML : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Đang lưu...";
+      }
+
+      try {
+        const payload = {
+          enabled: document.getElementById("cbEnabledInput").checked,
+          allowPersonalOrderLookup: document.getElementById("cbPersonalLookupInput").checked,
+          botName: document.getElementById("cbBotNameInput").value.trim(),
+          welcomeMessage: document.getElementById("cbWelcomeInput").value.trim(),
+          storeKnowledge: document.getElementById("cbKnowledgeInput").value.trim(),
+          quickPrompts: document.getElementById("cbPromptsInput").value
+        };
+
+        const res = await fetch("/api/chat/admin/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          showToast((data && data.message) || "Không thể lưu cấu hình Chatbot!", "error");
+          return;
+        }
+
+        const isEnabled = Boolean(data.data && data.data.enabled);
+        const tabBadge = document.getElementById("chatbotTabStatusBadge");
+        if (tabBadge) {
+          tabBadge.textContent = isEnabled ? "Đang bật" : "Đang tắt";
+          tabBadge.style.background = isEnabled ? "#ECFDF5" : "#FEF2F2";
+          tabBadge.style.color = isEnabled ? "#059669" : "#DC2626";
+        }
+        const kpiEnabled = document.getElementById("cbKpiEnabled");
+        if (kpiEnabled) {
+          kpiEnabled.textContent = isEnabled ? "Đang hoạt động" : "Đang tạm tắt";
+          kpiEnabled.style.color = isEnabled ? "#059669" : "#DC2626";
+        }
+        showToast(data.message || "Đã lưu cấu hình Trợ lý AI Chatbot!", "success");
+      } catch (err) {
+        showToast("Lỗi kết nối máy chủ khi lưu cấu hình AI", "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    async function refreshChatbotOverview() {
+      try {
+        const res = await fetch("/api/chat/admin/overview", { cache: "no-store" });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) {
+          showToast((payload && payload.message) || "Không thể tải nhật ký Chatbot!", "error");
+          return;
+        }
+        const { stats, logs } = payload.data;
+        const kpiTotal = document.getElementById("cbKpiTotal");
+        const kpiSplit = document.getElementById("cbKpiSplit");
+        const kpiLatency = document.getElementById("cbKpiLatency");
+        if (kpiTotal) kpiTotal.textContent = `${stats.totalChats || 0} lượt`;
+        if (kpiSplit) kpiSplit.textContent = `Hôm nay: ${stats.todayChats || 0} • ${stats.authenticatedChats || 0} tài khoản • ${stats.guestChats || 0} khách vãng lai`;
+        if (kpiLatency) kpiLatency.textContent = `${stats.avgLatencyMs || 0} ms`;
+
+        const tbody = document.getElementById("chatbotLogsTableBody");
+        if (tbody) {
+          if (!Array.isArray(logs) || logs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="padding: 46px 20px; text-align: center; color: #94A3B8;">Chưa có lượt hội thoại nào được ghi nhận.</td></tr>';
+          } else {
+            tbody.innerHTML = logs.map(log => {
+              const dtObj = log.createdAt ? new Date(log.createdAt) : null;
+              const dt = (dtObj && !Number.isNaN(dtObj.getTime()))
+                ? `${dtObj.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })} ${dtObj.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" })}`
+                : "";
+              const authBadge = log.isAuthenticated
+                ? `<span class="badge" style="display:inline-flex;align-items:center;gap:4px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;margin-bottom:4px;">Tài khoản</span><div style="font-weight:700;color:#0F172A;font-size:0.8125rem;">${escapeAdminHtml(log.userName)}</div>`
+                : `<span class="badge" style="display:inline-flex;align-items:center;gap:4px;background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;">Khách vãng lai</span>`;
+              const sourceBadge = log.source === "gemini"
+                ? `<span class="badge" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;">Gemini AI</span>`
+                : `<span class="badge" style="background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;">Local Fallback</span>`;
+              const modelName = escapeAdminHtml(log.model || "local-fallback");
+              return `
+                <tr style="border-bottom: 1px solid #F1F5F9;">
+                  <td style="padding: 13px 18px; color: #64748B; font-size: 0.78rem; white-space: nowrap;">${escapeAdminHtml(dt)}</td>
+                  <td style="padding: 13px 18px;">${authBadge}</td>
+                  <td style="padding: 13px 18px;">
+                    <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">${escapeAdminHtml(log.question)}</div>
+                    <div style="font-size: 0.78rem; color: #64748B; line-height: 1.5; white-space: pre-wrap; word-break: break-word;">${escapeAdminHtml(log.replyPreview)}</div>
+                  </td>
+                  <td style="padding: 13px 18px;">
+                    ${sourceBadge}
+                    <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.69rem; color: #475569; margin-top: 4px;">${modelName}</div>
+                    <div style="font-size: 0.7rem; color: #94A3B8; margin-top: 2px;">${Number(log.recommendedCount) || 0} SP gợi ý</div>
+                  </td>
+                  <td style="padding: 13px 18px; text-align: right; color: #334155; font-weight: 700;">${Number(log.latencyMs) || 0} ms</td>
+                </tr>
+              `;
+            }).join("");
+          }
+        }
+        showToast("Đã làm mới dữ liệu Chatbot AI!", "success");
+      } catch (err) {
+        showToast("Lỗi kết nối khi làm mới nhật ký AI", "error");
+      }
+    }
+
+    async function clearChatbotLogs() {
+      if (!confirm("Bạn có chắc muốn xóa toàn bộ nhật ký hội thoại Chatbot AI?")) return;
+      try {
+        const res = await fetch("/api/chat/admin/logs", { method: "DELETE" });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(data.message || "Đã xóa nhật ký Chatbot!", "success");
+          await refreshChatbotOverview();
+        } else {
+          showToast((data && data.message) || "Không thể xóa nhật ký!", "error");
+        }
+      } catch (err) {
+        showToast("Lỗi kết nối khi xóa nhật ký Chatbot", "error");
+      }
+    }
+
+    function filterSubscriberRows() {
+      const query = (document.getElementById("subscriberSearchInput").value || "").trim().toLowerCase();
+      const rows = document.querySelectorAll("tr.subscriber-row");
+      rows.forEach(r => {
+        const email = r.getAttribute("data-email") || "";
+        const source = r.getAttribute("data-source") || "";
+        if (!query || email.includes(query) || source.includes(query)) {
+          r.style.display = "";
+        } else {
+          r.style.display = "none";
+        }
+      });
+    }
+
+    function copyAllSubscriberEmails() {
+      const rows = Array.from(document.querySelectorAll("tr.subscriber-row"));
+      if (rows.length === 0) {
+        showToast("Chưa có email nào trong danh sách!", "info");
+        return;
+      }
+      const emails = rows.map(r => r.getAttribute("data-email")).filter(Boolean);
+      const text = emails.join(", ");
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(`Đã sao chép thành công ${emails.length} email vào clipboard!`, "success");
+      }).catch(() => {
+        showToast("Không thể sao chép tự động. Vui lòng thử lại!", "error");
+      });
+    }
+
+    async function deleteSubscriberRow(id, email) {
+      if (!confirm(`Bạn có chắc chắn muốn xóa email "${email}" khỏi danh sách nhận tin VIP?`)) {
+        return;
+      }
+      try {
+        showToast("Đang xóa...", "info");
+        const res = await fetch(`/api/newsletter/subscribers/${id}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, "success");
+          const row = document.getElementById(`sub-row-${id}`);
+          if (row) {
+            row.style.transition = "all 0.3s ease";
+            row.style.opacity = "0";
+            setTimeout(() => row.remove(), 300);
+          }
+        } else {
+          showToast(data.message || "Lỗi khi xóa email", "error");
+        }
+      } catch (err) {
+        showToast("Lỗi kết nối máy chủ", "error");
+      }
+    }
+
+    async function resendVoucherRow(id, email) {
+      if (!confirm(`Bạn có muốn gửi lại email chào mừng & mã Voucher ATELIER100 tới "${email}" không?`)) {
+        return;
+      }
+      try {
+        showToast('Đang gửi email qua Gmail SMTP...', 'info');
+        const res = await fetch(`/api/newsletter/subscribers/${id}/resend`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Đã gửi email thành công!', 'success');
+        } else {
+          showToast(data.message || 'Lỗi khi gửi email', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    async function toggleSubscriberStatusRow(id) {
+      try {
+        const res = await fetch(`/api/newsletter/subscribers/${id}/toggle-status`, { method: 'PATCH' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, 'success');
+          const badge = document.getElementById(`sub-status-${id}`);
+          if (badge && data.data) {
+            const isActive = data.data.status === 'active';
+            badge.style.background = isActive ? '#ECFDF5' : '#F1F5F9';
+            badge.style.color = isActive ? '#059669' : '#64748B';
+            badge.style.borderColor = isActive ? '#A7F3D0' : '#CBD5E1';
+            badge.innerHTML = `<i data-lucide="${isActive ? 'check' : 'pause'}" style="width: 11px; height: 11px;"></i><span>${isActive ? 'Đang Theo Dõi' : 'Tạm Dừng / Hủy'}</span>`;
+            if (window.lucide) lucide.createIcons();
+          }
+        } else {
+          showToast(data.message || 'Lỗi cập nhật', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      }
+    }
+
+    function openSubscriberEmailModal(id, email) {
+      document.getElementById('subModalId').value = id;
+      document.getElementById('subModalRecipient').textContent = 'Đến: ' + email;
+      document.getElementById('subModalSubject').value = '👑 [Atelier Accessories] Ưu đãi đặc quyền dành riêng cho bạn';
+      document.getElementById('subModalContent').value = '';
+      document.getElementById('subscriberCustomEmailModal').style.display = 'flex';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeSubscriberEmailModal() {
+      document.getElementById('subscriberCustomEmailModal').style.display = 'none';
+    }
+
+    async function submitSubscriberEmail() {
+      const id = document.getElementById('subModalId').value;
+      const subject = document.getElementById('subModalSubject').value.trim();
+      const content = document.getElementById('subModalContent').value.trim();
+
+      if (!content) {
+        showToast('Vui lòng nhập nội dung thư!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSendSubEmail');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang gửi qua Gmail SMTP...</span>';
+
+      try {
+        const res = await fetch(`/api/newsletter/subscribers/${id}/send-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject, content })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Đã gửi email thành công!', 'success');
+          closeSubscriberEmailModal();
+        } else {
+          showToast(data.message || 'Lỗi khi gửi email', 'error');
+        }
+      } catch (err) {
+        showToast('Lỗi kết nối máy chủ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+

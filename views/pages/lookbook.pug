@@ -2,7 +2,7 @@ extends ../layouts/main
 
 block content
   // Lookbook Hero
-  section.page-hero-banner(style="background: linear-gradient(180deg, #111827 0%, #1F2937 100%); color: #FFF;")
+  section.page-hero-banner.wow.fadeInDown(data-wow-duration="0.8s", style="background: linear-gradient(180deg, #111827 0%, #1F2937 100%); color: #FFF;")
     .container
       .breadcrumb
         a(href="/", style="color: #9CA3AF;") Trang Chủ
@@ -16,11 +16,11 @@ block content
     .container
       // Look 01: Modern Gentleman
       .lookbook-row
-        .look-image-col
+        .look-image-col.wow.fadeInLeft(data-wow-duration="0.85s")
           img(src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1000&q=85", alt="Look 01 Modern Gentleman")
           .look-tag LOOK 01 • THE EXECUTIVE GENTLEMAN
         
-        .look-details-col
+        .look-details-col.wow.fadeInRight(data-wow-duration="0.85s", data-wow-delay="0.15s")
           span.sub-title PHONG CÁCH QUÝ ÔNG CÔNG SỞ
           h2 Bản Lĩnh &amp; Lịch Lãm Từng Khoảnh Khắc
           p
@@ -43,11 +43,11 @@ block content
 
       // Look 02: Streetwear Rebel
       .lookbook-row.reverse(style="margin-top: 80px;")
-        .look-image-col
+        .look-image-col.wow.fadeInRight(data-wow-duration="0.85s")
           img(src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=1000&q=85", alt="Look 02 Streetwear Rebel")
           .look-tag LOOK 02 • URBAN STREETWEAR REBEL
         
-        .look-details-col
+        .look-details-col.wow.fadeInLeft(data-wow-duration="0.85s", data-wow-delay="0.15s")
           span.sub-title PHONG CÁCH ĐƯỜNG PHỐ PHÁ CÁCH
           h2 Nổi Bật Giữa Đám Đông Với Titan 316L
           p
@@ -69,7 +69,7 @@ block content
                 a.btn.btn-sm.btn-primary(href="/product/kinh-mat-phi-cong-aviator-gong-kim-loai-ma-vang-uv400") Mua Ngay
 
   // Bottom CTA
-  section.container(style="margin-bottom: 60px;")
+  section.container.wow.zoomIn(data-wow-duration="0.85s", style="margin-bottom: 60px;")
     .about-cta-banner
       .about-cta-content
         h2 Bạn Đã Tìm Thấy Mảnh Ghép Phong Cách Của Mình?

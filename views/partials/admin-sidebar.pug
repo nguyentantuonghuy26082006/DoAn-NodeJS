@@ -1,50 +1,217 @@
 //- Reusable Admin Sidebar with Collapsible Toggle & Tooltips
 aside.admin-sidebar
   .admin-nav
-    a(
-      href="/admin",
-      class=(currentPath === '/admin' ? 'active' : ''),
-      data-tooltip="Bảng Điều Khiển",
-      title="Bảng Điều Khiển"
-    )
-      i(data-lucide="layout-dashboard", style="width: 18px; height: 18px;")
-      span.nav-text Bảng Điều Khiển
+    if !currentUser || hasPermission('dashboard')
+      a(
+        href="/admin",
+        class=(currentPath === '/admin' ? 'active' : ''),
+        data-tooltip="Bảng Điều Khiển",
+        title="Bảng Điều Khiển"
+      )
+        i(data-lucide="layout-dashboard", style="width: 18px; height: 18px;")
+        span.nav-text Bảng Điều Khiển
 
-    a(
-      href="/admin/products",
-      class=(currentPath && currentPath.startsWith('/admin/products') ? 'active' : ''),
-      data-tooltip="Quản Lý Sản Phẩm",
-      title="Quản Lý Sản Phẩm"
-    )
-      i(data-lucide="package", style="width: 18px; height: 18px;")
-      span.nav-text Quản Lý Sản Phẩm
+    if !currentUser || hasPermission('products')
+      - const isProductsRoute = Boolean(currentPath && currentPath.startsWith('/admin/products'))
+      - const isInventoryRoute = Boolean(currentPath && currentPath.startsWith('/admin/inventory'))
+      - const isProductsGroupOpen = isProductsRoute || isInventoryRoute
+      .admin-nav-group#navGroupProducts(class=(isProductsGroupOpen ? 'is-open' : ''))
+        button.admin-nav-toggle(
+          type="button",
+          aria-expanded=(isProductsGroupOpen ? 'true' : 'false'),
+          aria-controls="navSubProducts",
+          class=(isProductsGroupOpen ? 'parent-active' : ''),
+          data-tooltip="Quản Lý Sản Phẩm",
+          title="Quản Lý Sản Phẩm",
+          onclick="toggleAdminNavGroup('navGroupProducts', this)"
+        )
+          i(data-lucide="package", style="width: 18px; height: 18px;")
+          span.nav-text Quản Lý Sản Phẩm
+          i.admin-nav-chevron(data-lucide="chevron-down", style="width: 15px; height: 15px;")
+        .admin-nav-sub#navSubProducts
+          a.admin-nav-sub-link(
+            href="/admin/products",
+            class=(isProductsRoute ? 'active' : ''),
+            data-tooltip="Sản phẩm › Danh Sách Sản Phẩm",
+            title="Danh Sách Sản Phẩm"
+          )
+            i(data-lucide="boxes", style="width: 15px; height: 15px;")
+            span.nav-text Danh Sách Sản Phẩm
+          a.admin-nav-sub-link(
+            href="/admin/inventory",
+            class=(isInventoryRoute ? 'active' : ''),
+            data-tooltip="Sản phẩm › Lịch Sử Tồn Kho",
+            title="Lịch Sử Biến Động Tồn Kho"
+          )
+            i(data-lucide="history", style="width: 15px; height: 15px;")
+            span.nav-text Lịch Sử Tồn Kho
+      script.
+        if (typeof window.toggleAdminNavGroup !== 'function') {
+          window.toggleAdminNavGroup = function (groupId, btn) {
+            const grp = document.getElementById(groupId);
+            if (!grp) return;
+            const opened = grp.classList.toggle('is-open');
+            if (btn) btn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+          };
+        }
 
-    a(
-      href="/admin/categories",
-      class=(currentPath && currentPath.startsWith('/admin/categories') ? 'active' : ''),
-      data-tooltip="Quản Lý Danh Mục",
-      title="Quản Lý Danh Mục"
-    )
-      i(data-lucide="folder-tree", style="width: 18px; height: 18px;")
-      span.nav-text Quản Lý Danh Mục
+    if !currentUser || hasPermission('categories')
+      a(
+        href="/admin/categories",
+        class=(currentPath && currentPath.startsWith('/admin/categories') ? 'active' : ''),
+        data-tooltip="Quản Lý Danh Mục",
+        title="Quản Lý Danh Mục"
+      )
+        i(data-lucide="folder-tree", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Danh Mục
 
-    a(
-      href="/admin/orders",
-      class=(currentPath && currentPath.startsWith('/admin/orders') ? 'active' : ''),
-      data-tooltip="Quản Lý Đơn Hàng",
-      title="Quản Lý Đơn Hàng"
-    )
-      i(data-lucide="shopping-cart", style="width: 18px; height: 18px;")
-      span.nav-text Quản Lý Đơn Hàng
+    if !currentUser || hasPermission('orders')
+      a(
+        href="/admin/orders",
+        class=(currentPath && currentPath.startsWith('/admin/orders') ? 'active' : ''),
+        data-tooltip="Quản Lý Đơn Hàng",
+        title="Quản Lý Đơn Hàng"
+      )
+        i(data-lucide="shopping-cart", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Đơn Hàng
+      a(
+        href="/admin/returns",
+        class=(currentPath && currentPath.startsWith('/admin/returns') ? 'active' : ''),
+        data-tooltip="Đổi Trả & Bảo Hành",
+        title="Đổi Trả & Bảo Hành (RMA)"
+      )
+        i(data-lucide="rotate-ccw", style="width: 18px; height: 18px;")
+        span.nav-text(style="display: inline-flex; align-items: center; gap: 8px;")
+          span Đổi Trả &amp; Bảo Hành
+          span#sidebarReturnsBadge(style="display: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #D97706; color: #FFF; font-size: 0.68rem; font-weight: 800; align-items: center; justify-content: center; line-height: 1;") 0
 
-    a(
-      href="/admin/users",
-      class=(currentPath && currentPath.startsWith('/admin/users') ? 'active' : ''),
-      data-tooltip="Quản Lý Người Dùng",
-      title="Quản Lý Người Dùng"
-    )
-      i(data-lucide="users", style="width: 18px; height: 18px;")
-      span.nav-text Quản Lý Người Dùng
+    if currentUser && (currentUser.role === 'admin' || hasPermission('orders'))
+      script.
+        (function () {
+          async function syncSidebarReturnsBadge() {
+            if (document.hidden) return;
+            try {
+              const res = await fetch('/api/returns/admin/summary', { cache: 'no-store' });
+              if (!res.ok) return;
+              const payload = await res.json();
+              const badge = document.getElementById('sidebarReturnsBadge');
+              if (!badge || !payload || !payload.success || !payload.data) return;
+              const pending = Number(payload.data.pendingCount) || 0;
+              if (pending > 0) {
+                badge.textContent = pending > 99 ? '99+' : String(pending);
+                badge.style.display = 'inline-flex';
+              } else {
+                badge.style.display = 'none';
+              }
+            } catch (e) {}
+          }
+          window.syncSidebarReturnsBadge = syncSidebarReturnsBadge;
+          document.addEventListener('DOMContentLoaded', () => {
+            syncSidebarReturnsBadge();
+            setInterval(syncSidebarReturnsBadge, 15000);
+          });
+        })();
+
+    if !currentUser || hasPermission('vouchers')
+      a(
+        href="/admin/vouchers",
+        class=(currentPath && currentPath.startsWith('/admin/vouchers') ? 'active' : ''),
+        data-tooltip="Quản Lý Voucher",
+        title="Quản Lý Voucher & Khuyến Mãi"
+      )
+        i(data-lucide="ticket", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Voucher
+
+    if !currentUser || hasPermission('reviews')
+      a(
+        href="/admin/reviews",
+        class=(currentPath && currentPath.startsWith('/admin/reviews') ? 'active' : ''),
+        data-tooltip="Quản Lý Đánh Giá",
+        title="Quản Lý Đánh Giá"
+      )
+        i(data-lucide="message-square", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Đánh Giá
+
+    if !currentUser || hasPermission('blogs')
+      a(
+        href="/admin/blogs",
+        class=(currentPath && currentPath.startsWith('/admin/blogs') ? 'active' : ''),
+        data-tooltip="Quản Lý Bài Viết",
+        title="Quản Lý Bài Viết"
+      )
+        i(data-lucide="newspaper", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Bài Viết
+
+    if !currentUser || hasPermission('contacts')
+      a(
+        href="/admin/contacts",
+        class=(currentPath && currentPath.startsWith('/admin/contacts') ? 'active' : ''),
+        data-tooltip="Hộp Thư & Bản Tin VIP",
+        title="Hộp Thư & Bản Tin VIP"
+      )
+        i(data-lucide="mail", style="width: 18px; height: 18px;")
+        span.nav-text Hộp Thư &amp; Bản Tin VIP
+
+    if !currentUser || hasPermission('livechat')
+      a(
+        href="/admin/live-chat",
+        class=(currentPath && currentPath.startsWith('/admin/live-chat') ? 'active' : ''),
+        data-tooltip="Chat Trực Tuyến (CSKH)",
+        title="Chat Trực Tuyến (CSKH)"
+      )
+        i(data-lucide="messages-square", style="width: 18px; height: 18px;")
+        span.nav-text(style="display: inline-flex; align-items: center; gap: 8px;")
+          span Chat Trực Tuyến
+          span#sidebarLiveChatBadge(style="display: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E11D48; color: #FFF; font-size: 0.68rem; font-weight: 800; align-items: center; justify-content: center; line-height: 1;") 0
+
+    if currentUser && (currentUser.role === 'admin' || hasPermission('livechat'))
+      script.
+        (function () {
+          async function syncSidebarLiveChatBadge() {
+            if (document.hidden) return;
+            try {
+              const res = await fetch('/api/support-chat/admin/unread-count', { cache: 'no-store' });
+              if (!res.ok) return;
+              const payload = await res.json();
+              const badge = document.getElementById('sidebarLiveChatBadge');
+              if (!badge || !payload || !payload.success || !payload.data) return;
+              const unread = Number(payload.data.totalUnreadMessages) || 0;
+              const pending = Number(payload.data.pendingCount) || 0;
+              const total = unread > 0 ? unread : pending;
+              if (total > 0) {
+                badge.textContent = total > 99 ? '99+' : String(total);
+                badge.style.background = unread > 0 ? '#E11D48' : '#D97706';
+                badge.style.display = 'inline-flex';
+              } else {
+                badge.style.display = 'none';
+              }
+            } catch (e) {}
+          }
+          document.addEventListener('DOMContentLoaded', () => {
+            syncSidebarLiveChatBadge();
+            setInterval(syncSidebarLiveChatBadge, 12000);
+          });
+        })();
+
+    if !currentUser || hasPermission('roles')
+      a(
+        href="/admin/roles",
+        class=(currentPath && currentPath.startsWith('/admin/roles') ? 'active' : ''),
+        data-tooltip="Nhân Sự & Phân Quyền",
+        title="Nhân Sự & Phân Quyền"
+      )
+        i(data-lucide="shield-check", style="width: 18px; height: 18px;")
+        span.nav-text Nhân Sự &amp; Phân Quyền
+
+    if !currentUser || hasPermission('users')
+      a(
+        href="/admin/users",
+        class=(currentPath && currentPath.startsWith('/admin/users') ? 'active' : ''),
+        data-tooltip="Quản Lý Khách Hàng",
+        title="Quản Lý Khách Hàng"
+      )
+        i(data-lucide="users", style="width: 18px; height: 18px;")
+        span.nav-text Quản Lý Khách Hàng
 
     hr(style="border-color: #1F242C; margin: 14px 0;")
 
