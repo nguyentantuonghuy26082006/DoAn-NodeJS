@@ -5579,19 +5579,6 @@ html.admin-sidebar-collapsed .admin-collapse-toggle-btn .collapse-chevron-icon,
   font-size: 0.9375rem;
 }
 
-.demo-accounts {
-  margin-top: 28px;
-  padding: 16px 18px;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--border-medium);
-}
-
-.demo-btns {
-  display: flex;
-  gap: 10px;
-}
-
 /* ==========================================================================
    22. CART & CHECKOUT PAGES
    ========================================================================== */

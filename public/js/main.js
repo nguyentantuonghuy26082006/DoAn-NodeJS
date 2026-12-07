@@ -685,36 +685,6 @@ function showToast(message, type = 'info') {
 function initToasts() {
   // Expose to window
   window.showToast = showToast;
-  
-  // Fast Demo Role Switcher
-  window.switchDemoFast = async function(role) {
-    let creds = { email: 'admin@atelier.vn', pass: 'Admin@123' };
-    if (role === 'manager') creds = { email: 'manager@atelier.vn', pass: 'Manager@123' };
-    if (role === 'support') creds = { email: 'support@atelier.vn', pass: 'Support@123' };
-    if (role === 'user') creds = { email: 'user@atelier.vn', pass: 'User@123' };
-
-    showToast(`Đang chuyển đổi sang vai trò ${role.toUpperCase()}...`, 'info');
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: creds.email, password: creds.pass })
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(`Đã chuyển sang ${role.toUpperCase()} thành công!`, 'success');
-        setTimeout(() => {
-          if (role === 'support') window.location.href = '/admin/orders';
-          else if (role === 'user') window.location.href = '/';
-          else window.location.href = '/admin/roles';
-        }, 500);
-      } else {
-        showToast(data.message || 'Lỗi khi chuyển vai trò', 'error');
-      }
-    } catch (e) {
-      showToast('Lỗi kết nối máy chủ', 'error');
-    }
-  };
 }
 
 // Mobile Navigation Drawer Toggle
