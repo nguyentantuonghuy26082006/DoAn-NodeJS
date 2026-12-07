@@ -22,6 +22,7 @@ const pricingPolicy = require('../utils/pricingPolicy');
 const sizeCatalog = require('../utils/sizeCatalog');
 const inventoryLogStore = require('./inventoryLogStore');
 const { isServerless } = require('../utils/runtimeEnv');
+const mongoWriteTracker = require('../utils/mongoWriteTracker');
 
 const DATA_FILE = path.join(__dirname, '../data/store.json');
 
@@ -173,7 +174,12 @@ class DBStore {
     };
     this._orderMongoQueue = new Map();
     this.mongoReadyPromise = Promise.resolve(false);
-    this.loadFromFile();
+    this._lastSyncedVersion = -1;
+    this._refreshPromise = null;
+    this._versionCheckPromise = null;
+    if (!isServerless) {
+      this.loadFromFile();
+    }
   }
 
   isMongoConnected() {
@@ -289,6 +295,15 @@ class DBStore {
     }
 
     try {
+      if (isServerless) {
+        await this.reloadFromMongoDB();
+        this._lastSyncedVersion = await this._readSyncVersionFromMongo();
+        if (this.data.products.length > 0 && this.data.users.length > 0) {
+          console.log(`[MongoDB Sync] ⚡ Serverless fast-load hoàn tất (syncVersion=${this._lastSyncedVersion}).`);
+          return true;
+        }
+      }
+
       console.log('[MongoDB Sync] 🔄 Đang khởi tạo đồng bộ hai chiều với MongoDB Atlas...');
 
       // 1. Đồng bộ Categories
@@ -706,7 +721,7 @@ class DBStore {
         }));
       }
 
-      if (orders && orders.length > 0) {
+      if (Array.isArray(orders)) {
         this.data.orders = orders.map(o => {
           let items = Array.isArray(o.items) && o.items.length > 0 ? o.items : [];
           if (items.length === 0 && orderItems && orderItems.length > 0) {
@@ -741,7 +756,7 @@ class DBStore {
         });
       }
 
-      if (reviews && reviews.length > 0) {
+      if (Array.isArray(reviews)) {
         this.data.reviews = reviews.map(r => ({
           ...r,
           id: r.id || r._id.toString(),
@@ -761,7 +776,7 @@ class DBStore {
         }));
       }
 
-      if (contacts && contacts.length > 0) {
+      if (Array.isArray(contacts)) {
         this.data.contacts = contacts.map(c => ({
           ...c,
           id: c.id || c._id.toString(),
@@ -769,7 +784,7 @@ class DBStore {
         }));
       }
 
-      if (subscribers && subscribers.length > 0) {
+      if (Array.isArray(subscribers)) {
         this.data.subscribers = subscribers.map(s => ({
           ...s,
           id: s.id || s._id.toString(),
@@ -777,7 +792,7 @@ class DBStore {
         }));
       }
 
-      if (vouchers && vouchers.length > 0) {
+      if (Array.isArray(vouchers)) {
         this.data.vouchers = vouchers.map(v => ({
           ...v,
           id: v.id || v._id.toString(),
@@ -785,7 +800,7 @@ class DBStore {
         }));
       }
 
-      if (checkoutRestrictions && checkoutRestrictions.length > 0) {
+      if (Array.isArray(checkoutRestrictions)) {
         this.data.checkoutRestrictions = checkoutRestrictions.map(r => ({
           ...r,
           id: r.id || r._id.toString(),
@@ -793,7 +808,7 @@ class DBStore {
         }));
       }
 
-      if (carts && carts.length > 0) {
+      if (Array.isArray(carts)) {
         this.data.carts = carts.map(c => ({
           userId: String(c.userId),
           user: c.user ? String(c.user) : null,
@@ -804,10 +819,130 @@ class DBStore {
         }));
       }
 
+      try {
+        const wishlistStore = require('./wishlistStore');
+        if (wishlistStore && typeof wishlistStore.invalidateMongoCache === 'function') {
+          wishlistStore.invalidateMongoCache();
+        }
+      } catch (e) {}
+
       this.saveToFile();
       console.log(`[MongoDB Atlas] 🟢 Dữ liệu trực tiếp: ${this.data.categories.length} Categories, ${this.data.products.length} Products, ${this.data.users.length} Users, ${this.data.orders.length} Orders, ${this.data.reviews.length} Reviews, ${this.data.blogs.length} Blogs, ${this.data.contacts ? this.data.contacts.length : 0} Contacts, ${this.data.subscribers ? this.data.subscribers.length : 0} Subscribers, ${this.data.vouchers ? this.data.vouchers.length : 0} Vouchers.`);
     } catch (e) {
       console.error('[MongoDB Reload Error]:', e.message);
+    }
+  }
+
+  _getSyncMetaCollection() {
+    if (!this.isMongoConnected() || !mongoose.connection || !mongoose.connection.db) return null;
+    return mongoose.connection.db.collection('app_sync_meta');
+  }
+
+  async _readSyncVersionFromMongo() {
+    try {
+      const col = this._getSyncMetaCollection();
+      if (!col) return this._lastSyncedVersion;
+      const doc = await col.findOne({ _id: 'dbstore_v1' }, { projection: { version: 1 } });
+      return Number((doc && doc.version) || 0);
+    } catch (e) {
+      return this._lastSyncedVersion;
+    }
+  }
+
+  async _bumpSyncVersionInMongo() {
+    try {
+      const col = this._getSyncMetaCollection();
+      if (!col) return;
+      const res = await col.findOneAndUpdate(
+        { _id: 'dbstore_v1' },
+        { $inc: { version: 1 }, $set: { updatedAt: new Date() } },
+        { upsert: true, returnDocument: 'after' }
+      );
+      const nextVer = Number(
+        (res && res.version !== undefined ? res.version : undefined) ??
+        (res && res.value && res.value.version !== undefined ? res.value.version : undefined) ??
+        (this._lastSyncedVersion + 1)
+      );
+      if (!Number.isNaN(nextVer)) {
+        this._lastSyncedVersion = nextVer;
+      }
+    } catch (e) {
+      console.warn('[MongoDB SyncMeta Bump Warning]:', e.message);
+    }
+  }
+
+  hasPendingWrites() {
+    return mongoWriteTracker.hasWork() || (this._orderMongoQueue && this._orderMongoQueue.size > 0);
+  }
+
+  async flushPendingMongoWrites(timeoutMs = 8000) {
+    const deadline = Date.now() + Math.max(200, Number(timeoutMs) || 8000);
+    let hadOrderQueue = Boolean(this._orderMongoQueue && this._orderMongoQueue.size > 0);
+
+    for (let pass = 0; pass < 8 && Date.now() < deadline; pass++) {
+      const remaining = Math.max(50, deadline - Date.now());
+      await mongoWriteTracker.drainPending(remaining);
+
+      if (this._orderMongoQueue && this._orderMongoQueue.size > 0) {
+        hadOrderQueue = true;
+        const orderTimeout = Math.max(50, deadline - Date.now());
+        await Promise.race([
+          Promise.allSettled(Array.from(this._orderMongoQueue.values())),
+          new Promise(resolve => setTimeout(resolve, orderTimeout))
+        ]);
+      }
+
+      if (inventoryLogStore && typeof inventoryLogStore.flushPendingWrites === 'function') {
+        const invTimeout = Math.max(50, deadline - Date.now());
+        await Promise.race([
+          inventoryLogStore.flushPendingWrites().catch(() => {}),
+          new Promise(resolve => setTimeout(resolve, invTimeout))
+        ]);
+      }
+
+      try {
+        const wishlistStore = require('./wishlistStore');
+        if (wishlistStore && typeof wishlistStore.flushPendingWrites === 'function') {
+          const wishTimeout = Math.max(50, deadline - Date.now());
+          await Promise.race([
+            wishlistStore.flushPendingWrites().catch(() => {}),
+            new Promise(resolve => setTimeout(resolve, wishTimeout))
+          ]);
+        }
+      } catch (e) {}
+
+      await Promise.resolve();
+      if (!mongoWriteTracker.hasPending() && (!this._orderMongoQueue || this._orderMongoQueue.size === 0)) {
+        break;
+      }
+    }
+
+    const wasDirty = mongoWriteTracker.consumeDirty() || hadOrderQueue;
+    if (wasDirty && this.isMongoConnected()) {
+      await this._bumpSyncVersionInMongo();
+    }
+  }
+
+  async ensureFreshFromMongo() {
+    if (!isServerless || !this.isMongoConnected()) return;
+
+    if (!this._versionCheckPromise) {
+      this._versionCheckPromise = this._readSyncVersionFromMongo()
+        .finally(() => {
+          this._versionCheckPromise = null;
+        });
+    }
+    const remoteVersion = await this._versionCheckPromise;
+    if (remoteVersion !== this._lastSyncedVersion || this._lastSyncedVersion < 0) {
+      if (!this._refreshPromise) {
+        this._refreshPromise = (async () => {
+          await this.reloadFromMongoDB();
+          this._lastSyncedVersion = remoteVersion;
+        })().finally(() => {
+          this._refreshPromise = null;
+        });
+      }
+      await this._refreshPromise;
     }
   }
 

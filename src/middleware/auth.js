@@ -1,10 +1,11 @@
 const jwt = require('jsonwebtoken');
 const dbStore = require('../services/dbStore');
+const { getClearAuthCookieOptions } = require('../utils/runtimeEnv');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'atelier_accessories_secret_key_2026';
 
 // Middleware to protect routes (Enforces login)
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
   let token = null;
 
   // Check Authorization Bearer header first (for REST API & Swagger UI Authorize)
@@ -28,10 +29,15 @@ const protect = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    const user = dbStore.findUserByIdExact ? dbStore.findUserByIdExact(decoded.id) : dbStore.findUserById(decoded.id);
+    let user = dbStore.findUserByIdExact ? dbStore.findUserByIdExact(decoded.id) : dbStore.findUserById(decoded.id);
+
+    if (!user && decoded && decoded.id && typeof dbStore.isMongoConnected === 'function' && dbStore.isMongoConnected()) {
+      await dbStore.reloadFromMongoDB();
+      user = dbStore.findUserByIdExact ? dbStore.findUserByIdExact(decoded.id) : dbStore.findUserById(decoded.id);
+    }
 
     if (!user || user.isDeleted) {
-      res.clearCookie('token');
+      res.clearCookie('token', getClearAuthCookieOptions(req));
       if (req.originalUrl.startsWith('/api')) {
         return res.status(401).json({ success: false, message: 'Tài khoản không còn tồn tại trên hệ thống.' });
       }
@@ -39,7 +45,7 @@ const protect = (req, res, next) => {
     }
 
     if (user.status === 'locked') {
-      res.clearCookie('token');
+      res.clearCookie('token', getClearAuthCookieOptions(req));
       if (req.originalUrl.startsWith('/api')) {
         return res.status(403).json({
           success: false,
@@ -56,7 +62,7 @@ const protect = (req, res, next) => {
     if (req.originalUrl.startsWith('/api')) {
       return res.status(401).json({ success: false, message: 'Token không hợp lệ hoặc đã hết hạn.' });
     }
-    res.clearCookie('token');
+    res.clearCookie('token', getClearAuthCookieOptions(req));
     return res.redirect('/login');
   }
 };
@@ -81,12 +87,12 @@ const optionalAuth = (req, res, next) => {
         req.user = user;
         res.locals.currentUser = user;
       } else if (fromCookie && user && (user.isDeleted || user.status === 'locked')) {
-        res.clearCookie('token');
+        res.clearCookie('token', getClearAuthCookieOptions(req));
       }
     } catch (e) {
       // Ignore token failure for public routes; only clear stale browser cookie
       if (fromCookie) {
-        res.clearCookie('token');
+        res.clearCookie('token', getClearAuthCookieOptions(req));
       }
     }
   }

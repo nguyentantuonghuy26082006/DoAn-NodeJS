@@ -89,6 +89,10 @@ class WishlistStore {
     }
   }
 
+  invalidateMongoCache() {
+    this._mongoHydrated = false;
+  }
+
   async ensureHydrated() {
     this._ensureLocalLoaded();
     if (!this._isMongoConnected() || this._mongoHydrated) return;
@@ -101,6 +105,7 @@ class WishlistStore {
       try {
         const docs = await Wishlist.find({}).lean();
         if (Array.isArray(docs)) {
+          this._byUser.clear();
           for (const doc of docs) {
             if (!doc || !doc.userId) continue;
             const uid = String(doc.userId).trim();

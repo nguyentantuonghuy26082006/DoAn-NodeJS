@@ -11,7 +11,9 @@ const connectDB = () => {
   const runConnect = async () => {
     try {
       const conn = await mongoose.connect(uri, {
-        serverSelectionTimeoutMS: isServerless ? 10000 : 5000
+        serverSelectionTimeoutMS: isServerless ? 10000 : 5000,
+        maxPoolSize: isServerless ? 5 : 10,
+        socketTimeoutMS: 20000
       });
       console.log(`[Database] MongoDB Connected: ${conn.connection.host}`);
 
@@ -19,6 +21,9 @@ const connectDB = () => {
       await dbStore.syncWithMongoDB();
       return true;
     } catch (error) {
+      if (isServerless) {
+        dbStore.loadFromFile();
+      }
       console.warn(`[Database] Note: Could not connect to remote/local MongoDB (${error.message}).`);
       console.log(`[Database] Automatically running with Fast In-Memory/JSON Storage Engine for smooth presentation & offline testing!`);
       return false;

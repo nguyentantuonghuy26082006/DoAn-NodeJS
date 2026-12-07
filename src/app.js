@@ -6,6 +6,11 @@ const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 require('dotenv').config();
 
+const mongoose = require('mongoose');
+const mongoWriteTracker = require('./utils/mongoWriteTracker');
+mongoWriteTracker.install(mongoose);
+const { isServerless } = require('./utils/runtimeEnv');
+
 const connectDB = require('./config/db');
 const dbStore = require('./services/dbStore');
 const apiRoutes = require('./routes/api');
@@ -44,7 +49,32 @@ app.use(async (req, res, next) => {
     if (dbStore.mongoReadyPromise) {
       await dbStore.mongoReadyPromise;
     }
+    if (isServerless) {
+      await dbStore.ensureFreshFromMongo();
+    }
   } catch (e) {}
+
+  if (isServerless) {
+    if (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/admin')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    }
+    const origEnd = res.end.bind(res);
+    let endScheduled = false;
+    res.end = function (...args) {
+      if (endScheduled) return res;
+      endScheduled = true;
+      if (!dbStore.hasPendingWrites()) {
+        return origEnd(...args);
+      }
+      Promise.resolve()
+        .then(() => dbStore.flushPendingMongoWrites(8000))
+        .catch(err => console.error('[Serverless Flush Error]:', err?.message || err))
+        .finally(() => {
+          origEnd(...args);
+        });
+      return res;
+    };
+  }
   next();
 });
 
