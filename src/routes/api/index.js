@@ -375,6 +375,7 @@ router.get("/wishlist", protect, wishlistCtrl.getWishlist);
 router.post("/wishlist/toggle", protect, wishlistCtrl.toggleWishlistItem);
 router.post("/wishlist/items", protect, wishlistCtrl.addWishlistItem);
 router.delete("/wishlist/items/:productId", protect, wishlistCtrl.removeWishlistItem);
+router.post("/wishlist/add-to-cart", protect, wishlistCtrl.addWishlistItemsToCart);
 
 // 6. USER MANAGEMENT & PROFILE ROUTES (Trash, Restore & Full RBAC)
 router.get("/users/trash", protect, authorize("admin"), userCtrl.getTrashUsers);

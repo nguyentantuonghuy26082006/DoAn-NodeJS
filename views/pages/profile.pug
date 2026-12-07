@@ -592,6 +592,7 @@ block content
         //- TAB 5: WISHLIST (Sản phẩm yêu thích)
         //- ----------------------------------------------------
         - const _profileWishlistItems = (wishlist && Array.isArray(wishlist.items)) ? wishlist.items : []
+        - const _inStockWishlistCount = _profileWishlistItems.filter(i => i && i.inStock).length
         #tab-wishlist.tab-content(style="display: none;")
           div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;")
             div
@@ -600,8 +601,16 @@ block content
                 | Sản Phẩm Yêu Thích
               p#profileWishlistSubtitle(style="color: var(--text-muted); font-size: 0.83rem; margin: 4px 0 0;")
                 = _profileWishlistItems.length > 0 ? `Bạn đang lưu ${_profileWishlistItems.length} sản phẩm trong tài khoản của mình.` : 'Danh sách sản phẩm yêu thích được lưu riêng theo tài khoản của bạn.'
-            a.btn.btn-sm(href="/shop", style="background: #0F172A; color: #FFF; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; text-decoration: none;")
-              | + Khám Phá Sản Phẩm
+            div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+              button#btnWishlistAddAll.btn.btn-sm(
+                type="button",
+                onclick="openWishlistBulkAddModal()",
+                style=`display: ${_inStockWishlistCount > 0 ? 'inline-flex' : 'none'}; align-items: center; gap: 6px; background: #0F172A; color: #FFFFFF; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; box-shadow: 0 2px 6px rgba(15,23,42,0.14);`
+              )
+                i(data-lucide="shopping-bag", style="width: 15px; height: 15px; color: var(--accent-gold);")
+                span#btnWishlistAddAllText= _inStockWishlistCount > 1 ? `Thêm Tất Cả Vào Giỏ (${_inStockWishlistCount})` : 'Thêm Tất Cả Vào Giỏ'
+              a.btn.btn-sm(href="/shop", style="display: inline-flex; align-items: center; gap: 5px; background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; text-decoration: none;")
+                | + Khám Phá Sản Phẩm
 
           #profileWishlistContainer
             if _profileWishlistItems.length === 0
@@ -611,8 +620,13 @@ block content
                 p(style="font-size: 0.85rem; color: #64748B; margin: 0 0 16px;") Nhấn biểu tượng trái tim trên sản phẩm bạn thích để lưu lại xem sau trên mọi thiết bị.
                 a.btn.btn-primary(href="/shop", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;") Xem Cửa Hàng
             else
-              .profile-wishlist-grid(style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 16px;")
+              .profile-wishlist-grid(style="display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 16px;")
                 each item in _profileWishlistItems
+                  - const _cLen = Array.isArray(item.colors) ? item.colors.length : 0
+                  - const _sLen = Array.isArray(item.sizes) ? item.sizes.length : 0
+                  - const _variantParts = []
+                  - if (_cLen > 1) _variantParts.push(`${_cLen} màu`)
+                  - if (_sLen > 1) _variantParts.push(`${_sLen} size`)
                   .profile-wishlist-card(data-product-id=item.productId, style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);")
                     a(href=`/product/${item.slug}`, style="display: block; aspect-ratio: 1/1; background: #F8FAFC; overflow: hidden; position: relative;")
                       img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.name, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 100%; height: 100%; object-fit: cover; display: block;")
@@ -626,17 +640,53 @@ block content
                         if item.originalPrice > item.price && item.discount > 0
                           span(style="font-size: 0.75rem; color: #94A3B8; text-decoration: line-through;")= `${new Intl.NumberFormat('vi-VN').format(item.originalPrice)}đ`
                           span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FFF1F2; padding: 1px 6px; border-radius: 4px;")= `-${item.discount}%`
-                      div(style="margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F5F9; display: flex; gap: 8px;")
-                        a.btn.btn-sm.btn-secondary(href=`/product/${item.slug}`, style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;") Xem chi tiết
-                        button.btn.btn-sm(
-                          type="button",
-                          data-wishlist-managed="profile",
-                          onclick=`removeProfileWishlistItem('${item.productId}', this)`,
-                          title="Bỏ khỏi danh sách yêu thích",
-                          style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
-                        )
-                          i(data-lucide="heart-off", style="width: 13px; height: 13px;")
-                          span Bỏ tim
+                      if item.inStock && _variantParts.length > 0
+                        div(style="font-size: 0.72rem; color: #64748B; font-weight: 600;")= _variantParts.join(' • ')
+                      div(style="margin-top: auto; padding-top: 10px; border-top: 1px solid #F1F5F9; display: flex; flex-direction: column; gap: 8px;")
+                        if item.inStock
+                          button.btn.btn-sm(
+                            type="button",
+                            onclick=`handleWishlistCardAddToCart('${item.productId}', this)`,
+                            style="width: 100%; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; border-radius: 7px; border: none; background: #0F172A; color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s;"
+                          )
+                            i(data-lucide="shopping-bag", style="width: 14px; height: 14px; color: var(--accent-gold);")
+                            span= item.needsVariantSelection ? 'Chọn phân loại & Thêm giỏ' : 'Thêm vào giỏ hàng'
+                        else
+                          button.btn.btn-sm(
+                            type="button",
+                            disabled,
+                            style="width: 100%; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; border-radius: 7px; border: 1px solid #E2E8F0; background: #F8FAFC; color: #94A3B8; cursor: not-allowed;"
+                          ) Tạm hết hàng
+                        div(style="display: flex; gap: 8px;")
+                          a.btn.btn-sm.btn-secondary(href=`/product/${item.slug}`, style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;") Xem chi tiết
+                          button.btn.btn-sm(
+                            type="button",
+                            data-wishlist-managed="profile",
+                            onclick=`removeProfileWishlistItem('${item.productId}', this)`,
+                            title="Bỏ khỏi danh sách yêu thích",
+                            style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                          )
+                            i(data-lucide="heart-off", style="width: 13px; height: 13px;")
+                            span Bỏ tim
+
+  //- Wishlist Add-To-Cart Modal (Single SKU Quick-Picker & Bulk Add All)
+  #wishlistCartModal(
+    style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); z-index: 9990; align-items: center; justify-content: center; padding: 16px;",
+    onclick="if (event.target === this) closeWishlistCartModal()"
+  )
+    div(style="width: 100%; max-width: 580px; max-height: 88vh; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);")
+      div(style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #FAF8F5;")
+        div
+          h3#wishlistCartModalTitle(style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;") Thêm vào giỏ hàng
+          p#wishlistCartModalSub(style="margin: 2px 0 0; font-size: 0.78rem; color: #64748B;") Chọn phân loại và số lượng phù hợp trước khi thêm vào giỏ.
+        button(
+          type="button",
+          onclick="closeWishlistCartModal()",
+          aria-label="Đóng",
+          style="width: 32px; height: 32px; border-radius: 50%; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 1.1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"
+        ) &times;
+      #wishlistCartModalBody(style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px;")
+      #wishlistCartModalFooter(style="padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #F8FAFC; display: flex; flex-direction: column; gap: 10px;")
 
   include ../partials/return-request-modal
   script(src="/js/vn-banks.js?v=20261201c")
@@ -1071,12 +1121,115 @@ block content
       return new Intl.NumberFormat('vi-VN').format(Math.max(0, Number(n) || 0)) + 'đ';
     }
 
+    function normSkuKey(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .trim();
+    }
+
+    function resolveWishlistItemSku(item, selectedColor, selectedSize) {
+      if (!item) return { variantId: '', color: 'Tiêu chuẩn', size: '', price: 0, originalPrice: 0, stock: 0, image: '/images/placeholder-accessory.svg' };
+      const mode = item.skuMode || 'simple';
+      const reqCol = String(selectedColor || (item.defaultSelection && item.defaultSelection.color) || '').trim();
+      const reqSize = String(selectedSize !== undefined ? selectedSize : ((item.defaultSelection && item.defaultSelection.size) || '')).trim();
+      const colNorm = normSkuKey(reqCol);
+      const sizeNorm = normSkuKey(reqSize);
+      const fallbackImg = item.image || '/images/placeholder-accessory.svg';
+      const vars = Array.isArray(item.variants) ? item.variants : [];
+      const sizes = Array.isArray(item.sizes) ? item.sizes : [];
+      const colors = Array.isArray(item.colors) ? item.colors : [];
+
+      if (mode === '2d' && vars.length > 0) {
+        let matched = vars.find(v =>
+          (!colNorm || normSkuKey(v.colorName || v.name) === colNorm) &&
+          (!sizeNorm || normSkuKey(v.size) === sizeNorm)
+        );
+        if (!matched && colNorm) {
+          const sameColor = vars.filter(v => normSkuKey(v.colorName || v.name) === colNorm);
+          matched = sameColor.find(v => Number(v.stock) > 0) || sameColor[0];
+        }
+        if (!matched) matched = vars.find(v => Number(v.stock) > 0) || vars[0];
+        return {
+          variantId: String(matched.id || ''),
+          color: String(matched.colorName || reqCol || 'Tiêu chuẩn').trim(),
+          size: String(matched.size || reqSize || '').trim(),
+          price: Number(matched.price) || Number(item.price) || 0,
+          originalPrice: Number(matched.originalPrice) || Number(matched.price) || Number(item.originalPrice) || 0,
+          stock: Math.max(0, Number(matched.stock) || 0),
+          image: matched.image || fallbackImg
+        };
+      }
+
+      if (mode === 'color' && vars.length > 0) {
+        const matched = vars.find(v => normSkuKey(v.colorName || v.name) === colNorm) || vars.find(v => Number(v.stock) > 0) || vars[0];
+        return {
+          variantId: String(matched.id || ''),
+          color: String(matched.colorName || matched.name || reqCol || 'Tiêu chuẩn').trim(),
+          size: '',
+          price: Number(matched.price) || Number(item.price) || 0,
+          originalPrice: Number(matched.originalPrice) || Number(matched.price) || Number(item.originalPrice) || 0,
+          stock: Math.max(0, Number(matched.stock) || 0),
+          image: matched.image || fallbackImg
+        };
+      }
+
+      if (mode === 'size' && sizes.length > 0) {
+        const sMatch = sizes.find(s => normSkuKey(s.name) === sizeNorm) || sizes.find(s => Number(s.stock) > 0) || sizes[0];
+        const cMatch = colors.find(c => normSkuKey(c.name) === colNorm) || colors[0];
+        return {
+          variantId: '',
+          color: cMatch ? cMatch.name : (reqCol || 'Tiêu chuẩn'),
+          size: sMatch ? sMatch.name : '',
+          price: Number(sMatch && sMatch.price) || Number(item.price) || 0,
+          originalPrice: Number(sMatch && sMatch.originalPrice) || Number(item.originalPrice) || Number(item.price) || 0,
+          stock: Math.max(0, Number(sMatch && sMatch.stock) || 0),
+          image: (cMatch && cMatch.image) || fallbackImg
+        };
+      }
+
+      const cMatch = colors.find(c => normSkuKey(c.name) === colNorm) || colors[0];
+      return {
+        variantId: '',
+        color: cMatch ? cMatch.name : (reqCol || 'Tiêu chuẩn'),
+        size: '',
+        price: Number(item.price) || 0,
+        originalPrice: Number(item.originalPrice) || Number(item.price) || 0,
+        stock: Math.max(0, Number(item.stock) || 0),
+        image: (cMatch && cMatch.image) || fallbackImg
+      };
+    }
+
+    function getSizesForWishlistColor(item, selectedColor) {
+      if (!item) return [];
+      const mode = item.skuMode || 'simple';
+      const sizes = Array.isArray(item.sizes) ? item.sizes : [];
+      if (mode !== '2d') return sizes;
+      const colNorm = normSkuKey(selectedColor);
+      const vars = Array.isArray(item.variants) ? item.variants : [];
+      return sizes.map(s => {
+        const sNorm = normSkuKey(s.name);
+        const matchV = vars.find(v => normSkuKey(v.colorName || v.name) === colNorm && normSkuKey(v.size) === sNorm);
+        return {
+          name: s.name,
+          stock: matchV ? Math.max(0, Number(matchV.stock) || 0) : 0,
+          price: matchV ? Number(matchV.price) || Number(item.price) : Number(item.price)
+        };
+      });
+    }
+
     function renderProfileWishlist() {
       const container = document.getElementById('profileWishlistContainer');
       if (!container) return;
       const items = Array.isArray(window.__PROFILE_WISHLIST_ITEMS__) ? window.__PROFILE_WISHLIST_ITEMS__ : [];
       const badge = document.getElementById('profileWishlistNavBadge');
       const subtitle = document.getElementById('profileWishlistSubtitle');
+      const addAllBtn = document.getElementById('btnWishlistAddAll');
+      const addAllText = document.getElementById('btnWishlistAddAllText');
+      const inStockCount = items.filter(i => i && i.inStock).length;
 
       if (badge) {
         badge.textContent = String(items.length);
@@ -1086,6 +1239,12 @@ block content
         subtitle.textContent = items.length > 0
           ? `Bạn đang lưu ${items.length} sản phẩm trong tài khoản của mình.`
           : 'Danh sách sản phẩm yêu thích được lưu riêng theo tài khoản của bạn.';
+      }
+      if (addAllBtn) {
+        addAllBtn.style.display = inStockCount > 0 ? 'inline-flex' : 'none';
+      }
+      if (addAllText) {
+        addAllText.textContent = inStockCount > 1 ? `Thêm Tất Cả Vào Giỏ (${inStockCount})` : 'Thêm Tất Cả Vào Giỏ';
       }
 
       if (!items.length) {
@@ -1099,35 +1258,488 @@ block content
         `;
       } else {
         container.innerHTML = `
-          <div class="profile-wishlist-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 16px;">
-            ${items.map(item => `
-              <div class="profile-wishlist-card" data-product-id="${escWishlistHtml(item.productId)}" style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="display: block; aspect-ratio: 1/1; background: #F8FAFC; overflow: hidden; position: relative;">
-                  <img src="${escWishlistHtml(item.image || '/images/placeholder-accessory.svg')}" alt="${escWishlistHtml(item.name)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 100%; height: 100%; object-fit: cover; display: block;">
-                  ${item.inStock ? '' : '<span style="position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.85); color: #FFF; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 4px;">Tạm hết hàng</span>'}
-                </a>
-                <div style="padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
-                  <span style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;">${escWishlistHtml(item.categoryName || 'Phụ kiện')}</span>
-                  <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="font-size: 0.9rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.35;">${escWishlistHtml(item.name)}</a>
-                  <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
-                    <strong style="font-size: 0.95rem; font-weight: 800; color: #0F172A;">${fmtVndWishlist(item.price)}</strong>
-                    ${item.originalPrice > item.price && item.discount > 0 ? `<span style="font-size: 0.75rem; color: #94A3B8; text-decoration: line-through;">${fmtVndWishlist(item.originalPrice)}</span><span style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FFF1F2; padding: 1px 6px; border-radius: 4px;">-${Number(item.discount)}%</span>` : ''}
-                  </div>
-                  <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F5F9; display: flex; gap: 8px;">
-                    <a class="btn btn-sm btn-secondary" href="/product/${encodeURIComponent(item.slug || item.productId)}" style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;">Xem chi tiết</a>
-                    <button class="btn btn-sm" type="button" data-wishlist-managed="profile" onclick="removeProfileWishlistItem('${escWishlistHtml(item.productId)}', this)" title="Bỏ khỏi danh sách yêu thích" style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                      <i data-lucide="heart-off" style="width: 13px; height: 13px;"></i>
-                      <span>Bỏ tim</span>
-                    </button>
+          <div class="profile-wishlist-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 16px;">
+            ${items.map(item => {
+              const pidEsc = escWishlistHtml(item.productId);
+              const pidJs = JSON.stringify(String(item.productId || '')).replace(/"/g, '&quot;');
+              const cLen = Array.isArray(item.colors) ? item.colors.length : 0;
+              const sLen = Array.isArray(item.sizes) ? item.sizes.length : 0;
+              const vParts = [];
+              if (cLen > 1) vParts.push(`${cLen} màu`);
+              if (sLen > 1) vParts.push(`${sLen} size`);
+              const primaryCta = item.inStock
+                ? `<button class="btn btn-sm" type="button" onclick="handleWishlistCardAddToCart(${pidJs}, this)" style="width: 100%; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; border-radius: 7px; border: none; background: #0F172A; color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s;"><i data-lucide="shopping-bag" style="width: 14px; height: 14px; color: var(--accent-gold);"></i><span>${item.needsVariantSelection ? 'Chọn phân loại & Thêm giỏ' : 'Thêm vào giỏ hàng'}</span></button>`
+                : `<button class="btn btn-sm" type="button" disabled style="width: 100%; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; border-radius: 7px; border: 1px solid #E2E8F0; background: #F8FAFC; color: #94A3B8; cursor: not-allowed;">Tạm hết hàng</button>`;
+
+              return `
+                <div class="profile-wishlist-card" data-product-id="${pidEsc}" style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                  <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="display: block; aspect-ratio: 1/1; background: #F8FAFC; overflow: hidden; position: relative;">
+                    <img src="${escWishlistHtml(item.image || '/images/placeholder-accessory.svg')}" alt="${escWishlistHtml(item.name)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                    ${item.inStock ? '' : '<span style="position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.85); color: #FFF; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 4px;">Tạm hết hàng</span>'}
+                  </a>
+                  <div style="padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                    <span style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;">${escWishlistHtml(item.categoryName || 'Phụ kiện')}</span>
+                    <a href="/product/${encodeURIComponent(item.slug || item.productId)}" style="font-size: 0.9rem; font-weight: 700; color: #0F172A; text-decoration: none; line-height: 1.35;">${escWishlistHtml(item.name)}</a>
+                    <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+                      <strong style="font-size: 0.95rem; font-weight: 800; color: #0F172A;">${fmtVndWishlist(item.price)}</strong>
+                      ${item.originalPrice > item.price && item.discount > 0 ? `<span style="font-size: 0.75rem; color: #94A3B8; text-decoration: line-through;">${fmtVndWishlist(item.originalPrice)}</span><span style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FFF1F2; padding: 1px 6px; border-radius: 4px;">-${Number(item.discount)}%</span>` : ''}
+                    </div>
+                    ${item.inStock && vParts.length > 0 ? `<div style="font-size: 0.72rem; color: #64748B; font-weight: 600;">${escWishlistHtml(vParts.join(' • '))}</div>` : ''}
+                    <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid #F1F5F9; display: flex; flex-direction: column; gap: 8px;">
+                      ${primaryCta}
+                      <div style="display: flex; gap: 8px;">
+                        <a class="btn btn-sm btn-secondary" href="/product/${encodeURIComponent(item.slug || item.productId)}" style="flex: 1; text-align: center; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; text-decoration: none;">Xem chi tiết</a>
+                        <button class="btn btn-sm" type="button" data-wishlist-managed="profile" onclick="removeProfileWishlistItem(${pidJs}, this)" title="Bỏ khỏi danh sách yêu thích" style="padding: 7px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 7px; border: 1px solid #FECDD3; background: #FFF1F2; color: #E11D48; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                          <i data-lucide="heart-off" style="width: 13px; height: 13px;"></i>
+                          <span>Bỏ tim</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         `;
       }
       if (window.lucide) lucide.createIcons();
     }
+
+    let wishlistModalState = null;
+
+    function closeWishlistCartModal() {
+      const modal = document.getElementById('wishlistCartModal');
+      if (modal) modal.style.display = 'none';
+      wishlistModalState = null;
+    }
+
+    function handleWishlistCardAddToCart(productId, btn) {
+      const items = Array.isArray(window.__PROFILE_WISHLIST_ITEMS__) ? window.__PROFILE_WISHLIST_ITEMS__ : [];
+      const item = items.find(i => String(i.productId) === String(productId));
+      if (!item || !item.inStock) {
+        if (typeof showToast === 'function') showToast('Sản phẩm hiện đang tạm hết hàng.', 'error');
+        return;
+      }
+      if (item.needsVariantSelection) {
+        openWishlistSinglePickerModal(item);
+        return;
+      }
+      const sku = resolveWishlistItemSku(item);
+      if (sku.stock <= 0) {
+        if (typeof showToast === 'function') showToast('Sản phẩm hiện đang tạm hết hàng.', 'error');
+        return;
+      }
+      submitWishlistAddToCart(
+        [{
+          productId: item.productId,
+          variantId: sku.variantId,
+          color: sku.color,
+          size: sku.size,
+          quantity: 1
+        }],
+        { removeFromWishlist: false, triggerBtn: btn, closeModal: false }
+      );
+    }
+
+    function openWishlistSinglePickerModal(item) {
+      const def = item.defaultSelection || resolveWishlistItemSku(item);
+      wishlistModalState = {
+        mode: 'single',
+        item,
+        color: def.color || '',
+        size: def.size || '',
+        quantity: 1,
+        removeFromWishlist: false
+      };
+      renderWishlistCartModal();
+      const modal = document.getElementById('wishlistCartModal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function openWishlistBulkAddModal() {
+      const items = Array.isArray(window.__PROFILE_WISHLIST_ITEMS__) ? window.__PROFILE_WISHLIST_ITEMS__ : [];
+      if (!items.length) return;
+      const rows = items.map(item => {
+        const sku = resolveWishlistItemSku(item);
+        return {
+          item,
+          checked: Boolean(item.inStock && sku.stock > 0),
+          color: sku.color || '',
+          size: sku.size || '',
+          quantity: 1
+        };
+      });
+      wishlistModalState = {
+        mode: 'bulk',
+        rows,
+        removeFromWishlist: false
+      };
+      renderWishlistCartModal();
+      const modal = document.getElementById('wishlistCartModal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function renderWishlistCartModal() {
+      if (!wishlistModalState) return;
+      const titleEl = document.getElementById('wishlistCartModalTitle');
+      const subEl = document.getElementById('wishlistCartModalSub');
+      const bodyEl = document.getElementById('wishlistCartModalBody');
+      const footerEl = document.getElementById('wishlistCartModalFooter');
+      if (!bodyEl || !footerEl) return;
+
+      if (wishlistModalState.mode === 'single') {
+        const st = wishlistModalState;
+        const item = st.item;
+        const sku = resolveWishlistItemSku(item, st.color, st.size);
+        st.color = sku.color;
+        st.size = sku.size;
+        if (sku.stock > 0) {
+          st.quantity = Math.max(1, Math.min(sku.stock, Number(st.quantity) || 1));
+        } else {
+          st.quantity = 1;
+        }
+        const colors = Array.isArray(item.colors) ? item.colors : [];
+        const sizeOpts = getSizesForWishlistColor(item, st.color);
+        const stockLabel = sku.stock > 0
+          ? `<span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 99px;">Còn ${sku.stock} sản phẩm</span>`
+          : `<span style="font-size: 0.72rem; font-weight: 700; color: #DC2626; background: #FEF2F2; border: 1px solid #FECACA; padding: 2px 8px; border-radius: 99px;">Phiên bản tạm hết hàng</span>`;
+
+        if (titleEl) titleEl.textContent = 'Chọn phân loại sản phẩm';
+        if (subEl) subEl.textContent = 'Phiên bản sẽ được kiểm tra tồn kho và lưu trực tiếp vào giỏ hàng của bạn.';
+
+        bodyEl.innerHTML = `
+          <div style="display: flex; gap: 14px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #F1F5F9;">
+            <img src="${escWishlistHtml(sku.image || item.image || '/images/placeholder-accessory.svg')}" alt="${escWishlistHtml(item.name)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 76px; height: 76px; object-fit: cover; border-radius: 10px; border: 1px solid #E2E8F0; flex-shrink: 0;">
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 0.95rem; font-weight: 800; color: #0F172A; line-height: 1.35;">${escWishlistHtml(item.name)}</div>
+              <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+                <strong style="font-size: 1.05rem; font-weight: 800; color: #B45309;">${fmtVndWishlist(sku.price)}</strong>
+                ${sku.originalPrice > sku.price ? `<span style="font-size: 0.8rem; color: #94A3B8; text-decoration: line-through;">${fmtVndWishlist(sku.originalPrice)}</span>` : ''}
+                ${stockLabel}
+              </div>
+            </div>
+          </div>
+
+          ${colors.length > 0 ? `
+            <div>
+              <div style="font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 8px;">Màu sắc: <span style="color: #0F172A;">${escWishlistHtml(st.color)}</span></div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                ${colors.map(c => {
+                  const active = normSkuKey(c.name) === normSkuKey(st.color);
+                  const cJs = JSON.stringify(String(c.name || '')).replace(/"/g, '&quot;');
+                  return `<button type="button" onclick="selectWishlistModalColor(${cJs})" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1.5px solid ${active ? '#0F172A' : '#CBD5E1'}; background: ${active ? '#0F172A' : '#FFFFFF'}; color: ${active ? '#FFFFFF' : '#334155'}; font-size: 0.8rem; font-weight: 700; cursor: pointer;"><span style="width: 12px; height: 12px; border-radius: 50%; background: ${escWishlistHtml(c.hex || '#111827')}; border: 1px solid rgba(255,255,255,0.6);"></span><span>${escWishlistHtml(c.name)}</span></button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${sizeOpts.length > 0 ? `
+            <div>
+              <div style="font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 8px;">Kích thước (Size): <span style="color: #0F172A;">${escWishlistHtml(st.size)}</span></div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                ${sizeOpts.map(s => {
+                  const active = normSkuKey(s.name) === normSkuKey(st.size);
+                  const disabled = Number(s.stock) <= 0;
+                  const sJs = JSON.stringify(String(s.name || '')).replace(/"/g, '&quot;');
+                  return `<button type="button" ${disabled ? 'disabled' : `onclick="selectWishlistModalSize(${sJs})"`} style="padding: 6px 13px; border-radius: 8px; border: 1.5px solid ${disabled ? '#E2E8F0' : (active ? '#0F172A' : '#CBD5E1')}; background: ${disabled ? '#F8FAFC' : (active ? '#0F172A' : '#FFFFFF')}; color: ${disabled ? '#94A3B8' : (active ? '#FFFFFF' : '#334155')}; font-size: 0.8rem; font-weight: 700; cursor: ${disabled ? 'not-allowed' : 'pointer'}; text-decoration: ${disabled ? 'line-through' : 'none'};">${escWishlistHtml(s.name)}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 6px;">
+            <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">Số lượng</span>
+            <div style="display: inline-flex; align-items: center; border: 1.5px solid #CBD5E1; border-radius: 8px; overflow: hidden; background: #FFF;">
+              <button type="button" onclick="adjustWishlistSingleQty(-1)" style="width: 34px; height: 34px; border: none; background: #F8FAFC; color: #0F172A; font-weight: 800; cursor: pointer;">-</button>
+              <span style="min-width: 38px; text-align: center; font-weight: 800; font-size: 0.9rem; color: #0F172A;">${st.quantity}</span>
+              <button type="button" onclick="adjustWishlistSingleQty(1)" style="width: 34px; height: 34px; border: none; background: #F8FAFC; color: #0F172A; font-weight: 800; cursor: pointer;">+</button>
+            </div>
+          </div>
+        `;
+
+        footerEl.innerHTML = `
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #475569; cursor: pointer; user-select: none;">
+            <input type="checkbox" ${st.removeFromWishlist ? 'checked' : ''} onchange="if (wishlistModalState) wishlistModalState.removeFromWishlist = this.checked;" style="width: 15px; height: 15px; accent-color: #0F172A;">
+            <span>Bỏ khỏi danh sách yêu thích sau khi thêm vào giỏ</span>
+          </label>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="closeWishlistCartModal()" style="padding: 9px 16px; font-weight: 700; border-radius: 8px;">Hủy</button>
+            <button id="btnWishlistModalSubmit" type="button" ${sku.stock <= 0 ? 'disabled' : 'onclick="confirmWishlistCartModal()"'} style="padding: 9px 18px; font-size: 0.85rem; font-weight: 700; border-radius: 8px; border: none; background: ${sku.stock <= 0 ? '#CBD5E1' : '#0F172A'}; color: #FFFFFF; cursor: ${sku.stock <= 0 ? 'not-allowed' : 'pointer'}; display: inline-flex; align-items: center; gap: 6px;">
+              <i data-lucide="shopping-bag" style="width: 15px; height: 15px; color: var(--accent-gold);"></i>
+              <span>Thêm Vào Giỏ Hàng</span>
+            </button>
+          </div>
+        `;
+      } else if (wishlistModalState.mode === 'bulk') {
+        const st = wishlistModalState;
+        let selectedCount = 0;
+        let selectedSubtotal = 0;
+
+        if (titleEl) titleEl.textContent = 'Thêm sản phẩm yêu thích vào giỏ';
+        if (subEl) subEl.textContent = 'Chọn nhanh màu sắc, kích thước và số lượng cho từng sản phẩm bạn muốn mua.';
+
+        bodyEl.innerHTML = st.rows.map((row, idx) => {
+          const item = row.item;
+          const sku = resolveWishlistItemSku(item, row.color, row.size);
+          row.color = sku.color;
+          row.size = sku.size;
+          if (sku.stock > 0) {
+            row.quantity = Math.max(1, Math.min(sku.stock, Number(row.quantity) || 1));
+          } else {
+            row.checked = false;
+            row.quantity = 1;
+          }
+          if (row.checked && sku.stock > 0) {
+            selectedCount += 1;
+            selectedSubtotal += (sku.price * row.quantity);
+          }
+
+          const colors = Array.isArray(item.colors) ? item.colors : [];
+          const sizeOpts = getSizesForWishlistColor(item, row.color);
+
+          return `
+            <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid ${row.checked ? '#CBD5E1' : '#E2E8F0'}; border-radius: 10px; background: ${item.inStock ? '#FFFFFF' : '#F8FAFC'}; opacity: ${item.inStock ? '1' : '0.68'};">
+              <input type="checkbox" ${row.checked ? 'checked' : ''} ${sku.stock <= 0 ? 'disabled' : ''} onchange="toggleWishlistBulkRow(${idx}, this.checked)" style="width: 16px; height: 16px; margin-top: 4px; accent-color: #0F172A; cursor: pointer;">
+              <img src="${escWishlistHtml(sku.image || item.image || '/images/placeholder-accessory.svg')}" alt="${escWishlistHtml(item.name)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #E2E8F0; flex-shrink: 0;">
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A; line-height: 1.35;">${escWishlistHtml(item.name)}</div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap;">
+                  <strong style="font-size: 0.85rem; color: #B45309;">${fmtVndWishlist(sku.price)}</strong>
+                  <span style="font-size: 0.72rem; color: ${sku.stock > 0 ? '#059669' : '#DC2626'}; font-weight: 700;">${sku.stock > 0 ? `Còn ${sku.stock}` : 'Hết hàng'}</span>
+                </div>
+                ${item.inStock ? `
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+                    ${colors.length > 1 ? `
+                      <select onchange="changeWishlistBulkColor(${idx}, this.value)" style="font-size: 0.76rem; padding: 4px 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #FFF; color: #0F172A; font-weight: 600;">
+                        ${colors.map(c => `<option value="${escWishlistHtml(c.name)}" ${normSkuKey(c.name) === normSkuKey(row.color) ? 'selected' : ''}>${escWishlistHtml(c.name)}</option>`).join('')}
+                      </select>
+                    ` : ''}
+                    ${sizeOpts.length > 1 ? `
+                      <select onchange="changeWishlistBulkSize(${idx}, this.value)" style="font-size: 0.76rem; padding: 4px 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #FFF; color: #0F172A; font-weight: 600;">
+                        ${sizeOpts.map(s => `<option value="${escWishlistHtml(s.name)}" ${Number(s.stock) <= 0 ? 'disabled' : ''} ${normSkuKey(s.name) === normSkuKey(row.size) ? 'selected' : ''}>Size ${escWishlistHtml(s.name)}${Number(s.stock) <= 0 ? ' (Hết)' : ''}</option>`).join('')}
+                      </select>
+                    ` : (sizeOpts.length === 1 ? `<span style="font-size: 0.73rem; color: #64748B; background: #F1F5F9; padding: 3px 7px; border-radius: 5px; font-weight: 600;">Size ${escWishlistHtml(sizeOpts[0].name)}</span>` : '')}
+                    <div style="display: inline-flex; align-items: center; border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; margin-left: auto;">
+                      <button type="button" onclick="adjustWishlistBulkQty(${idx}, -1)" style="width: 24px; height: 26px; border: none; background: #F8FAFC; font-weight: 700; cursor: pointer;">-</button>
+                      <span style="min-width: 26px; text-align: center; font-size: 0.78rem; font-weight: 800;">${row.quantity}</span>
+                      <button type="button" onclick="adjustWishlistBulkQty(${idx}, 1)" style="width: 24px; height: 26px; border: none; background: #F8FAFC; font-weight: 700; cursor: pointer;">+</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        footerEl.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #475569; cursor: pointer; user-select: none;">
+              <input type="checkbox" ${st.removeFromWishlist ? 'checked' : ''} onchange="if (wishlistModalState) wishlistModalState.removeFromWishlist = this.checked;" style="width: 15px; height: 15px; accent-color: #0F172A;">
+              <span>Bỏ khỏi yêu thích sau khi thêm</span>
+            </label>
+            <div style="font-size: 0.84rem; color: #334155;">
+              Tạm tính (${selectedCount} SP): <strong style="color: #0F172A;">${fmtVndWishlist(selectedSubtotal)}</strong>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="closeWishlistCartModal()" style="padding: 9px 16px; font-weight: 700; border-radius: 8px;">Hủy</button>
+            <button id="btnWishlistModalSubmit" type="button" ${selectedCount <= 0 ? 'disabled' : 'onclick="confirmWishlistCartModal()"'} style="padding: 9px 18px; font-size: 0.85rem; font-weight: 700; border-radius: 8px; border: none; background: ${selectedCount <= 0 ? '#CBD5E1' : '#0F172A'}; color: #FFFFFF; cursor: ${selectedCount <= 0 ? 'not-allowed' : 'pointer'}; display: inline-flex; align-items: center; gap: 6px;">
+              <i data-lucide="shopping-bag" style="width: 15px; height: 15px; color: var(--accent-gold);"></i>
+              <span>${selectedCount > 0 ? `Thêm ${selectedCount} Sản Phẩm Vào Giỏ` : 'Chọn sản phẩm'}</span>
+            </button>
+          </div>
+        `;
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function selectWishlistModalColor(colorName) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'single') return;
+      wishlistModalState.color = colorName;
+      const sizeOpts = getSizesForWishlistColor(wishlistModalState.item, colorName);
+      if (sizeOpts.length > 0) {
+        const cur = sizeOpts.find(s => normSkuKey(s.name) === normSkuKey(wishlistModalState.size));
+        if (!cur || Number(cur.stock) <= 0) {
+          const inStockSize = sizeOpts.find(s => Number(s.stock) > 0) || sizeOpts[0];
+          if (inStockSize) wishlistModalState.size = inStockSize.name;
+        }
+      }
+      renderWishlistCartModal();
+    }
+
+    function selectWishlistModalSize(sizeName) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'single') return;
+      wishlistModalState.size = sizeName;
+      renderWishlistCartModal();
+    }
+
+    function adjustWishlistSingleQty(delta) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'single') return;
+      const sku = resolveWishlistItemSku(wishlistModalState.item, wishlistModalState.color, wishlistModalState.size);
+      const maxStock = Math.max(1, sku.stock || 1);
+      wishlistModalState.quantity = Math.max(1, Math.min(maxStock, (Number(wishlistModalState.quantity) || 1) + delta));
+      renderWishlistCartModal();
+    }
+
+    function toggleWishlistBulkRow(idx, checked) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'bulk' || !wishlistModalState.rows[idx]) return;
+      wishlistModalState.rows[idx].checked = Boolean(checked);
+      renderWishlistCartModal();
+    }
+
+    function changeWishlistBulkColor(idx, colorName) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'bulk' || !wishlistModalState.rows[idx]) return;
+      const row = wishlistModalState.rows[idx];
+      row.color = colorName;
+      const sizeOpts = getSizesForWishlistColor(row.item, colorName);
+      if (sizeOpts.length > 0) {
+        const cur = sizeOpts.find(s => normSkuKey(s.name) === normSkuKey(row.size));
+        if (!cur || Number(cur.stock) <= 0) {
+          const inStockSize = sizeOpts.find(s => Number(s.stock) > 0) || sizeOpts[0];
+          if (inStockSize) row.size = inStockSize.name;
+        }
+      }
+      renderWishlistCartModal();
+    }
+
+    function changeWishlistBulkSize(idx, sizeName) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'bulk' || !wishlistModalState.rows[idx]) return;
+      wishlistModalState.rows[idx].size = sizeName;
+      renderWishlistCartModal();
+    }
+
+    function adjustWishlistBulkQty(idx, delta) {
+      if (!wishlistModalState || wishlistModalState.mode !== 'bulk' || !wishlistModalState.rows[idx]) return;
+      const row = wishlistModalState.rows[idx];
+      const sku = resolveWishlistItemSku(row.item, row.color, row.size);
+      const maxStock = Math.max(1, sku.stock || 1);
+      row.quantity = Math.max(1, Math.min(maxStock, (Number(row.quantity) || 1) + delta));
+      renderWishlistCartModal();
+    }
+
+    function confirmWishlistCartModal() {
+      if (!wishlistModalState) return;
+      const submitBtn = document.getElementById('btnWishlistModalSubmit');
+      if (wishlistModalState.mode === 'single') {
+        const sku = resolveWishlistItemSku(wishlistModalState.item, wishlistModalState.color, wishlistModalState.size);
+        if (sku.stock <= 0) {
+          if (typeof showToast === 'function') showToast('Phiên bản này hiện đã hết hàng.', 'error');
+          return;
+        }
+        submitWishlistAddToCart(
+          [{
+            productId: wishlistModalState.item.productId,
+            variantId: sku.variantId,
+            color: sku.color,
+            size: sku.size,
+            quantity: Math.max(1, Number(wishlistModalState.quantity) || 1)
+          }],
+          { removeFromWishlist: Boolean(wishlistModalState.removeFromWishlist), triggerBtn: submitBtn, closeModal: true }
+        );
+      } else if (wishlistModalState.mode === 'bulk') {
+        const chosen = [];
+        for (const row of wishlistModalState.rows) {
+          if (!row.checked) continue;
+          const sku = resolveWishlistItemSku(row.item, row.color, row.size);
+          if (sku.stock <= 0) continue;
+          chosen.push({
+            productId: row.item.productId,
+            variantId: sku.variantId,
+            color: sku.color,
+            size: sku.size,
+            quantity: Math.max(1, Math.min(sku.stock, Number(row.quantity) || 1))
+          });
+        }
+        if (!chosen.length) {
+          if (typeof showToast === 'function') showToast('Vui lòng chọn ít nhất một sản phẩm còn hàng.', 'error');
+          return;
+        }
+        submitWishlistAddToCart(chosen, {
+          removeFromWishlist: Boolean(wishlistModalState.removeFromWishlist),
+          triggerBtn: submitBtn,
+          closeModal: true
+        });
+      }
+    }
+
+    async function submitWishlistAddToCart(itemsPayload, opts = {}) {
+      const { removeFromWishlist = false, triggerBtn = null, closeModal = false } = opts;
+      const origHtml = triggerBtn ? triggerBtn.innerHTML : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.innerHTML = '<span>Đang thêm...</span>';
+      }
+
+      try {
+        const res = await fetch('/api/wishlist/add-to-cart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: itemsPayload,
+            removeFromWishlist: Boolean(removeFromWishlist)
+          })
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) {
+          throw new Error(payload.message || 'Không thể thêm sản phẩm vào giỏ hàng.');
+        }
+
+        const cartData = payload.data && payload.data.cart;
+        if (cartData && Array.isArray(cartData.items) && typeof window.syncCartItemsFromPayload === 'function') {
+          window.syncCartItemsFromPayload(cartData.items);
+        } else if (typeof window.refreshCartFromServer === 'function') {
+          await window.refreshCartFromServer();
+        }
+
+        const wishlistData = payload.data && payload.data.wishlist;
+        if (wishlistData && Array.isArray(wishlistData.items)) {
+          window.__PROFILE_WISHLIST_ITEMS__ = wishlistData.items;
+          renderProfileWishlist();
+          if (window.AtelierWishlist && typeof window.AtelierWishlist.syncFromServer === 'function') {
+            window.AtelierWishlist.syncFromServer(wishlistData.productIds || []);
+          }
+        }
+
+        if (closeModal) {
+          closeWishlistCartModal();
+        } else if (triggerBtn) {
+          triggerBtn.innerHTML = '<i data-lucide="check" style="width: 14px; height: 14px; color: #34D399;"></i><span>Đã thêm vào giỏ</span>';
+          if (window.lucide) lucide.createIcons();
+          setTimeout(() => {
+            if (document.body.contains(triggerBtn)) {
+              triggerBtn.innerHTML = origHtml;
+              triggerBtn.disabled = false;
+              if (window.lucide) lucide.createIcons();
+            }
+          }, 1500);
+        }
+
+        const skipped = (payload.data && Array.isArray(payload.data.skipped)) ? payload.data.skipped : [];
+        let toastMsg = payload.message || 'Đã thêm vào giỏ hàng!';
+        if (skipped.length > 0 && skipped[0] && skipped[0].reason) {
+          toastMsg += ` (${skipped[0].reason})`;
+        }
+        if (typeof showToast === 'function') {
+          showToast(toastMsg, skipped.length > 0 ? 'info' : 'success');
+        }
+      } catch (err) {
+        if (triggerBtn) {
+          triggerBtn.innerHTML = origHtml;
+          triggerBtn.disabled = false;
+          if (window.lucide) lucide.createIcons();
+        }
+        if (typeof showToast === 'function') {
+          showToast(err.message || 'Lỗi kết nối máy chủ.', 'error');
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && wishlistModalState) {
+        closeWishlistCartModal();
+      }
+    });
 
     async function refreshProfileWishlist() {
       try {

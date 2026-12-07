@@ -402,6 +402,13 @@ async function clearCart() {
   }
 }
 
+function syncCartItemsFromPayload(items) {
+  if (Array.isArray(items)) {
+    activeCartItems = items;
+    updateCartBadge();
+  }
+}
+
 window.getCart = getCart;
 window.saveCart = saveCart;
 window.addToCart = addToCart;
@@ -409,6 +416,7 @@ window.updateCartItemQty = updateCartItemQty;
 window.removeCartItem = removeCartItem;
 window.clearCart = clearCart;
 window.refreshCartFromServer = refreshCartFromServer;
+window.syncCartItemsFromPayload = syncCartItemsFromPayload;
 window.getVoucherStorageKey = getVoucherStorageKey;
 
 function initCartInteractions() {

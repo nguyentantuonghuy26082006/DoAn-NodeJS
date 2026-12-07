@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const Wishlist = require('../models/Wishlist');
 const dbStore = require('./dbStore');
 const { isServerless } = require('../utils/runtimeEnv');
+const sizeCatalog = require('../utils/sizeCatalog');
 
 const DEFAULT_DATA_FILE = path.join(__dirname, '../data/wishlists.json');
 
@@ -162,7 +163,14 @@ class WishlistStore {
       prod.image ||
       '/images/placeholder-accessory.svg';
 
-    if (prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0) {
+    const hasVariants = Boolean(prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0);
+    const hasSizesList = Boolean(prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0);
+    const variantsHaveSizes = hasVariants && prod.variants.some(v => v && String(v.size || '').trim() !== '');
+    const skuMode = (hasVariants && (Boolean(prod.hasSizes) || variantsHaveSizes))
+      ? '2d'
+      : ((!hasVariants && hasSizesList) ? 'size' : (hasVariants ? 'color' : 'simple'));
+
+    if (hasVariants) {
       const validVars = prod.variants
         .filter(v => v && Number(v.price) > 0)
         .sort((a, b) => Number(a.price) - Number(b.price));
@@ -178,7 +186,104 @@ class WishlistStore {
       disc = Math.max(1, Math.floor(((origPrice - minPrice) / origPrice) * 100 + 1e-9));
     }
 
-    const stock = Math.max(0, Math.round(Number(prod.stock) || 0));
+    const variants = hasVariants
+      ? prod.variants.filter(Boolean).map(v => {
+          const vPrice = Number(v.price) > 0 ? Number(v.price) : minPrice;
+          const vOrig = Number(v.originalPrice) > 0 ? Number(v.originalPrice) : Math.max(vPrice, origPrice);
+          const colorName = String(v.colorName || '').trim() ||
+            (v.size ? String(v.name || '').split('/')[0].trim() : String(v.name || '').trim()) ||
+            'Tiêu chuẩn';
+          return {
+            id: String(v.id || ''),
+            name: String(v.name || colorName),
+            colorName,
+            hex: v.color || '#111827',
+            size: String(v.size || '').trim(),
+            price: vPrice,
+            originalPrice: vOrig,
+            stock: Math.max(0, Math.round(Number(v.stock) || 0)),
+            image: v.image || displayImg
+          };
+        })
+      : [];
+
+    const colors = hasVariants
+      ? sizeCatalog.extractUniqueColorsFromVariants(prod.variants)
+      : (Array.isArray(prod.colors) && prod.colors.length > 0
+          ? prod.colors.filter(Boolean).map(c => ({
+              name: typeof c === 'string' ? c.trim() : String(c.name || 'Tiêu chuẩn').trim(),
+              hex: (typeof c === 'object' && c.hex) ? c.hex : '#111827',
+              image: (typeof c === 'object' && c.image) ? c.image : ''
+            }))
+          : []);
+
+    let sizes = [];
+    if (skuMode === '2d') {
+      sizes = sizeCatalog.buildSizeSummaryFromVariants(prod.variants, sizeCatalog.extractOrderedSizes(prod)).map(s => ({
+        name: String(s.name || '').trim(),
+        stock: Math.max(0, Math.round(Number(s.stock) || 0))
+      }));
+    } else if (skuMode === 'size') {
+      sizes = prod.sizes.filter(Boolean).map(s => {
+        const sPrice = Number(s.price) > 0 ? Number(s.price) : minPrice;
+        const sOrig = Number(s.originalPrice) > 0
+          ? Number(s.originalPrice)
+          : (Number(s.price) > 0 ? Number(s.price) : origPrice);
+        return {
+          name: String(s.name || '').trim(),
+          stock: Math.max(0, Math.round(Number(s.stock) || 0)),
+          price: sPrice,
+          originalPrice: sOrig
+        };
+      });
+    }
+
+    let stock = Math.max(0, Math.round(Number(prod.stock) || 0));
+    if (skuMode === '2d' || skuMode === 'color') {
+      stock = variants.reduce((sum, v) => sum + v.stock, 0);
+    } else if (skuMode === 'size') {
+      stock = sizes.reduce((sum, s) => sum + s.stock, 0);
+    }
+
+    let defaultSelection;
+    if (skuMode === '2d' || skuMode === 'color') {
+      const pick = variants.find(v => v.stock > 0) || variants[0] || null;
+      defaultSelection = pick
+        ? {
+            variantId: pick.id,
+            color: pick.colorName,
+            size: pick.size || '',
+            price: pick.price,
+            originalPrice: pick.originalPrice,
+            stock: pick.stock,
+            image: pick.image || displayImg
+          }
+        : { variantId: '', color: 'Tiêu chuẩn', size: '', price: minPrice, originalPrice: origPrice, stock, image: displayImg };
+    } else if (skuMode === 'size') {
+      const pickSize = sizes.find(s => s.stock > 0) || sizes[0] || null;
+      const pickColor = colors[0] || null;
+      defaultSelection = {
+        variantId: '',
+        color: pickColor ? pickColor.name : 'Tiêu chuẩn',
+        size: pickSize ? pickSize.name : '',
+        price: pickSize ? pickSize.price : minPrice,
+        originalPrice: pickSize ? pickSize.originalPrice : origPrice,
+        stock: pickSize ? pickSize.stock : stock,
+        image: (pickColor && pickColor.image) || displayImg
+      };
+    } else {
+      const pickColor = colors[0] || null;
+      defaultSelection = {
+        variantId: '',
+        color: pickColor ? pickColor.name : 'Tiêu chuẩn',
+        size: '',
+        price: minPrice,
+        originalPrice: origPrice,
+        stock,
+        image: (pickColor && pickColor.image) || displayImg
+      };
+    }
+
     return {
       productId: String(prod.id),
       id: String(prod.id),
@@ -191,8 +296,14 @@ class WishlistStore {
       image: displayImg,
       stock,
       inStock: stock > 0,
-      hasVariants: Boolean(prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0),
-      hasSizes: Boolean(prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0),
+      hasVariants,
+      hasSizes: Boolean(hasSizesList || skuMode === '2d'),
+      skuMode,
+      variants,
+      colors,
+      sizes,
+      defaultSelection,
+      needsVariantSelection: Boolean(colors.length > 1 || sizes.length > 1),
       isSale: Boolean(prod.isSale) && disc >= 15,
       isFeatured: Boolean(prod.isFeatured),
       savedAt: toIsoSafe(savedAt)
