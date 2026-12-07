@@ -116,9 +116,9 @@ block content
                 | Doanh Thu &amp; Đơn Hàng Theo Ngày
               p(style="font-size: 0.78rem; color: var(--text-muted); margin: 3px 0 0;")= `Dòng tiền bán hàng thực tế đã trừ đơn hủy (${(rangeLabel || 'toàn thời gian').toLowerCase()}).`
             .chart-legend-badge
-              span(style="display: inline-block; width: 10px; height: 10px; background: #D97706; border-radius: 50%; margin-right: 5px;")
+              span(style="display: inline-block; width: 10px; height: 10px; background: linear-gradient(180deg, #D97706, #F59E0B); border-radius: 3px; margin-right: 6px; vertical-align: -1px;")
               | Doanh Thu (VNĐ) &bull; 
-              span(style="display: inline-block; width: 10px; height: 10px; background: #2563EB; border-radius: 50%; margin-right: 5px; margin-left: 8px;")
+              span(style="display: inline-block; width: 14px; height: 3px; background: #2563EB; border-radius: 2px; margin-right: 6px; margin-left: 10px; vertical-align: 3px;")
               | Số Đơn
           
           div(style="position: relative; height: 320px; width: 100%;")
@@ -341,52 +341,80 @@ block content
       Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
       Chart.defaults.color = '#64748B';
 
-      // 1. BIỂU ĐỒ 1: DOANH THU & ĐƠN HÀNG THEO THỜI GIAN (AREA + LINE)
+      // 1. BIỂU ĐỒ 1: DOANH THU & ĐƠN HÀNG THEO THỜI GIAN (EXECUTIVE BAR + SMOOTH LINE COMBO)
       const timelineLabels = !{analytics.timelineLabels};
       const timelineRevenue = !{analytics.timelineRevenue};
       const timelineOrders = !{analytics.timelineOrders};
 
       const ctxRev = document.getElementById('revenueTimelineChart').getContext('2d');
-      const gradientRev = ctxRev.createLinearGradient(0, 0, 0, 300);
-      gradientRev.addColorStop(0, 'rgba(217, 119, 6, 0.28)');
-      gradientRev.addColorStop(1, 'rgba(217, 119, 6, 0.01)');
+      const gradientBar = ctxRev.createLinearGradient(0, 0, 0, 310);
+      gradientBar.addColorStop(0, 'rgba(217, 119, 6, 0.92)');
+      gradientBar.addColorStop(0.65, 'rgba(245, 158, 11, 0.72)');
+      gradientBar.addColorStop(1, 'rgba(251, 191, 36, 0.30)');
+
+      const hoverCrosshairPlugin = {
+        id: 'hoverCrosshair',
+        afterDatasetsDraw: function(chart) {
+          const tooltip = chart.tooltip;
+          if (!tooltip || !tooltip.getActiveElements || tooltip.getActiveElements().length === 0) return;
+          const { ctx, chartArea } = chart;
+          const x = tooltip.caretX;
+          if (x < chartArea.left || x > chartArea.right) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+          ctx.moveTo(x, chartArea.top);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
 
       new Chart(ctxRev, {
-        type: 'line',
+        type: 'bar',
         data: {
           labels: timelineLabels,
           datasets: [
             {
+              type: 'bar',
               label: 'Doanh Thu (VNĐ)',
               data: timelineRevenue,
-              borderColor: '#D97706',
-              backgroundColor: gradientRev,
-              fill: true,
-              tension: 0.38,
-              borderWidth: 3,
-              pointBackgroundColor: '#FFFFFF',
-              pointBorderColor: '#D97706',
-              pointBorderWidth: 2,
-              pointRadius: 5,
-              pointHoverRadius: 7,
+              backgroundColor: gradientBar,
+              hoverBackgroundColor: '#B45309',
+              borderRadius: { topLeft: 6, topRight: 6 },
+              borderSkipped: 'bottom',
+              barPercentage: 0.68,
+              categoryPercentage: 0.78,
+              maxBarThickness: 28,
+              order: 2,
               yAxisID: 'yRevenue',
               isCurrency: true
             },
             {
+              type: 'line',
               label: 'Số Đơn Hàng',
               data: timelineOrders,
               borderColor: '#2563EB',
               backgroundColor: 'transparent',
-              borderDash: [5, 5],
-              tension: 0.3,
-              borderWidth: 2,
-              pointBackgroundColor: '#2563EB',
-              pointRadius: 4,
+              fill: false,
+              tension: 0.35,
+              cubicInterpolationMode: 'monotone',
+              borderWidth: 2.25,
+              pointRadius: 0,
+              pointHitRadius: 18,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: '#FFFFFF',
+              pointHoverBorderColor: '#2563EB',
+              pointHoverBorderWidth: 2.5,
+              order: 1,
               yAxisID: 'yOrders',
               isCurrency: false
             }
           ]
         },
+        plugins: [hoverCrosshairPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
@@ -403,8 +431,13 @@ block content
               titleFont: { size: 12, weight: 'bold' },
               bodyFont: { size: 12 },
               padding: 12,
-              cornerRadius: 8,
+              cornerRadius: 10,
+              usePointStyle: true,
+              boxPadding: 6,
               callbacks: {
+                title: function(items) {
+                  return items && items.length ? 'Ngày ' + items[0].label : '';
+                },
                 label: function(ctx) {
                   const val = ctx.raw || 0;
                   if (ctx.dataset.isCurrency) {
@@ -417,32 +450,48 @@ block content
           },
           scales: {
             x: {
+              border: { display: false },
               grid: { display: false },
-              ticks: { font: { size: 11, weight: '600' } }
+              ticks: {
+                autoSkip: true,
+                maxTicksLimit: 10,
+                maxRotation: 0,
+                minRotation: 0,
+                padding: 8,
+                color: '#64748B',
+                font: { size: 11, weight: '600' }
+              }
             },
             yRevenue: {
               type: 'linear',
               position: 'left',
               beginAtZero: true,
-              grid: { color: 'rgba(226, 232, 240, 0.6)' },
+              grace: '12%',
+              border: { display: false },
+              grid: { color: 'rgba(226, 232, 240, 0.65)' },
               ticks: {
+                maxTicksLimit: 6,
+                padding: 8,
                 callback: function(v) {
                   if (v === 0) return '0đ';
                   if (v >= 1000000) return Number((v / 1000000).toFixed(1)) + 'Mđ';
                   return Math.round(v / 1000) + 'Kđ';
                 },
-                font: { size: 10 }
+                font: { size: 11 }
               }
             },
             yOrders: {
               type: 'linear',
               position: 'right',
               beginAtZero: true,
+              grace: '15%',
+              border: { display: false },
               grid: { display: false },
               ticks: {
-                stepSize: 1,
+                maxTicksLimit: 6,
                 precision: 0,
-                font: { size: 10 }
+                padding: 8,
+                font: { size: 11 }
               }
             }
           }
