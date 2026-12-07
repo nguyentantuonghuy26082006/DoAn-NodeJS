@@ -396,7 +396,7 @@ block content
                         div
                           div(style="font-weight: 700; color: #1E293B; font-size: 0.8125rem;")= b.author || 'Atelier Editorial'
                           div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;")
-                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
 
                     //- 5. Total Views
                     td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
@@ -514,7 +514,7 @@ block content
                         div
                           div(style="font-weight: 700; color: #64748B; font-size: 0.8125rem;")= b.author || 'Atelier Editorial'
                           div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;")
-                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+                            = new Date(b.createdAt || Date.now()).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
 
                     //- 5. Total Views
                     td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")

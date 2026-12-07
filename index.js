@@ -1,3 +1,5 @@
+process.env.TZ = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+
 const app = require('./src/app');
 const dbStore = require('./src/services/dbStore');
 const inventoryLogStore = require('./src/services/inventoryLogStore');

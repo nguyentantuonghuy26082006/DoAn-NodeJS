@@ -126,7 +126,7 @@ class EmailService {
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Thời gian gửi:</td>
-                  <td style="padding: 6px 0; color: #475569;">${new Date().toLocaleString('vi-VN')}</td>
+                  <td style="padding: 6px 0; color: #475569;">${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}</td>
                 </tr>
                 <tr>
                   <td style="padding: 10px 0 4px; color: #64748B; vertical-align: top;" colspan="2">
@@ -278,7 +278,7 @@ class EmailService {
                 ${replyContent.replace(/\n/g, '<br>')}
               </div>
               <div style="margin-top: 14px; font-size: 12px; color: #166534; font-weight: 600;">
-                — ${adminName || 'Ban Quản Trị Atelier Accessories'} (${new Date().toLocaleDateString('vi-VN')})
+                — ${adminName || 'Ban Quản Trị Atelier Accessories'} (${new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})
               </div>
             </div>
 

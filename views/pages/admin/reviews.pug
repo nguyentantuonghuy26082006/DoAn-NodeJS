@@ -153,7 +153,7 @@ block content
                             else
                               span(style="font-size: 0.7rem; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px; margin-top: 3px; display: inline-block;") Khách đánh giá
                             div(style="font-size: 0.72rem; color: #94A3B8; margin-top: 4px;")
-                              = new Date(rev.createdAt).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+                              = new Date(rev.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric', hour12: false })
 
                       //- Product Column
                       td(style="padding: 16px 20px; vertical-align: top;")
@@ -196,7 +196,7 @@ block content
                                 = rev.adminReply.adminName || 'Quản Trị Viên (Admin)'
                               if rev.adminReply.repliedAt
                                 span(style="font-size: 0.7rem; color: #94A3B8;")
-                                  = new Date(rev.adminReply.repliedAt).toLocaleDateString('vi-VN')
+                                  = new Date(rev.adminReply.repliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                             div(style="font-size: 0.825rem; color: #1E293B; line-height: 1.5;")= rev.adminReply.comment
                         else
                           div(style="margin-top: 6px;")

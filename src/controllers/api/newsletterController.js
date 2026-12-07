@@ -256,8 +256,8 @@ const exportSubscribers = (req, res) => {
     let csv = '\uFEFFSTT,Email,Nguon Dang Ky,Ma Voucher,Ngay Dang Ky,Trang Thai\n';
 
     subscribers.forEach((s, idx) => {
-      const date = new Date(s.createdAt).toLocaleDateString('vi-VN');
-      const time = new Date(s.createdAt).toLocaleTimeString('vi-VN');
+      const date = new Date(s.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+      const time = new Date(s.createdAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
       csv += `"${idx + 1}","${s.email}","${s.source || 'Website'}","${s.voucherCode || 'ATELIER100'}","${date} ${time}","${s.status || 'active'}"\n`;
     });
 

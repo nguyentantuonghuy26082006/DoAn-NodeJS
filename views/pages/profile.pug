@@ -254,7 +254,7 @@ block content
                   .order-card-header(style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;")
                     div
                       strong(style="font-size: 1.0625rem; color: #0F172A;")= `Mã đơn: ${ord.orderCode}`
-                      span(style="color: var(--text-muted); font-size: 0.8125rem; margin-left: 12px;")= new Date(ord.createdAt).toLocaleDateString('vi-VN')
+                      span(style="color: var(--text-muted); font-size: 0.8125rem; margin-left: 12px;")= new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                     div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
                       if eff === 'awaiting_payment'
                         span.badge(style="background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; font-weight: 700; padding: 4px 10px; border-radius: 99px;") Chờ thanh toán

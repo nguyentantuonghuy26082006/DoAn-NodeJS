@@ -129,7 +129,7 @@ block content
                 if initialOrder.isPrivacyMasked
                   span(style="font-size: 0.72rem; font-weight: 600; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 99px;") Đã che bớt PII
               div(style="font-size: 0.8125rem; color: var(--text-muted);")
-                | Thời gian đặt: #{new Date(initialOrder.createdAt).toLocaleString('vi-VN')}
+                | Thời gian đặt: #{new Date(initialOrder.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}
             
             .header-actions-right(style="display: flex; gap: 10px;")
               button.btn.btn-sm.btn-outline(type="button", onclick="window.print()")
@@ -376,7 +376,7 @@ block content
                 ${privacyBadge}
               </div>
               <div style="font-size: 0.8125rem; color: var(--text-muted);">
-                Thời gian đặt: ${order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN') : ''}
+                Thời gian đặt: ${order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : ''}
               </div>
             </div>
             <div style="display: flex; gap: 10px;">

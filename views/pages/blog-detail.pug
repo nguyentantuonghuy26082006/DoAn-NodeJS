@@ -30,7 +30,7 @@ block content
               .article-stats
                 span
                   i(data-lucide="calendar", style="width: 14px; height: 14px;")
-                  = new Date(blog.createdAt).toLocaleDateString('vi-VN')
+                  = new Date(blog.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                 span
                   i(data-lucide="clock", style="width: 14px; height: 14px;")
                   = blog.readTime
@@ -72,7 +72,7 @@ block content
                     .related-info
                       span.rel-cat= rel.category
                       h4= rel.title
-                      span.rel-date= new Date(rel.createdAt).toLocaleDateString('vi-VN')
+                      span.rel-date= new Date(rel.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
 
         // Sidebar
         aside.article-sidebar

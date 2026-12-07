@@ -6,6 +6,7 @@ const { getMembershipTier } = require('../utils/membershipHelper');
 const { classifyOrder } = require('../utils/orderWorkflow');
 const pricingPolicy = require('../utils/pricingPolicy');
 const storePolicy = require('../utils/storePolicy');
+const { toVnDateKey } = require('../utils/vnTime');
 
 const GEMINI_TIMEOUT_MS = 8000;
 const PRIMARY_FALLBACK_MODEL = 'gemini-4-hydrogen';
@@ -550,7 +551,7 @@ function buildPrivateAccountSnapshot(
       voucherCode: o.voucherCode || '',
       shippingFee: Math.max(0, Number(o.shippingFee) || 0),
       totalAmount: Math.max(0, Number(o.totalAmount) || 0),
-      createdAt: o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : '',
+      createdAt: o.createdAt ? toVnDateKey(o.createdAt) : '',
       canContinuePayment: Boolean(wf.canContinuePayment),
       canCustomerCancel: Boolean(wf.canCustomerCancel),
       items
@@ -1850,7 +1851,7 @@ function formatVoucherLine(v) {
       : `giảm ${formatVnd(v.value)}`;
   const minLabel = v.minOrderValue > 0 ? ` • đơn tối thiểu ${formatVnd(v.minOrderValue)}` : '';
   const condLabel = v.eligibilitySummary ? ` • ${v.eligibilitySummary}` : '';
-  const expiryLabel = v.endDate ? ` • HSD ${new Date(v.endDate).toLocaleDateString('vi-VN')}` : '';
+  const expiryLabel = v.endDate ? ` • HSD ${new Date(v.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : '';
   return `- **${v.code}**: ${v.name} — ${discountLabel}${minLabel}${condLabel}${expiryLabel}`;
 }
 

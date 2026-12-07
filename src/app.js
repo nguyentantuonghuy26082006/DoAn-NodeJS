@@ -1,3 +1,5 @@
+process.env.TZ = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
@@ -11,6 +13,7 @@ const webRoutes = require('./routes/web');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec, swaggerUiOptions } = require('./config/swagger');
 const { swaggerFullSpec, swaggerFullUiOptions } = require('./config/swaggerFull');
+const { VN_TIMEZONE, formatVnDate, formatVnTime, formatVnDateTime } = require('./utils/vnTime');
 
 const app = express();
 
@@ -20,6 +23,10 @@ app.set('trust proxy', 1);
 // 1. Template Engine Setup (Pug SSR)
 app.set('view engine', 'pug');
 app.set('views', path.join(__dirname, '../views'));
+app.locals.VN_TIMEZONE = VN_TIMEZONE;
+app.locals.formatVnDate = formatVnDate;
+app.locals.formatVnTime = formatVnTime;
+app.locals.formatVnDateTime = formatVnDateTime;
 
 // 2. Built-in Middlewares (Hỗ trợ tải ảnh / bài viết dung lượng lớn)
 app.use(morgan('dev'));

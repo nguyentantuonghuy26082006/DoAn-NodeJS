@@ -117,7 +117,7 @@ block content
               
               .cover-meta-item
                 i(data-lucide="calendar", style="width: 14px; height: 14px; color: #94A3B8;")
-                span= new Date(coverStory.createdAt).toLocaleDateString('vi-VN')
+                span= new Date(coverStory.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
               
               .cover-meta-item
                 i(data-lucide="clock", style="width: 14px; height: 14px; color: #94A3B8;")
@@ -171,7 +171,7 @@ block content
                     )
                     span= blog.author
                   span.meta-dot &bull;
-                  span= new Date(blog.createdAt).toLocaleDateString('vi-VN')
+                  span= new Date(blog.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                 
                 h3.journal-card-title
                   a(href=`/blog/${blog.slug}`)= blog.title

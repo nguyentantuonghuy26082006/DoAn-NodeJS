@@ -286,7 +286,7 @@ class VoucherService {
         // Bảo vệ riêng cho trạng thái isVoucherUsed của Subscriber với mã chào mừng ATELIER100
         if (rawCode === 'ATELIER100' && subscriber.isVoucherUsed) {
           const usedDate = subscriber.voucherUsedAt
-            ? new Date(subscriber.voucherUsedAt).toLocaleDateString('vi-VN')
+            ? new Date(subscriber.voucherUsedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
             : 'đơn hàng trước';
           return {
             valid: false,

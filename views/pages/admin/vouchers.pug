@@ -315,7 +315,7 @@ block content
                     td(style="padding: 14px 14px; vertical-align: middle; color: #94A3B8;")
                       = `${v.usedCount || 0} lượt`
                     td(style="padding: 14px 14px; vertical-align: middle; color: #94A3B8; font-size: 0.75rem;")
-                      = v.deletedAt ? new Date(v.deletedAt).toLocaleDateString('vi-VN') : '-'
+                      = v.deletedAt ? new Date(v.deletedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '-'
                     td(style="padding: 14px 14px; text-align: center; vertical-align: middle;")
                       span.badge(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 4px;") Đã xóa tạm
                     td(style="padding: 14px 16px; text-align: center; vertical-align: middle;")

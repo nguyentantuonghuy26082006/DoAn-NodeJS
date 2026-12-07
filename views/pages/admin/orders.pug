@@ -253,7 +253,7 @@ block content
                       div(style="display: flex; align-items: center; gap: 8px;")
                         span.order-code-badge(style="font-family: monospace; font-weight: 700; font-size: 0.875rem; color: var(--text-main); background: #F1F5F9; padding: 3px 8px; border-radius: 4px;")= ord.orderCode
                       div(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;")
-                        = new Date(ord.createdAt).toLocaleDateString('vi-VN') + ' ' + new Date(ord.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})
+                        = new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' ' + new Date(ord.createdAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })
 
                     // Col 2: Customer Name & Phone
                     td(style="padding: 14px 14px;")
@@ -420,7 +420,7 @@ block content
                       div(style="display: flex; align-items: center; gap: 8px;")
                         span.order-code-badge(style="font-family: monospace; font-weight: 700; font-size: 0.875rem; color: #991B1B; background: #FEE2E2; padding: 3px 8px; border-radius: 4px;")= ord.orderCode
                       div(style="font-size: 0.75rem; color: #991B1B; margin-top: 4px;")
-                        | Đã xóa: #{ord.deletedAt ? new Date(ord.deletedAt).toLocaleDateString('vi-VN') + ' ' + new Date(ord.deletedAt).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'}) : 'Gần đây'}
+                        | Đã xóa: #{ord.deletedAt ? new Date(ord.deletedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' ' + new Date(ord.deletedAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }) : 'Gần đây'}
 
                     // Col 2: Customer Name & Phone
                     td(style="padding: 14px 14px;")
@@ -1032,7 +1032,7 @@ block content
               </div>
 
               <div style="font-size: 10px; color: #64748B; margin-top: 3px;">
-                Ngày in: ${new Date().toLocaleDateString('vi-VN')} ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}
+                Ngày in: ${new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })}
               </div>
             </div>
           </div>
@@ -1050,7 +1050,7 @@ block content
             <div>
               <div style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">THÔNG TIN ĐƠN HÀNG</div>
               <div>Mã vận đơn: <strong style="font-family: monospace; color: #0F172A; font-size: 12.5px;">${ord.orderCode}</strong></div>
-              <div>Thời gian đặt: <span>${new Date(ord.createdAt).toLocaleDateString('vi-VN')} ${new Date(ord.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}</span></div>
+              <div>Thời gian đặt: <span>${new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${new Date(ord.createdAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>
               <div>Phương thức: <strong>${paymentText}</strong></div>
               <div>Tình trạng: <span style="font-weight: 800; color: ${isPaid ? '#059669' : '#DC2626'};">${isPaid ? 'ĐÃ THANH TOÁN (0đ)' : 'THU TIỀN KHI GIAO (COD)'}</span></div>
             </div>
@@ -1757,7 +1757,7 @@ block content
         const id = r.id.replace('order-row-', '');
         const ord = initialOrders.find(o => String(o.id) === String(id)) || initialTrashOrders.find(o => String(o.id) === String(id)) || {};
         const code = ord.orderCode || r.getAttribute('data-code') || '';
-        const date = ord.createdAt ? new Date(ord.createdAt).toLocaleString('vi-VN') : '';
+        const date = ord.createdAt ? new Date(ord.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : '';
         const name = `"${(ord.customerName || '').replace(/"/g, '""')}"`;
         const phone = `"${ord.customerPhone || ''}"`;
         const address = `"${(ord.shippingAddress || '').replace(/"/g, '""')}"`;
@@ -1790,7 +1790,7 @@ block content
       currentModalOrder = ord;
       currentModalOrderId = ord.id;
       document.getElementById('modalOrderCode').textContent = ord.orderCode;
-      document.getElementById('modalOrderDate').textContent = 'Đặt lúc: ' + new Date(ord.createdAt).toLocaleString('vi-VN');
+      document.getElementById('modalOrderDate').textContent = 'Đặt lúc: ' + new Date(ord.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
       document.getElementById('modalCustomerName').textContent = ord.customerName || '-';
       document.getElementById('modalCustomerPhone').textContent = ord.customerPhone || '-';
       document.getElementById('modalShippingAddress').textContent = ord.shippingAddress || '-';
@@ -1875,7 +1875,7 @@ block content
       }
 
       const paidTimeHtml = ord.paidAt
-        ? `<div style="font-size: 0.72rem; color: #64748B; margin-top: 4px;">Ghi nhận: ${new Date(ord.paidAt).toLocaleString('vi-VN')}</div>`
+        ? `<div style="font-size: 0.72rem; color: #64748B; margin-top: 4px;">Ghi nhận: ${new Date(ord.paidAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}</div>`
         : '';
 
       const inlineConfirmHtml = (!isPaidOrd && isOnlineOrd && !isClosedOrd) ? `
@@ -1915,7 +1915,7 @@ block content
         ? `<div class="tx-audit-notice">${escHtml(ord.paymentErrorMessage)}</div>`
         : '';
       const auditNoticeHtml = (ord.cancelledAt || ord.expiredAt || ord.cancelReason)
-        ? `<div class="tx-audit-notice">${ord.cancelledAt ? `Hủy lúc ${new Date(ord.cancelledAt).toLocaleString('vi-VN')} bởi ${escHtml(ord.cancelledByName || ord.cancelledBy || 'N/A')}` : (ord.expiredAt ? `Hết hạn lúc ${new Date(ord.expiredAt).toLocaleString('vi-VN')}` : '')}${ord.cancelReason ? ` • Lý do: ${escHtml(ord.cancelReason)}` : ''}</div>`
+        ? `<div class="tx-audit-notice">${ord.cancelledAt ? `Hủy lúc ${new Date(ord.cancelledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })} bởi ${escHtml(ord.cancelledByName || ord.cancelledBy || 'N/A')}` : (ord.expiredAt ? `Hết hạn lúc ${new Date(ord.expiredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}` : '')}${ord.cancelReason ? ` • Lý do: ${escHtml(ord.cancelReason)}` : ''}</div>`
         : '';
 
       document.getElementById('modalPaymentPanel').innerHTML = `

@@ -8,17 +8,13 @@ const { getMembershipTier } = require('../../utils/membershipHelper');
 const orderWorkflow = require('../../utils/orderWorkflow');
 const checkoutGuardService = require('../../services/checkoutGuardService');
 const sizeCatalog = require('../../utils/sizeCatalog');
+const { toVnDateKey, getVnDayStart, fillVnDateRange } = require('../../utils/vnTime');
 
 const LOW_STOCK_THRESHOLD = 10;
 const CATEGORY_PALETTE = ['#D97706', '#2563EB', '#059669', '#7C3AED', '#DC2626', '#EA580C', '#0891B2', '#4F46E5', '#DB2777', '#65A30D'];
 
 function toLocalDateKey(dateInput) {
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '';
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return toVnDateKey(dateInput);
 }
 
 function formatDayMonth(dateKey) {
@@ -67,7 +63,7 @@ const renderDashboard = (req, res) => {
   let rangeStart = null;
   if (activeRange === '7d' || activeRange === '30d') {
     const daysBack = activeRange === '7d' ? 6 : 29;
-    rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack, 0, 0, 0, 0);
+    rangeStart = getVnDayStart(now, daysBack);
   }
 
   const orders = rangeStart
@@ -146,25 +142,17 @@ const renderDashboard = (req, res) => {
 
   let timelineKeys = Object.keys(dailyMap).sort();
   const todayKey = toLocalDateKey(now);
-  const fillDateRange = (startDate, endDate) => {
-    const keys = [];
-    const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-    const end = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
-    while (cur <= end) {
-      keys.push(toLocalDateKey(cur));
-      cur.setDate(cur.getDate() + 1);
-    }
-    return keys;
-  };
 
   if (rangeStart) {
-    timelineKeys = fillDateRange(rangeStart, now);
+    timelineKeys = fillVnDateRange(toLocalDateKey(rangeStart), todayKey);
   } else if (timelineKeys.length > 0) {
-    const [y, m, d] = timelineKeys[0].split('-').map(Number);
-    const earliest = new Date(y, m - 1, d);
-    const daySpan = Math.round((now - earliest) / (1000 * 60 * 60 * 24));
+    const [ey, em, ed] = timelineKeys[0].split('-').map(Number);
+    const [ty, tm, td] = todayKey.split('-').map(Number);
+    const earliestUtc = Date.UTC(ey, em - 1, ed);
+    const todayUtc = Date.UTC(ty, tm - 1, td);
+    const daySpan = Math.round((todayUtc - earliestUtc) / (1000 * 60 * 60 * 24));
     if (daySpan >= 0 && daySpan <= 60) {
-      timelineKeys = fillDateRange(earliest, now);
+      timelineKeys = fillVnDateRange(timelineKeys[0], todayKey);
     }
   } else {
     timelineKeys = [todayKey];
