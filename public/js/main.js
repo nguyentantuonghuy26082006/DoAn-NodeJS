@@ -732,20 +732,285 @@ function initMobileDrawer() {
   }
 }
 
-// Header Search Suggestions
-function initSearchSuggestions() {
-  const searchInput = document.getElementById('header-search-input');
-  const suggestions = document.getElementById('search-suggestions');
-  if (!searchInput || !suggestions) return;
+function escapeSearchHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-  searchInput.addEventListener('focus', () => {
-    suggestions.classList.add('show');
+function normalizeSearchVi(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+function highlightSearchMatch(text, query) {
+  const raw = String(text || '');
+  const qNorm = normalizeSearchVi(String(query || '').trim());
+  if (!qNorm) return escapeSearchHtml(raw);
+
+  let normText = '';
+  const origIndices = [];
+  for (let i = 0; i < raw.length; i++) {
+    const chNorm = normalizeSearchVi(raw[i]);
+    for (let k = 0; k < chNorm.length; k++) {
+      normText += chNorm[k];
+      origIndices.push(i);
+    }
+  }
+
+  const tokens = qNorm.split(/\s+/).filter(Boolean);
+  const ranges = [];
+  for (const tok of tokens) {
+    let pos = normText.indexOf(tok);
+    while (pos !== -1) {
+      const startOrig = origIndices[pos];
+      const endOrig = origIndices[pos + tok.length - 1] + 1;
+      ranges.push([startOrig, endOrig]);
+      pos = normText.indexOf(tok, pos + tok.length);
+    }
+  }
+
+  if (!ranges.length) return escapeSearchHtml(raw);
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [ranges[0]];
+  for (let i = 1; i < ranges.length; i++) {
+    const prev = merged[merged.length - 1];
+    if (ranges[i][0] <= prev[1]) {
+      prev[1] = Math.max(prev[1], ranges[i][1]);
+    } else {
+      merged.push(ranges[i]);
+    }
+  }
+
+  let out = '';
+  let cursor = 0;
+  for (const [s, e] of merged) {
+    if (s > cursor) out += escapeSearchHtml(raw.slice(cursor, s));
+    out += `<mark class="search-hl">${escapeSearchHtml(raw.slice(s, e))}</mark>`;
+    cursor = e;
+  }
+  if (cursor < raw.length) out += escapeSearchHtml(raw.slice(cursor));
+  return out;
+}
+
+function formatSearchPrice(n) {
+  return new Intl.NumberFormat('vi-VN').format(Math.max(0, Number(n) || 0)) + 'đ';
+}
+
+function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMobileDrawer = false }) {
+  if (!inputEl || !panelEl || !liveEl) return;
+
+  let debounceTimer = null;
+  let activeController = null;
+  let lastRenderedQuery = null;
+  let activeIndex = -1;
+
+  function openPanel() {
+    if (isMobileDrawer) {
+      panelEl.style.display = 'block';
+    } else {
+      panelEl.classList.add('show');
+    }
+  }
+
+  function closePanel() {
+    activeIndex = -1;
+    if (isMobileDrawer) {
+      panelEl.style.display = 'none';
+    } else {
+      panelEl.classList.remove('show');
+    }
+  }
+
+  function showPopularMode() {
+    lastRenderedQuery = null;
+    activeIndex = -1;
+    liveEl.style.display = 'none';
+    liveEl.innerHTML = '';
+    if (popularEl) {
+      popularEl.style.display = 'block';
+      openPanel();
+    } else {
+      closePanel();
+    }
+  }
+
+  function renderLiveResults(query, data) {
+    const items = Array.isArray(data && data.suggestions) ? data.suggestions : [];
+    const cats = Array.isArray(data && data.categories) ? data.categories : [];
+    const totalMatches = Number(data && data.totalMatches) || items.length;
+    activeIndex = -1;
+
+    let html = '';
+    if (cats.length > 0) {
+      html += `
+        <div class="search-live-section-title">Danh mục phù hợp</div>
+        <div class="search-cat-chips">
+          ${cats.map(c => `<a class="search-cat-chip" href="/shop?category=${encodeURIComponent(c.slug || c.id)}">${highlightSearchMatch(c.name, query)} <span style="opacity:0.65;">(${Number(c.itemCount) || 0})</span></a>`).join('')}
+        </div>
+      `;
+    }
+
+    if (items.length > 0) {
+      html += `
+        <div class="search-live-section-title">Sản phẩm gợi ý (${totalMatches})</div>
+        <div class="search-result-list">
+          ${items.map(p => {
+            const href = `/product/${encodeURIComponent(p.slug || p.id)}`;
+            const imgSrc = escapeSearchHtml(p.image || '/images/placeholder-accessory.svg');
+            const badgeHtml = !p.inStock
+              ? '<span style="color:#DC2626;font-weight:700;">• Hết hàng</span>'
+              : (p.discount > 0 ? `<span style="color:#E11D48;font-weight:700;">-${Number(p.discount)}%</span>` : '');
+            return `
+              <a class="search-result-item" href="${href}">
+                <img class="search-result-thumb" src="${imgSrc}" alt="${escapeSearchHtml(p.name)}" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';">
+                <div class="search-result-info">
+                  <div class="search-result-title">${highlightSearchMatch(p.name, query)}</div>
+                  <div class="search-result-meta">
+                    <span>${escapeSearchHtml(p.categoryName || 'Phụ kiện')}</span>
+                    ${badgeHtml}
+                  </div>
+                </div>
+                <div class="search-result-price-col">
+                  <span class="search-result-price">${formatSearchPrice(p.price)}</span>
+                  ${p.originalPrice > p.price && p.discount > 0 ? `<span class="search-result-orig">${formatSearchPrice(p.originalPrice)}</span>` : ''}
+                </div>
+              </a>
+            `;
+          }).join('')}
+        </div>
+        <a class="search-result-footer" href="/shop?search=${encodeURIComponent(query)}">
+          Xem tất cả ${totalMatches} kết quả cho "${escapeSearchHtml(query)}" &rarr;
+        </a>
+      `;
+      if (popularEl) popularEl.style.display = 'none';
+    } else {
+      html = `
+        <div class="search-empty-state">
+          Không tìm thấy sản phẩm nào khớp với "<strong>${escapeSearchHtml(query)}</strong>"
+        </div>
+      `;
+      if (popularEl) popularEl.style.display = 'block';
+    }
+
+    liveEl.innerHTML = html;
+    liveEl.style.display = 'block';
+    openPanel();
+  }
+
+  async function fetchSuggestions(rawVal) {
+    const q = String(rawVal || '').trim();
+    if (!q) {
+      showPopularMode();
+      return;
+    }
+
+    if (activeController) {
+      activeController.abort();
+    }
+    activeController = new AbortController();
+
+    if (lastRenderedQuery === null) {
+      liveEl.innerHTML = '<div class="search-loading-state">Đang tìm sản phẩm phù hợp...</div>';
+      liveEl.style.display = 'block';
+      openPanel();
+    }
+
+    try {
+      const res = await fetch(`/api/products/suggest?q=${encodeURIComponent(q)}&limit=6`, {
+        cache: 'no-store',
+        signal: activeController.signal
+      });
+      const json = await res.json();
+      if (inputEl.value.trim() !== q) return;
+      if (res.ok && json && json.success && json.data) {
+        lastRenderedQuery = q;
+        renderLiveResults(q, json.data);
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  inputEl.addEventListener('focus', () => {
+    const q = inputEl.value.trim();
+    if (!q) {
+      showPopularMode();
+    } else if (lastRenderedQuery === q) {
+      openPanel();
+    } else {
+      fetchSuggestions(q);
+    }
+  });
+
+  inputEl.addEventListener('input', () => {
+    const q = inputEl.value.trim();
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (!q) {
+      if (activeController) activeController.abort();
+      showPopularMode();
+      return;
+    }
+    openPanel();
+    debounceTimer = setTimeout(() => {
+      fetchSuggestions(q);
+    }, 160);
+  });
+
+  inputEl.addEventListener('keydown', (e) => {
+    const rows = Array.from(liveEl.querySelectorAll('.search-result-item'));
+    if (e.key === 'Escape') {
+      closePanel();
+      return;
+    }
+    if (!rows.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      openPanel();
+      activeIndex = (activeIndex + 1) % rows.length;
+      rows.forEach((r, idx) => r.classList.toggle('is-active', idx === activeIndex));
+      rows[activeIndex].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIndex = activeIndex <= 0 ? rows.length - 1 : activeIndex - 1;
+      rows.forEach((r, idx) => r.classList.toggle('is-active', idx === activeIndex));
+      rows[activeIndex].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && activeIndex >= 0 && rows[activeIndex]) {
+      e.preventDefault();
+      window.location.href = rows[activeIndex].getAttribute('href');
+    }
   });
 
   document.addEventListener('click', (e) => {
-    if (!searchInput.contains(e.target) && !suggestions.contains(e.target)) {
-      suggestions.classList.remove('show');
+    if (!inputEl.contains(e.target) && !panelEl.contains(e.target)) {
+      closePanel();
     }
+  });
+}
+
+// Header & Mobile Search Suggestions (Live Autocomplete)
+function initSearchSuggestions() {
+  bindLiveSearchAutocomplete({
+    inputEl: document.getElementById('header-search-input'),
+    panelEl: document.getElementById('search-suggestions'),
+    popularEl: document.getElementById('search-popular-panel'),
+    liveEl: document.getElementById('search-live-panel'),
+    isMobileDrawer: false
+  });
+
+  bindLiveSearchAutocomplete({
+    inputEl: document.getElementById('mobile-search-input'),
+    panelEl: document.getElementById('mobile-search-suggestions'),
+    popularEl: null,
+    liveEl: document.getElementById('mobile-search-suggestions'),
+    isMobileDrawer: true
   });
 }
 

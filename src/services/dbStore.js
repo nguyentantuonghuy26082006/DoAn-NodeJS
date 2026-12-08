@@ -1383,6 +1383,129 @@ class DBStore {
     };
   }
 
+  suggestProducts(rawQuery = '', { limit = 6 } = {}) {
+    const cleanQuery = String(rawQuery || '').trim();
+    const qRaw = cleanQuery.toLowerCase();
+    const qNorm = removeVietnameseTones(qRaw);
+    if (!qNorm) {
+      return { query: '', totalMatches: 0, suggestions: [], categories: [] };
+    }
+
+    const qTokens = qNorm.split(/\s+/).filter(Boolean);
+    const maxItems = Math.min(12, Math.max(1, Number(limit) || 6));
+    const activeProducts = (this.data.products || []).filter(p => p && !p.isDeleted && !p.isHidden);
+
+    const scored = [];
+    for (const p of activeProducts) {
+      const nameRaw = String(p.name || '').toLowerCase().trim();
+      const nameNorm = removeVietnameseTones(nameRaw);
+      const nameWords = nameNorm.split(/[^a-z0-9]+/).filter(Boolean);
+      const catNorm = removeVietnameseTones(p.categoryName || '');
+      const catWords = catNorm.split(/[^a-z0-9]+/).filter(Boolean);
+      const skuNorm = removeVietnameseTones(p.id || '');
+      const slugNorm = removeVietnameseTones(p.slug || '');
+      const variantNorm = Array.isArray(p.variants)
+        ? removeVietnameseTones(p.variants.map(v => (v && (v.colorName || v.name)) || '').join(' '))
+        : '';
+      const combinedNorm = `${nameNorm} ${catNorm} ${variantNorm}`;
+
+      let score = 0;
+      if (nameNorm.startsWith(qNorm)) {
+        score = 100 + (nameRaw.startsWith(qRaw) ? 10 : 0);
+      } else if (qTokens.length > 1 && qTokens.every(tok => nameWords.some(w => w.startsWith(tok)))) {
+        score = 85;
+      } else if (nameWords.some(w => w.startsWith(qNorm))) {
+        score = 80 + (nameRaw.split(/\s+/).some(w => w.startsWith(qRaw)) ? 5 : 0);
+      } else if (catNorm.startsWith(qNorm) || catWords.some(w => w.startsWith(qNorm))) {
+        score = 60;
+      } else if (nameNorm.includes(qNorm) || (qTokens.length > 1 && qTokens.every(tok => combinedNorm.includes(tok)))) {
+        score = 45;
+      } else if (qNorm.length >= 2 && (skuNorm.includes(qNorm) || slugNorm.includes(qNorm) || variantNorm.includes(qNorm))) {
+        score = 25;
+      } else if (qNorm.length >= 3 && removeVietnameseTones(p.description || '').includes(qNorm)) {
+        score = 25;
+      }
+
+      if (score <= 0) continue;
+
+      let displayImg =
+        (Array.isArray(p.images) && p.images[0]) ||
+        p.image ||
+        '/images/placeholder-accessory.svg';
+      let price = Math.max(0, Number(p.price) || 0);
+      let originalPrice = Math.max(price, Number(p.originalPrice) || price);
+      let stock = Math.max(0, Math.round(Number(p.stock) || 0));
+
+      if (p.hasVariants && Array.isArray(p.variants) && p.variants.length > 0) {
+        const validVars = p.variants
+          .filter(v => v && Number(v.price) > 0)
+          .sort((a, b) => Number(a.price) - Number(b.price));
+        const minVar = validVars[0] || p.variants[0];
+        if (minVar) {
+          price = Math.max(0, Number(minVar.price) || price);
+          originalPrice = Math.max(price, Number(minVar.originalPrice) || price);
+          if (minVar.image) displayImg = minVar.image;
+        }
+        stock = p.variants.reduce((sum, v) => sum + Math.max(0, Math.round(Number(v && v.stock) || 0)), 0);
+      } else if (p.hasSizes && Array.isArray(p.sizes) && p.sizes.length > 0) {
+        stock = p.sizes.reduce((sum, s) => sum + Math.max(0, Math.round(Number(s && s.stock) || 0)), 0);
+      }
+
+      const discount = originalPrice > price && price > 0
+        ? Math.max(1, Math.floor(((originalPrice - price) / originalPrice) * 100 + 1e-9))
+        : 0;
+
+      scored.push({
+        score,
+        inStock: stock > 0,
+        createdAtMs: new Date(p.createdAt || 0).getTime() || 0,
+        item: {
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          categoryName: p.categoryName || 'Phụ kiện',
+          image: displayImg,
+          price,
+          originalPrice,
+          discount,
+          isSale: pricingPolicy.isEffectiveFlashSale(p),
+          stock,
+          inStock: stock > 0,
+          createdAt: p.createdAt || null
+        }
+      });
+    }
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
+      return b.createdAtMs - a.createdAtMs;
+    });
+
+    const visibleCategories = this.getCategories({ includeHidden: false, includeDeleted: false }) || [];
+    const matchedCategories = visibleCategories
+      .filter(c => {
+        const cNorm = removeVietnameseTones(c.name || '');
+        const cWords = cNorm.split(/[^a-z0-9]+/).filter(Boolean);
+        if (cNorm.startsWith(qNorm) || cWords.some(w => w.startsWith(qNorm))) return true;
+        return qNorm.length >= 2 && cNorm.includes(qNorm);
+      })
+      .slice(0, 3)
+      .map(c => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        itemCount: c.itemCount || 0
+      }));
+
+    return {
+      query: cleanQuery,
+      totalMatches: scored.length,
+      suggestions: scored.slice(0, maxItems).map(s => s.item),
+      categories: matchedCategories
+    };
+  }
+
   getProductById(id) {
     if (!id) return null;
     const strId = String(id).trim();

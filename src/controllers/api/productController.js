@@ -114,6 +114,27 @@ function normalizePricingAndSale(body = {}, existingProduct = null) {
   return normalized;
 }
 
+// @desc    Live autocomplete search suggestions (Tiki-style relevance)
+// @route   GET /api/products/suggest
+const suggestProducts = (req, res) => {
+  try {
+    const q = String(req.query.q || req.query.search || '').trim();
+    const limit = Math.min(10, Math.max(1, Number(req.query.limit) || 6));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const data = dbStore.suggestProducts(q, { limit });
+    return res.status(200).json({
+      success: true,
+      data
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi gợi ý tìm kiếm sản phẩm',
+      error: error.message
+    });
+  }
+};
+
 // @desc    Get all products with Search, Filter, Sort & Pagination
 // @route   GET /api/products
 const getProducts = (req, res) => {
@@ -468,6 +489,7 @@ const toggleProductVisibility = (req, res) => {
 };
 
 module.exports = {
+  suggestProducts,
   getProducts,
   getProductById,
   getTrashProducts,

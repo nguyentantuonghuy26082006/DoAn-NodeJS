@@ -134,6 +134,7 @@ router.post(
   authorize("admin", "manager"),
   productCtrl.bulkRestoreProducts,
 );
+router.get("/products/suggest", productCtrl.suggestProducts);
 router.get("/products", productCtrl.getProducts);
 router.get("/products/:id", productCtrl.getProductById);
 router.post(
