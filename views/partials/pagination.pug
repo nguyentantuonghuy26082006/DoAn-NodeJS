@@ -1,32 +1,46 @@
 //- Reusable SSR Pagination Component
 if pagination && pagination.totalPages > 1
-  nav.pagination(aria-label="Phân trang")
-    //- Helper function to build page link with preserved query params
-    - 
-      function getPageUrl(pageNum) {
-        const params = new URLSearchParams();
-        if (query) {
-          Object.keys(query).forEach(key => {
-            if (key !== 'page') params.set(key, query[key]);
-          });
-        }
-        params.set('page', pageNum);
-        return '?' + params.toString();
+  -
+    function getPageUrl(pageNum) {
+      const params = new URLSearchParams();
+      if (query) {
+        Object.keys(query).forEach(key => {
+          if (key === 'page' || key === '_priceRangeUi') return;
+          const val = query[key];
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            params.set(key, String(val).trim());
+          }
+        });
       }
+      params.set('page', pageNum);
+      return '?' + params.toString();
+    }
 
-    //- Previous Button
-    if pagination.page > 1
-      a.page-item(href=getPageUrl(pagination.page - 1), title="Trang trước")
-        i(data-lucide="chevron-left", style="width: 18px; height: 18px;")
-
-    //- Page Numbers
-    - for (let p = 1; p <= pagination.totalPages; p++)
-      if p === pagination.page
-        span.page-item.active= p
+  .pagination-wrap
+    nav.pagination(aria-label="Phân trang")
+      if pagination.page > 1
+        a.page-item.page-nav(href=getPageUrl(pagination.page - 1), title="Trang trước")
+          i(data-lucide="chevron-left", style="width: 16px; height: 16px;")
+          span Trang trước
       else
-        a.page-item(href=getPageUrl(p))= p
+        span.page-item.page-nav.disabled(aria-disabled="true")
+          i(data-lucide="chevron-left", style="width: 16px; height: 16px;")
+          span Trang trước
 
-    //- Next Button
-    if pagination.page < pagination.totalPages
-      a.page-item(href=getPageUrl(pagination.page + 1), title="Trang tiếp theo")
-        i(data-lucide="chevron-right", style="width: 18px; height: 18px;")
+      - for (let p = 1; p <= pagination.totalPages; p++)
+        if p === pagination.page
+          span.page-item.active(aria-current="page")= p
+        else
+          a.page-item(href=getPageUrl(p))= p
+
+      if pagination.page < pagination.totalPages
+        a.page-item.page-nav(href=getPageUrl(pagination.page + 1), title="Trang sau")
+          span Trang sau
+          i(data-lucide="chevron-right", style="width: 16px; height: 16px;")
+      else
+        span.page-item.page-nav.disabled(aria-disabled="true")
+          span Trang sau
+          i(data-lucide="chevron-right", style="width: 16px; height: 16px;")
+
+    .pagination-summary
+      | Trang #{pagination.page} / #{pagination.totalPages} (Tổng #{pagination.total} sản phẩm)

@@ -101,6 +101,8 @@ block content
             |  trên tổng số 
             strong= pagination.total
             |  sản phẩm
+            if pagination && pagination.totalPages > 1
+              span(style="color: var(--text-muted); margin-left: 6px;") • Trang #{pagination.page}/#{pagination.totalPages}
 
           //- Sorting Selector
           .shop-sort
