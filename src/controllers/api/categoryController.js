@@ -53,14 +53,27 @@ const getCategoryById = (req, res) => {
 const createCategory = (req, res) => {
   try {
     const { name, description, image, icon, slug, order, isHidden } = req.body;
-    if (!name || name.trim().length === 0) {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) {
       return res
         .status(400)
         .json({ success: false, message: "Tên danh mục không được để trống." });
     }
 
+    const dup = dbStore.findDuplicateCategory({ name: cleanName, slug });
+    if (dup) {
+      const msg = dup.isDeleted
+        ? `Danh mục "${dup.conflict.name}" (slug: ${dup.conflict.slug}) đang nằm trong Thùng Rác. Vui lòng khôi phục từ Thùng Rác hoặc xóa vĩnh viễn trước khi tạo lại!`
+        : `Tên danh mục hoặc đường dẫn (slug) đã trùng với danh mục "${dup.conflict.name}" (${dup.conflict.slug}). Vui lòng đặt tên khác.`;
+      return res.status(409).json({
+        success: false,
+        code: dup.isDeleted ? "CATEGORY_IN_TRASH" : "CATEGORY_DUPLICATE",
+        message: msg,
+      });
+    }
+
     const newCategory = dbStore.createCategory({
-      name,
+      name: cleanName,
       description,
       image,
       icon,
@@ -89,6 +102,46 @@ const createCategory = (req, res) => {
 const updateCategory = (req, res) => {
   try {
     const { id } = req.params;
+    const existing = dbStore.getCategoryById(id);
+    if (!existing) {
+      return res
+        .status(404)
+        .json({
+          success: false,
+          message: "Không tìm thấy danh mục để cập nhật.",
+        });
+    }
+
+    const nextName =
+      req.body.name !== undefined
+        ? String(req.body.name || "").trim()
+        : existing.name;
+    if (req.body.name !== undefined && !nextName) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Tên danh mục không được để trống." });
+    }
+    const nextSlug =
+      req.body.slug !== undefined
+        ? String(req.body.slug || "").trim()
+        : existing.slug;
+
+    const dup = dbStore.findDuplicateCategory({
+      name: nextName,
+      slug: nextSlug,
+      excludeId: existing.id,
+    });
+    if (dup) {
+      const msg = dup.isDeleted
+        ? `Danh mục "${dup.conflict.name}" (slug: ${dup.conflict.slug}) đang nằm trong Thùng Rác. Vui lòng khôi phục từ Thùng Rác hoặc xóa vĩnh viễn trước khi sử dụng tên/slug này!`
+        : `Tên danh mục hoặc đường dẫn (slug) đã trùng với danh mục "${dup.conflict.name}" (${dup.conflict.slug}). Vui lòng đặt tên khác.`;
+      return res.status(409).json({
+        success: false,
+        code: dup.isDeleted ? "CATEGORY_IN_TRASH" : "CATEGORY_DUPLICATE",
+        message: msg,
+      });
+    }
+
     const updated = dbStore.updateCategory(id, req.body);
     if (!updated) {
       return res

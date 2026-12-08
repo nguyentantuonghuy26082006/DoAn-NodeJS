@@ -47,12 +47,11 @@ footer.site-footer
       .footer-col
         h4.footer-heading PHỤ KIỆN CAO CẤP
         ul.footer-links
-          li: a(href="/shop?category=that-lung-da") Thắt Lưng Da Bò Ý
-          li: a(href="/shop?category=vi-da") Ví Da Bifold &amp; Cardholder
-          li: a(href="/shop?category=mu-non") Mũ &amp; Nón Snapback Streetwear
-          li: a(href="/shop?category=kinh-mat") Kính Mát Phi Công Phân Cực UV400
-          li: a(href="/shop?category=trang-suc-titan") Trang Sức Titan 316L Không Gỉ
-          li: a(href="/shop?category=tui-balo") Túi Đeo Chéo Crossbody &amp; Balo
+          if allCategories && allCategories.length
+            each cat in allCategories
+              li: a(href=`/shop?category=${cat.slug}`)= cat.name
+          else
+            li: a(href="/shop") Tất Cả Phụ Kiện
 
       // Col 3: Customer Care & Policies
       .footer-col

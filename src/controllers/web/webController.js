@@ -34,11 +34,12 @@ const renderShop = (req, res) => {
   const { search, category, sort = 'newest', page = 1, priceMin, priceMax, isSale } = req.query;
 
   const categories = dbStore.getCategories(false);
-  const activeCategory = category ? dbStore.getCategoryBySlug(category) || dbStore.getCategoryById(category) : null;
+  const rawActiveCategory = category ? (dbStore.getCategoryBySlug(category) || dbStore.getCategoryById(category)) : null;
+  const activeCategory = rawActiveCategory && !rawActiveCategory.isHidden && !rawActiveCategory.isDeleted ? rawActiveCategory : null;
 
   const data = dbStore.getProducts({
     search,
-    category: activeCategory ? activeCategory.id : null,
+    category: activeCategory ? activeCategory.id : (category || null),
     sort,
     page: Number(page),
     limit: 12,
@@ -64,15 +65,16 @@ const renderProductDetail = (req, res) => {
   const { slug } = req.params;
   const product = dbStore.getProductBySlug(slug) || dbStore.getProductById(slug);
 
+  const category = product ? (dbStore.getCategoryById(product.category) || dbStore.getCategoryBySlug(product.category)) : null;
+  const isCategoryUnavailable = Boolean(category && (category.isHidden || category.isDeleted));
   const isStaff = req.user && ['admin', 'manager', 'support'].includes(req.user.role);
-  if (!product || (product.isHidden && !isStaff)) {
+  if (!product || product.isDeleted || ((product.isHidden || isCategoryUnavailable) && !isStaff)) {
     return res.status(404).render('pages/404', {
       title: 'Không Tìm Thấy Sản Phẩm | Atelier Accessories',
       message: 'Sản phẩm bạn đang tìm kiếm hiện đang tạm ẩn hoặc đã ngừng kinh doanh.'
     });
   }
 
-  const category = dbStore.getCategoryById(product.category) || dbStore.getCategoryBySlug(product.category);
   const reviews = dbStore.getReviewsByProductId(product.id);
   const relatedProducts = dbStore.getProducts({ category: product.category, limit: 4 }).products.filter(p => p.id !== product.id);
 

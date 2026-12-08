@@ -669,7 +669,7 @@ class DBStore {
     try {
       const [categories, products, users, orders, reviews, orderItems, blogs, contacts, subscribers, vouchers, checkoutRestrictions, carts] = await Promise.all([
         Category.find({}).lean(),
-        Product.find({}).lean(),
+        Product.find({}).sort({ createdAt: -1 }).lean(),
         User.find({}).lean(),
         Order.find({}).lean(),
         Review.find({}).lean(),
@@ -708,8 +708,8 @@ class DBStore {
             _id: p._id.toString(),
             images: imgs,
             image: p.image || imgs[0],
-            categoryName: p.categoryName || (cat ? cat.name : 'Phụ kiện'),
-            categorySlug: p.categorySlug || (cat ? cat.slug : '')
+            categoryName: (cat && cat.name) ? cat.name : (p.categoryName || 'Phụ kiện'),
+            categorySlug: (cat && cat.slug) ? cat.slug : (p.categorySlug || '')
           };
         });
       }
@@ -1043,6 +1043,7 @@ class DBStore {
     const cMongoId = String(cat._id || '');
     const cSlug = String(cat.slug || '');
     const count = this.data.products.filter(p => {
+      if (p.isDeleted) return false;
       const pCat = String(p.category || '');
       const pCatSlug = String(p.categorySlug || '');
       const pCatId = String(p.categoryId || '');
@@ -1073,6 +1074,7 @@ class DBStore {
     const cMongoId = String(cat._id || '');
     const cSlug = String(cat.slug || '');
     const count = this.data.products.filter(p => {
+      if (p.isDeleted) return false;
       const pCat = String(p.category || '');
       const pCatSlug = String(p.categorySlug || '');
       const pCatId = String(p.categoryId || '');
@@ -1083,15 +1085,52 @@ class DBStore {
     return { ...cat, itemCount: count, isHidden: !!cat.isHidden };
   }
 
+  normalizeCategorySlug(name = '', rawSlug = '') {
+    const source = String(rawSlug || '').trim() || String(name || '').trim();
+    return removeVietnameseTones(source)
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase();
+  }
+
+  findDuplicateCategory({ name = '', slug = '', excludeId = null } = {}) {
+    const targetName = String(name || '').trim().toLowerCase();
+    const targetSlug = this.normalizeCategorySlug(name, slug);
+    const excludeStr = excludeId ? String(excludeId).trim() : '';
+
+    for (const c of (this.data.categories || [])) {
+      if (!c) continue;
+      if (excludeStr && (String(c.id || '') === excludeStr || String(c._id || '') === excludeStr)) {
+        continue;
+      }
+      const existingName = String(c.name || '').trim().toLowerCase();
+      const existingSlug = String(c.slug || '').trim().toLowerCase();
+      if (targetName && existingName === targetName) {
+        return { conflict: c, field: 'name', isDeleted: Boolean(c.isDeleted) };
+      }
+      if (targetSlug && existingSlug === targetSlug) {
+        return { conflict: c, field: 'slug', isDeleted: Boolean(c.isDeleted) };
+      }
+    }
+    return null;
+  }
+
   createCategory(categoryData) {
-    const rawSlug = categoryData.slug || removeVietnameseTones(categoryData.name || '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const cleanName = categoryData.name ? String(categoryData.name).trim() : 'Danh Mục Mới';
+    const finalSlug = this.normalizeCategorySlug(cleanName, categoryData.slug) || `danh-muc-${Date.now()}`;
+    const mongoId = new mongoose.Types.ObjectId();
+    let catId = `cat_${Date.now()}`;
+    if ((this.data.categories || []).some(c => c && c.id === catId)) {
+      catId = `cat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    }
     const newCategory = {
-      id: `cat_${Date.now()}`,
-      name: categoryData.name ? categoryData.name.trim() : 'Danh Mục Mới',
-      slug: rawSlug || `danh-muc-${Date.now()}`,
-      description: categoryData.description ? categoryData.description.trim() : '',
-      image: categoryData.image ? categoryData.image.trim() : 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80',
-      icon: categoryData.icon ? categoryData.icon.trim() : 'tag',
+      id: catId,
+      _id: mongoId.toString(),
+      name: cleanName,
+      slug: finalSlug,
+      description: categoryData.description ? String(categoryData.description).trim() : '',
+      image: categoryData.image ? String(categoryData.image).trim() : 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80',
+      icon: categoryData.icon ? String(categoryData.icon).trim() : 'tag',
       order: Number(categoryData.order) || (this.data.categories.length + 1),
       isHidden: categoryData.isHidden === true || categoryData.isHidden === 'true',
       itemCount: 0,
@@ -1102,7 +1141,7 @@ class DBStore {
 
     // MongoDB Atlas CRUD
     if (this.isMongoConnected()) {
-      Category.create({ ...newCategory, _id: new mongoose.Types.ObjectId() })
+      Category.create({ ...newCategory, _id: mongoId })
         .then(doc => console.log(`[MongoDB Atlas] ✅ Đã lưu Danh mục vào MongoDB: ${doc.name}`))
         .catch(err => console.error('[MongoDB Atlas Error createCategory]:', err.message));
     }
@@ -1116,31 +1155,98 @@ class DBStore {
     if (index === -1) return null;
 
     const existing = this.data.categories[index];
-    const newSlug = updateData.slug ? updateData.slug.trim() : existing.slug;
+    const nextName = updateData.name !== undefined ? String(updateData.name).trim() : existing.name;
+    const rawSlugInput = updateData.slug !== undefined ? String(updateData.slug).trim() : '';
+    const newSlug = rawSlugInput
+      ? (this.normalizeCategorySlug(nextName, rawSlugInput) || existing.slug)
+      : existing.slug;
 
-    const isHidden = updateData.isHidden !== undefined ? 
-      (updateData.isHidden === true || updateData.isHidden === 'true') : 
+    const isHidden = updateData.isHidden !== undefined ?
+      (updateData.isHidden === true || updateData.isHidden === 'true') :
       !!existing.isHidden;
 
+    const updatedAt = new Date();
     const updated = {
       ...existing,
-      name: updateData.name !== undefined ? updateData.name.trim() : existing.name,
+      name: nextName || existing.name,
       slug: newSlug || existing.slug,
-      description: updateData.description !== undefined ? updateData.description.trim() : existing.description,
-      image: updateData.image !== undefined ? updateData.image.trim() : existing.image,
-      icon: updateData.icon !== undefined ? updateData.icon.trim() : existing.icon,
+      description: updateData.description !== undefined ? String(updateData.description).trim() : existing.description,
+      image: updateData.image !== undefined ? String(updateData.image).trim() : existing.image,
+      icon: updateData.icon !== undefined ? String(updateData.icon).trim() : existing.icon,
       order: updateData.order !== undefined ? (Number(updateData.order) || 1) : existing.order,
       isHidden,
-      updatedAt: new Date()
+      updatedAt
     };
     this.data.categories[index] = updated;
+
+    const renamed = updated.name !== existing.name || updated.slug !== existing.slug;
+    if (renamed) {
+      const catRefs = new Set([
+        String(existing.id || '').trim().toLowerCase(),
+        String(existing._id || '').trim().toLowerCase(),
+        String(existing.slug || '').trim().toLowerCase(),
+        String(updated.id || '').trim().toLowerCase()
+      ].filter(Boolean));
+      (this.data.products || []).forEach(p => {
+        if (!p) return;
+        const pCat = String(p.category || '').trim().toLowerCase();
+        const pCatId = String(p.categoryId || '').trim().toLowerCase();
+        const pCatSlug = String(p.categorySlug || '').trim().toLowerCase();
+        if (catRefs.has(pCat) || catRefs.has(pCatId) || catRefs.has(pCatSlug)) {
+          p.categoryName = updated.name;
+          p.categorySlug = updated.slug;
+        }
+      });
+    }
+
     this.saveToFile();
 
     // MongoDB Atlas CRUD
     if (this.isMongoConnected()) {
-      Category.findOneAndUpdate(toMongoQuery(id), updated, { returnDocument: 'after' })
+      const mongoSet = {
+        name: updated.name,
+        slug: updated.slug,
+        description: updated.description,
+        image: updated.image,
+        icon: updated.icon,
+        order: updated.order,
+        isHidden: updated.isHidden,
+        updatedAt
+      };
+      Category.findOneAndUpdate(
+        toMongoQuery(existing.id || existing._id || id),
+        { $set: mongoSet },
+        { returnDocument: 'after' }
+      )
         .then(doc => console.log(`[MongoDB Atlas] ✅ Cập nhật Danh mục trong MongoDB: ${doc?.name}`))
         .catch(err => console.error('[MongoDB Atlas Error updateCategory]:', err.message));
+
+      if (renamed) {
+        const stringRefs = Array.from(new Set([
+          existing.id && String(existing.id).trim(),
+          existing._id && String(existing._id).trim(),
+          existing.slug && String(existing.slug).trim(),
+          updated.id && String(updated.id).trim()
+        ].filter(Boolean)));
+        const mongoOr = [];
+        if (stringRefs.length > 0) {
+          mongoOr.push({ category: { $in: stringRefs } });
+        }
+        if (existing._id && mongoose.Types.ObjectId.isValid(String(existing._id))) {
+          mongoOr.push({ category: new mongoose.Types.ObjectId(String(existing._id)) });
+        }
+        if (existing.slug) {
+          mongoOr.push({ categorySlug: String(existing.slug).trim() });
+        }
+        if (mongoOr.length > 0) {
+          Product.updateMany(
+            { $or: mongoOr },
+            { $set: { categoryName: updated.name, categorySlug: updated.slug } }
+          )
+            .then(res => console.log(`[MongoDB Atlas] 🔄 Đồng bộ tên/slug danh mục sang ${res?.modifiedCount || 0} sản phẩm`))
+            .catch(err => console.error('[MongoDB Atlas Error sync Product category]:', err.message));
+        }
+      }
     }
 
     return this.data.categories[index];
@@ -1249,6 +1355,19 @@ class DBStore {
   }
 
   // --- PRODUCTS ---
+  _isProductCategoryHiddenOrDeleted(prod) {
+    if (!prod) return false;
+    const pCat = String(prod.category || '').trim();
+    const pCatSlug = String(prod.categorySlug || '').trim();
+    const cat = (this.data.categories || []).find(c =>
+      c && (
+        (pCat && (c.id === pCat || String(c._id || '') === pCat || c.slug === pCat)) ||
+        (pCatSlug && c.slug === pCatSlug)
+      )
+    );
+    return Boolean(cat && (cat.isHidden || cat.isDeleted));
+  }
+
   getProducts({ search, category, stockStatus, visibility, sort = 'newest', page = 1, limit = 12, priceMin, priceMax, isSale, isFeatured, includeHidden = false, includeDeleted = false } = {}) {
     this.expireStaleUnpaidOrders();
     this.syncProductRealStats();
@@ -1256,7 +1375,7 @@ class DBStore {
 
     // Visibility filter
     if (!includeHidden) {
-      result = result.filter(p => !p.isHidden);
+      result = result.filter(p => !p.isHidden && !this._isProductCategoryHiddenOrDeleted(p));
     } else if (visibility) {
       if (visibility === 'visible') {
         result = result.filter(p => !p.isHidden);
@@ -1362,7 +1481,11 @@ class DBStore {
         break;
       case 'newest':
       default:
-        result.sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
+        result.sort((a, b) => {
+          const timeDiff = (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0);
+          if (timeDiff !== 0) return timeDiff;
+          return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+        });
         break;
     }
 
@@ -1393,7 +1516,7 @@ class DBStore {
 
     const qTokens = qNorm.split(/\s+/).filter(Boolean);
     const maxItems = Math.min(12, Math.max(1, Number(limit) || 6));
-    const activeProducts = (this.data.products || []).filter(p => p && !p.isDeleted && !p.isHidden);
+    const activeProducts = (this.data.products || []).filter(p => p && !p.isDeleted && !p.isHidden && !this._isProductCategoryHiddenOrDeleted(p));
 
     const scored = [];
     for (const p of activeProducts) {

@@ -958,6 +958,65 @@ block content
       }
     }
 
+    async function compressImageFileForUpload(file, { maxDim = 1200, maxBytes = 400 * 1024 } = {}) {
+      if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 250 * 1024) {
+        return file;
+      }
+      let objUrl = '';
+      try {
+        objUrl = URL.createObjectURL(file);
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = objUrl;
+        });
+        const w = img.naturalWidth || img.width || 0;
+        const h = img.naturalHeight || img.height || 0;
+        if (!w || !h) return file;
+
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return file;
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const toBlob = (mime, quality) => new Promise(res => canvas.toBlob(b => res(b), mime, quality));
+        const qualities = [0.82, 0.72, 0.62, 0.52];
+        let bestBlob = null;
+        let chosenMime = 'image/webp';
+
+        for (const q of qualities) {
+          let b = await toBlob('image/webp', q);
+          if (!b || b.type !== 'image/webp') {
+            chosenMime = 'image/jpeg';
+            b = await toBlob('image/jpeg', q);
+          } else {
+            chosenMime = 'image/webp';
+          }
+          if (b) {
+            bestBlob = b;
+            if (b.size <= maxBytes) break;
+          }
+        }
+
+        if (!bestBlob || bestBlob.size >= file.size) {
+          return file;
+        }
+        const ext = chosenMime === 'image/webp' ? '.webp' : '.jpg';
+        const baseName = String(file.name || 'image').replace(/\.[^.]+$/, '');
+        return new File([bestBlob], `${baseName}${ext}`, { type: chosenMime, lastModified: Date.now() });
+      } catch (e) {
+        return file;
+      } finally {
+        if (objUrl) URL.revokeObjectURL(objUrl);
+      }
+    }
+
     async function handleMultiFilesUpload(input) {
       if (!input.files || input.files.length === 0) return;
       const files = Array.from(input.files);
@@ -965,13 +1024,18 @@ block content
 
       let uploadedCount = 0;
       for (let i = 0; i < files.length; i++) {
+        const preparedFile = await compressImageFileForUpload(files[i]);
         const formData = new FormData();
-        formData.append('image', files[i]);
+        formData.append('image', preparedFile);
         try {
           const res = await fetch('/api/products/upload-image', {
             method: 'POST',
             body: formData
           });
+          if (res.status === 413) {
+            showToast(`Ảnh "${files[i].name}" vượt quá dung lượng cho phép của máy chủ Vercel. Vui lòng chọn ảnh nhẹ hơn hoặc dùng link ảnh online!`, 'error');
+            continue;
+          }
           const data = await res.json();
           if (data.success && data.imageUrl) {
             galleryImages.push(data.imageUrl);
@@ -979,6 +1043,8 @@ block content
             uploadedCount++;
             // Tự động gán cho phân loại màu nào đang bị trống ảnh (nếu có)
             tryAutoAssignImageToEmptyVariant(data.imageUrl);
+          } else {
+            showToast(data.message || `Không thể tải lên ảnh "${files[i].name}"`, 'error');
           }
         } catch (err) {
           console.error(err);
@@ -1665,9 +1731,9 @@ block content
 
     async function handleModalFileUpload(input) {
       if (!input.files || !input.files[0] || !currentPickerRowId) return;
-      const file = input.files[0];
+      const preparedFile = await compressImageFileForUpload(input.files[0]);
       const formData = new FormData();
-      formData.append('image', file);
+      formData.append('image', preparedFile);
 
       try {
         showToast('Đang tải ảnh lên...', 'info');
@@ -1675,6 +1741,11 @@ block content
           method: 'POST',
           body: formData
         });
+        if (res.status === 413) {
+          showToast('Ảnh vượt quá dung lượng tối đa của máy chủ Vercel. Vui lòng chọn ảnh nhẹ hơn hoặc dùng link ảnh online!', 'error');
+          input.value = '';
+          return;
+        }
         const data = await res.json();
         if (data.success && data.imageUrl) {
           applyImageToVariant(currentPickerRowId, data.imageUrl);
@@ -2192,6 +2263,12 @@ block content
         isHidden
       };
 
+      const bodyStr = JSON.stringify(payload);
+      if (bodyStr.length > 4.2 * 1024 * 1024) {
+        showToast('Tổng dung lượng ảnh quá lớn (>4MB) cho giới hạn máy chủ Vercel. Vui lòng bớt ảnh phụ hoặc dùng link ảnh online!', 'error');
+        return;
+      }
+
       // Set button loading
       const saveBtnTexts = document.querySelectorAll('.saveBtnText');
       saveBtnTexts.forEach(t => t.textContent = 'Đang lưu...');
@@ -2205,8 +2282,15 @@ block content
         const res = await fetch(url, {
           method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: bodyStr
         });
+
+        if (res.status === 413) {
+          showToast('Tổng dung lượng ảnh quá lớn (>4MB) cho giới hạn máy chủ Vercel. Vui lòng bớt ảnh phụ hoặc dùng link ảnh online!', 'error');
+          saveBtnTexts.forEach(t => t.textContent = isEdit ? 'Lưu Thay Đổi' : 'Tạo Sản Phẩm');
+          btns.forEach(b => b.disabled = false);
+          return;
+        }
 
         const data = await res.json();
         if (data.success) {

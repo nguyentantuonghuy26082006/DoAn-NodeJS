@@ -198,11 +198,43 @@ const getProductById = (req, res) => {
 // @route   POST /api/products
 const createProduct = (req, res) => {
   try {
-    const category = dbStore.getCategoryById(req.body.category) || dbStore.getCategoryBySlug(req.body.category);
+    const cleanName = String(req.body.name || '').trim();
+    if (!cleanName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tên sản phẩm không được để trống.'
+      });
+    }
+
+    const cleanDesc = String(req.body.description || '').trim();
+    if (!cleanDesc) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mô tả sản phẩm không được để trống.'
+      });
+    }
+
+    let category = null;
+    if (req.body.category) {
+      category = dbStore.getCategoryById(req.body.category) || dbStore.getCategoryBySlug(req.body.category);
+      if (!category || category.isDeleted) {
+        return res.status(400).json({
+          success: false,
+          message: 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.'
+        });
+      }
+    }
     const categoryName = category ? category.name : 'Phụ kiện';
     const categorySlug = category ? category.slug : '';
 
     const normalizedPayload = normalizePricingAndSale(req.body, null);
+    normalizedPayload.name = cleanName;
+    normalizedPayload.description = cleanDesc;
+    const rawImages = Array.isArray(normalizedPayload.images)
+      ? normalizedPayload.images.map(img => String(img || '').trim()).filter(Boolean)
+      : [];
+    normalizedPayload.images = rawImages.length > 0 ? rawImages : ['/images/placeholder-accessory.svg'];
+
     const newProduct = dbStore.createProduct(
       {
         ...normalizedPayload,

@@ -472,12 +472,9 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
           i(data-lucide="chevron-down", style="width: 16px; height: 16px;")
         .mobile-accordion-content#shop-accordion-content
           a(href="/shop") &bull; Tất Cả Sản Phẩm
-          a(href="/shop?category=that-lung-da") &bull; Thắt Lưng Da Bò Ý
-          a(href="/shop?category=vi-da") &bull; Ví Da &amp; Cardholder
-          a(href="/shop?category=mu-non") &bull; Mũ &amp; Nón Streetwear
-          a(href="/shop?category=kinh-mat") &bull; Kính Mát Phi Công UV400
-          a(href="/shop?category=trang-suc-titan") &bull; Trang Sức Titan 316L
-          a(href="/shop?category=tui-balo") &bull; Túi Đeo Chéo &amp; Balo
+          if allCategories && allCategories.length
+            each cat in allCategories
+              a(href=`/shop?category=${cat.slug}`)= `• ${cat.name}`
       
       a.mobile-nav-item(href="/lookbook") Bộ Sưu Tập Lookbook
       a.mobile-nav-item.highlight(href="/shop?isSale=true") Flash Sale -50%
