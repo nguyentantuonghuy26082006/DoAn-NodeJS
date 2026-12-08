@@ -347,7 +347,7 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
         form.header-search(action="/shop", method="GET")
           span.search-icon
             i(data-lucide="search", style="width: 17px; height: 17px;")
-          input#header-search-input(type="text", name="search", placeholder="Tìm phụ kiện, thắt lưng...", value=(query && query.search ? query.search : ''), autocomplete="off")
+          input#header-search-input(type="text", name="search", placeholder="Tìm phụ kiện...", value=(query && query.search ? query.search : ''), autocomplete="off")
           if query && query.search
             a.search-clear(href="/shop", title="Xóa tìm kiếm") &times;
         
