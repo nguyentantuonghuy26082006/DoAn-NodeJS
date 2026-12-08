@@ -118,7 +118,7 @@ function normalizePricingAndSale(body = {}, existingProduct = null) {
 // @route   GET /api/products/suggest
 const suggestProducts = (req, res) => {
   try {
-    const q = String(req.query.q || req.query.search || '').trim();
+    const q = String(req.query.q || req.query.search || '').trim().slice(0, 100);
     const limit = Math.min(10, Math.max(1, Number(req.query.limit) || 6));
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const data = dbStore.suggestProducts(q, { limit });
@@ -140,9 +140,10 @@ const suggestProducts = (req, res) => {
 const getProducts = (req, res) => {
   try {
     const { search, category, sort, page = 1, limit = 12, priceMin, priceMax, isSale, isFeatured } = req.query;
+    const cleanSearch = String(search || '').trim().slice(0, 100);
 
     const data = dbStore.getProducts({
-      search,
+      search: cleanSearch,
       category,
       sort,
       page: Number(page),

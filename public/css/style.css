@@ -384,6 +384,10 @@ ul, ol {
   stroke: #FFFFFF !important;
 }
 
+.site-header.home-header:not(.scrolled) .header-search .search-clear {
+  color: rgba(255, 255, 255, 0.9);
+}
+
 .site-header.home-header:not(.scrolled) .action-btn.cart-btn,
 .site-header.home-header:not(.scrolled) .action-btn.wishlist-nav-btn {
   color: #FFFFFF !important;
@@ -773,7 +777,7 @@ ul, ol {
 
 .header-search input {
   width: clamp(138px, 10vw, 175px);
-  padding: 7px 12px 7px 34px;
+  padding: 7px 28px 7px 34px;
   font-size: 0.8rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-subtle);
@@ -799,9 +803,18 @@ ul, ol {
 
 .header-search .search-clear {
   position: absolute;
-  right: 12px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 0;
+  line-height: 1;
   color: var(--text-muted);
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   cursor: pointer;
 }
 
@@ -869,6 +882,11 @@ ul, ol {
   background: #0F172A;
   color: #FFFFFF;
   border-color: #0F172A;
+}
+
+.search-cat-chip:hover .search-hl {
+  background: rgba(251, 191, 36, 0.25);
+  color: #FDE68A;
 }
 
 .search-result-list {
@@ -973,8 +991,9 @@ ul, ol {
   transition: background 0.15s;
 }
 
-.search-result-footer:hover {
-  background: #F1F5F9;
+.search-result-footer:hover,
+.search-result-footer.is-active {
+  background: #E2E8F0;
 }
 
 .search-empty-state,

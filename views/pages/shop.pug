@@ -114,7 +114,9 @@ block content
                 span Sắp xếp:
               .shop-sort-select-wrap
                 select#sort-select.shop-sort-select(name="sort", onchange="this.form.submit()")
-                  option(value="newest", selected=(!query || !query.sort || query.sort === 'newest')) Mới nhất &amp; Nổi bật
+                  if query && query.search
+                    option(value="relevance", selected=(!query.sort || query.sort === 'relevance')) Phù hợp nhất
+                  option(value="newest", selected=((!query || !query.search) && (!query || !query.sort || query.sort === 'newest')) || (query && query.sort === 'newest')) Mới nhất &amp; Nổi bật
                   option(value="popular", selected=(query && query.sort === 'popular')) Bán chạy nhất
                   option(value="price_asc", selected=(query && (query.sort === 'price_asc' || query.sort === 'price-asc'))) Giá: Thấp đến Cao
                   option(value="price_desc", selected=(query && (query.sort === 'price_desc' || query.sort === 'price-desc'))) Giá: Cao đến Thấp

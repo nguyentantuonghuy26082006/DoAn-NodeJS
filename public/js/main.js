@@ -751,21 +751,22 @@ function normalizeSearchVi(str) {
 }
 
 function highlightSearchMatch(text, query) {
-  const raw = String(text || '');
-  const qNorm = normalizeSearchVi(String(query || '').trim());
-  if (!qNorm) return escapeSearchHtml(raw);
+  const chars = Array.from(String(text || '').normalize('NFC'));
+  const rawJoined = chars.join('');
+  const qNorm = normalizeSearchVi(String(query || '').trim().slice(0, 100));
+  if (!qNorm) return escapeSearchHtml(rawJoined);
 
   let normText = '';
   const origIndices = [];
-  for (let i = 0; i < raw.length; i++) {
-    const chNorm = normalizeSearchVi(raw[i]);
+  for (let i = 0; i < chars.length; i++) {
+    const chNorm = normalizeSearchVi(chars[i]);
     for (let k = 0; k < chNorm.length; k++) {
       normText += chNorm[k];
       origIndices.push(i);
     }
   }
 
-  const tokens = qNorm.split(/\s+/).filter(Boolean);
+  const tokens = Array.from(new Set(qNorm.split(/\s+/).filter(Boolean))).slice(0, 8);
   const ranges = [];
   for (const tok of tokens) {
     let pos = normText.indexOf(tok);
@@ -777,7 +778,7 @@ function highlightSearchMatch(text, query) {
     }
   }
 
-  if (!ranges.length) return escapeSearchHtml(raw);
+  if (!ranges.length) return escapeSearchHtml(rawJoined);
   ranges.sort((a, b) => a[0] - b[0]);
   const merged = [ranges[0]];
   for (let i = 1; i < ranges.length; i++) {
@@ -792,25 +793,49 @@ function highlightSearchMatch(text, query) {
   let out = '';
   let cursor = 0;
   for (const [s, e] of merged) {
-    if (s > cursor) out += escapeSearchHtml(raw.slice(cursor, s));
-    out += `<mark class="search-hl">${escapeSearchHtml(raw.slice(s, e))}</mark>`;
+    if (s > cursor) out += escapeSearchHtml(chars.slice(cursor, s).join(''));
+    out += `<mark class="search-hl">${escapeSearchHtml(chars.slice(s, e).join(''))}</mark>`;
     cursor = e;
   }
-  if (cursor < raw.length) out += escapeSearchHtml(raw.slice(cursor));
+  if (cursor < chars.length) out += escapeSearchHtml(chars.slice(cursor).join(''));
   return out;
+}
+
+function sanitizeSearchImageUrl(url) {
+  const clean = String(url || '').trim();
+  if (/^\/(?!\/)/.test(clean) || /^https?:\/\//i.test(clean) || /^data:image\//i.test(clean)) {
+    return clean;
+  }
+  return '/images/placeholder-accessory.svg';
 }
 
 function formatSearchPrice(n) {
   return new Intl.NumberFormat('vi-VN').format(Math.max(0, Number(n) || 0)) + 'đ';
 }
 
-function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMobileDrawer = false }) {
+function bindLiveSearchAutocomplete({
+  inputEl,
+  panelEl,
+  popularEl,
+  liveEl,
+  formEl = null,
+  clearBtnEl = null,
+  isMobileDrawer = false
+}) {
   if (!inputEl || !panelEl || !liveEl) return;
 
   let debounceTimer = null;
   let activeController = null;
   let lastRenderedQuery = null;
+  let lastFetchedAt = 0;
   let activeIndex = -1;
+  let isComposing = false;
+
+  function syncClearBtn() {
+    if (clearBtnEl) {
+      clearBtnEl.style.display = inputEl.value.length > 0 ? '' : 'none';
+    }
+  }
 
   function openPanel() {
     if (isMobileDrawer) {
@@ -818,6 +843,7 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     } else {
       panelEl.classList.add('show');
     }
+    inputEl.setAttribute('aria-expanded', 'true');
   }
 
   function closePanel() {
@@ -827,6 +853,7 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     } else {
       panelEl.classList.remove('show');
     }
+    inputEl.setAttribute('aria-expanded', 'false');
   }
 
   function showPopularMode() {
@@ -840,6 +867,18 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     } else {
       closePanel();
     }
+  }
+
+  function renderErrorFallback(query) {
+    lastRenderedQuery = null;
+    activeIndex = -1;
+    liveEl.innerHTML = `
+      <a class="search-result-footer" href="/shop?search=${encodeURIComponent(query)}">
+        Không thể tải gợi ý lúc này. Nhấn để tìm "${escapeSearchHtml(query)}" trong cửa hàng &rarr;
+      </a>
+    `;
+    liveEl.style.display = 'block';
+    openPanel();
   }
 
   function renderLiveResults(query, data) {
@@ -864,7 +903,7 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
         <div class="search-result-list">
           ${items.map(p => {
             const href = `/product/${encodeURIComponent(p.slug || p.id)}`;
-            const imgSrc = escapeSearchHtml(p.image || '/images/placeholder-accessory.svg');
+            const imgSrc = escapeSearchHtml(sanitizeSearchImageUrl(p.image));
             const badgeHtml = !p.inStock
               ? '<span style="color:#DC2626;font-weight:700;">• Hết hàng</span>'
               : (p.discount > 0 ? `<span style="color:#E11D48;font-weight:700;">-${Number(p.discount)}%</span>` : '');
@@ -891,8 +930,15 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
         </a>
       `;
       if (popularEl) popularEl.style.display = 'none';
+    } else if (cats.length > 0) {
+      html += `
+        <div class="search-empty-state">
+          Chưa có sản phẩm nào khớp trực tiếp — bạn có thể chọn danh mục gợi ý ở trên.
+        </div>
+      `;
+      if (popularEl) popularEl.style.display = 'none';
     } else {
-      html = `
+      html += `
         <div class="search-empty-state">
           Không tìm thấy sản phẩm nào khớp với "<strong>${escapeSearchHtml(query)}</strong>"
         </div>
@@ -905,8 +951,8 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     openPanel();
   }
 
-  async function fetchSuggestions(rawVal) {
-    const q = String(rawVal || '').trim();
+  async function fetchSuggestions(rawVal, { silent = false } = {}) {
+    const q = String(rawVal || '').trim().slice(0, 100);
     if (!q) {
       showPopularMode();
       return;
@@ -917,7 +963,7 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     }
     activeController = new AbortController();
 
-    if (lastRenderedQuery === null) {
+    if (!silent && lastRenderedQuery === null) {
       liveEl.innerHTML = '<div class="search-loading-state">Đang tìm sản phẩm phù hợp...</div>';
       liveEl.style.display = 'block';
       openPanel();
@@ -929,29 +975,48 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
         signal: activeController.signal
       });
       const json = await res.json();
-      if (inputEl.value.trim() !== q) return;
+      if (inputEl.value.trim().slice(0, 100) !== q) return;
       if (res.ok && json && json.success && json.data) {
         lastRenderedQuery = q;
+        lastFetchedAt = Date.now();
         renderLiveResults(q, json.data);
+      } else {
+        renderErrorFallback(q);
       }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
+      if (inputEl.value.trim().slice(0, 100) !== q) return;
+      renderErrorFallback(q);
     }
   }
 
+  syncClearBtn();
+
+  inputEl.addEventListener('compositionstart', () => {
+    isComposing = true;
+  });
+
+  inputEl.addEventListener('compositionend', () => {
+    isComposing = false;
+  });
+
   inputEl.addEventListener('focus', () => {
-    const q = inputEl.value.trim();
+    const q = inputEl.value.trim().slice(0, 100);
     if (!q) {
       showPopularMode();
-    } else if (lastRenderedQuery === q) {
+    } else if (lastRenderedQuery === q && (Date.now() - lastFetchedAt) < 10000) {
       openPanel();
     } else {
-      fetchSuggestions(q);
+      if (lastRenderedQuery === q) {
+        openPanel();
+      }
+      fetchSuggestions(q, { silent: lastRenderedQuery === q });
     }
   });
 
   inputEl.addEventListener('input', () => {
-    const q = inputEl.value.trim();
+    syncClearBtn();
+    const q = inputEl.value.trim().slice(0, 100);
     if (debounceTimer) clearTimeout(debounceTimer);
     if (!q) {
       if (activeController) activeController.abort();
@@ -965,11 +1030,12 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
   });
 
   inputEl.addEventListener('keydown', (e) => {
-    const rows = Array.from(liveEl.querySelectorAll('.search-result-item'));
+    if (e.isComposing || e.keyCode === 229 || isComposing) return;
     if (e.key === 'Escape') {
       closePanel();
       return;
     }
+    const rows = Array.from(liveEl.querySelectorAll('.search-result-item, .search-result-footer'));
     if (!rows.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -988,8 +1054,53 @@ function bindLiveSearchAutocomplete({ inputEl, panelEl, popularEl, liveEl, isMob
     }
   });
 
+  if (formEl) {
+    formEl.addEventListener('submit', (e) => {
+      const trimmed = inputEl.value.trim().slice(0, 100);
+      inputEl.value = trimmed;
+      if (!trimmed) {
+        e.preventDefault();
+        if (window.location.pathname === '/shop') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has('search')) {
+            params.delete('search');
+            params.delete('page');
+            const qs = params.toString();
+            window.location.href = '/shop' + (qs ? `?${qs}` : '');
+            return;
+          }
+        }
+        inputEl.focus();
+        showPopularMode();
+      }
+    });
+  }
+
+  if (clearBtnEl) {
+    clearBtnEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (window.location.pathname === '/shop') {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('search')) {
+          params.delete('search');
+          params.delete('page');
+          const qs = params.toString();
+          window.location.href = '/shop' + (qs ? `?${qs}` : '');
+          return;
+        }
+      }
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (activeController) activeController.abort();
+      inputEl.value = '';
+      lastRenderedQuery = null;
+      syncClearBtn();
+      showPopularMode();
+      inputEl.focus();
+    });
+  }
+
   document.addEventListener('click', (e) => {
-    if (!inputEl.contains(e.target) && !panelEl.contains(e.target)) {
+    if (!inputEl.contains(e.target) && !panelEl.contains(e.target) && !(clearBtnEl && clearBtnEl.contains(e.target))) {
       closePanel();
     }
   });
@@ -1002,6 +1113,8 @@ function initSearchSuggestions() {
     panelEl: document.getElementById('search-suggestions'),
     popularEl: document.getElementById('search-popular-panel'),
     liveEl: document.getElementById('search-live-panel'),
+    formEl: document.getElementById('header-search-form'),
+    clearBtnEl: document.getElementById('header-search-clear'),
     isMobileDrawer: false
   });
 
@@ -1010,6 +1123,8 @@ function initSearchSuggestions() {
     panelEl: document.getElementById('mobile-search-suggestions'),
     popularEl: null,
     liveEl: document.getElementById('mobile-search-suggestions'),
+    formEl: document.getElementById('mobile-search-form'),
+    clearBtnEl: null,
     isMobileDrawer: true
   });
 }

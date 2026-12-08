@@ -31,16 +31,18 @@ const renderHome = (req, res) => {
 // @desc    Render Catalog / Shop Page with Search & Filters
 // @route   GET /shop
 const renderShop = (req, res) => {
-  const { search, category, sort = 'newest', page = 1, priceMin, priceMax, isSale } = req.query;
+  const { search, category, sort, page = 1, priceMin, priceMax, isSale } = req.query;
+  const cleanSearch = String(search || '').trim().slice(0, 100);
+  const effectiveSort = sort ? String(sort) : (cleanSearch ? 'relevance' : 'newest');
 
   const categories = dbStore.getCategories(false);
   const rawActiveCategory = category ? (dbStore.getCategoryBySlug(category) || dbStore.getCategoryById(category)) : null;
   const activeCategory = rawActiveCategory && !rawActiveCategory.isHidden && !rawActiveCategory.isDeleted ? rawActiveCategory : null;
 
   const data = dbStore.getProducts({
-    search,
+    search: cleanSearch,
     category: activeCategory ? activeCategory.id : (category || null),
-    sort,
+    sort: effectiveSort,
     page: Number(page),
     limit: 12,
     priceMin,
@@ -48,13 +50,22 @@ const renderShop = (req, res) => {
     isSale: isSale === 'true'
   });
 
+  const normalizedQuery = {
+    ...(req.query || {}),
+    search: cleanSearch || undefined,
+    sort: sort || (cleanSearch ? 'relevance' : undefined)
+  };
+  if (!cleanSearch) {
+    delete normalizedQuery.search;
+  }
+
   res.render('pages/shop', {
     title: activeCategory ? `${activeCategory.name} | Atelier Accessories` : 'Tất Cả Phụ Kiện Thời Trang | Atelier Accessories',
     products: data.products,
     pagination: data.pagination,
     categories,
     activeCategory,
-    query: req.query,
+    query: normalizedQuery,
     currentPath: '/shop'
   });
 };

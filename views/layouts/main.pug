@@ -15,7 +15,7 @@ html(lang="vi")
     link(rel="stylesheet", href="/css/animate.compat.css")
 
     // Stylesheet
-    link(rel="stylesheet", href="/css/style.css?v=4")
+    link(rel="stylesheet", href="/css/style.css?v=5")
     link(rel="stylesheet", href="/css/admin-dialog.css")
     if !currentPath || !currentPath.startsWith('/admin')
       link(rel="stylesheet", href="/css/chat-widget.css?v=7")
@@ -115,7 +115,7 @@ html(lang="vi")
       window.__ATELIER_USER_ID__ = !{JSON.stringify(currentUser ? String(currentUser.id) : '').replace(/</g, '\\u003c')};
       window.__ATELIER_SERVER_CART__ = !{JSON.stringify(Array.isArray(initialUserCart) ? initialUserCart : []).replace(/</g, '\\u003c')};
       window.__ATELIER_WISHLIST_IDS__ = !{JSON.stringify(Array.isArray(initialWishlistIds) ? initialWishlistIds : []).replace(/</g, '\\u003c')};
-    script(src="/js/main.js?v=4")
+    script(src="/js/main.js?v=5")
     script(src="/js/admin-dialog.js")
     if !currentPath || !currentPath.startsWith('/admin')
       script(src="/js/chat-widget.js?v=6")

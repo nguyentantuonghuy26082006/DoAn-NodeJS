@@ -344,12 +344,27 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
     .header-actions
       // Smart Search Bar
       .header-search-wrapper
-        form.header-search(action="/shop", method="GET")
+        form.header-search#header-search-form(action="/shop", method="GET")
           span.search-icon
             i(data-lucide="search", style="width: 17px; height: 17px;")
-          input#header-search-input(type="text", name="search", placeholder="Tìm phụ kiện...", value=(query && query.search ? query.search : ''), autocomplete="off")
-          if query && query.search
-            a.search-clear(href="/shop", title="Xóa tìm kiếm") &times;
+          input#header-search-input(
+            type="text",
+            name="search",
+            placeholder="Tìm phụ kiện...",
+            value=(query && query.search ? query.search : ''),
+            maxlength="100",
+            autocomplete="off",
+            role="combobox",
+            aria-autocomplete="list",
+            aria-expanded="false",
+            aria-controls="search-suggestions"
+          )
+          button.search-clear#header-search-clear(
+            type="button",
+            title="Xóa tìm kiếm",
+            aria-label="Xóa từ khóa tìm kiếm",
+            style=(query && query.search ? '' : 'display: none;')
+          ) &times;
         
         // Search Quick Tags Suggestion & Live Results Popup
         .search-suggestions#search-suggestions
@@ -457,8 +472,8 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
         i(data-lucide="x", style="width: 22px; height: 22px;")
     
     .mobile-drawer-search
-      form(action="/shop", method="GET")
-        input#mobile-search-input(type="text", name="search", placeholder="Tìm sản phẩm...", autocomplete="off")
+      form#mobile-search-form(action="/shop", method="GET")
+        input#mobile-search-input(type="text", name="search", placeholder="Tìm sản phẩm...", value=(query && query.search ? query.search : ''), maxlength="100", autocomplete="off")
         button(type="submit")
           i(data-lucide="search", style="width: 18px; height: 18px;")
       .mobile-search-suggestions#mobile-search-suggestions(style="display: none;")
