@@ -23,6 +23,7 @@ const sizeCatalog = require('../utils/sizeCatalog');
 const inventoryLogStore = require('./inventoryLogStore');
 const { isServerless } = require('../utils/runtimeEnv');
 const mongoWriteTracker = require('../utils/mongoWriteTracker');
+const { isValidOrderCode, generateSecureOrderCode } = require('../utils/orderCodeHelper');
 
 const DATA_FILE = path.join(__dirname, '../data/store.json');
 
@@ -3391,12 +3392,9 @@ class DBStore {
       : Math.max(0, subtotal - discountAmount + shippingFee);
 
     const candidate = typeof orderData.reservedOrderCode === 'string' ? orderData.reservedOrderCode.trim().toUpperCase() : '';
-    let orderCode = /^ORD-[0-9]{5}$/.test(candidate) && !this.data.orders.some(o => o.orderCode === candidate)
+    const orderCode = isValidOrderCode(candidate) && !this.data.orders.some(o => o.orderCode === candidate)
       ? candidate
-      : `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
-    while (this.data.orders.some(o => o.orderCode === orderCode)) {
-      orderCode = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
-    }
+      : generateSecureOrderCode(this.data.orders);
 
     const allowedMethods = ['cod', 'bank_transfer', 'vnpay'];
     const safePaymentMethod = allowedMethods.includes(orderData.paymentMethod) ? orderData.paymentMethod : 'cod';

@@ -33,12 +33,15 @@ block content
 
           .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;")
             .form-group
-              label.form-label Số điện thoại
+              label.form-label Số điện thoại *
               input#reg-phone.form-control(
                 type="tel",
                 name="phone",
                 placeholder="0901234567",
                 maxlength="10",
+                required,
+                pattern="0[0-9]{9}",
+                title="Nhập số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng số 0",
                 oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);"
               )
             .form-group
@@ -82,6 +85,11 @@ block content
       const phone = document.getElementById('reg-phone').value.trim();
       const password = document.getElementById('reg-password').value;
       const address = document.getElementById('reg-address').value.trim();
+
+      if (!/^0\d{9}$/.test(phone)) {
+        showToast('Vui lòng nhập số điện thoại hợp lệ (10 chữ số, bắt đầu bằng số 0).', 'error');
+        return;
+      }
 
       const btn = document.getElementById('reg-btn');
       btn.disabled = true;

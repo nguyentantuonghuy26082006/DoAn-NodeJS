@@ -1425,7 +1425,7 @@ async function callGeminiInteractions({ systemInstruction, conversationSteps }) 
 function detectPrivateIntent(rawMessage = '', history = []) {
   const clean = String(rawMessage || '').trim();
   const norm = normalizeVietnamese(clean);
-  const mentionedOrderMatch = clean.toUpperCase().match(/\bORD-\d+\b/);
+  const mentionedOrderMatch = clean.toUpperCase().match(/\bORD-[A-Z0-9]{5,10}\b/);
   const mentionedOrderCode = mentionedOrderMatch ? mentionedOrderMatch[0] : '';
   const mentionedRmaMatch = clean.toUpperCase().match(/\bRMA-\d+\b/);
   const mentionedRmaCode = mentionedRmaMatch ? mentionedRmaMatch[0] : '';

@@ -40,11 +40,8 @@ function maskShippingAddress(address = '') {
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
-  if (segments.length >= 3) {
-    return `***, ${segments.slice(-2).join(', ')}`;
-  }
-  if (segments.length === 2) {
-    return `***, ${segments[1]}`;
+  if (segments.length >= 2) {
+    return `***, ${segments[segments.length - 1]}`;
   }
   return 'Địa chỉ giao nhận đã được ẩn để bảo mật';
 }
@@ -133,7 +130,7 @@ function resolveAndVerifyTrackedOrder({ orderCode = '', phone = '', user = null 
       ok: false,
       statusCode: 400,
       reason: 'missing_code',
-      message: 'Vui lòng nhập Mã đơn hàng chính xác (ví dụ: ORD-12345).'
+      message: 'Vui lòng nhập Mã đơn hàng chính xác (ví dụ: ORD-7K4M9P2X).'
     };
   }
 

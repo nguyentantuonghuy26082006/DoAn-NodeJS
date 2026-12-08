@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { generateSecureOrderCode, extractOrderCodeFromText } = require('../utils/orderCodeHelper');
 
 const SUPPORTED_ATM_BANKS = [
   { code: 'TECHCOMBANK', name: 'Techcombank', shortName: 'Techcombank', bin: '970407', color: '#E11D48' },
@@ -199,12 +200,7 @@ function buildVietQRInfo(order) {
 }
 
 function generateUniqueDraftOrderCode(existingOrders = []) {
-  const used = new Set((existingOrders || []).map(o => o.orderCode));
-  let code = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
-  while (used.has(code)) {
-    code = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
-  }
-  return code;
+  return generateSecureOrderCode(existingOrders);
 }
 
 function resolveBaseUrl(req) {
@@ -1099,15 +1095,7 @@ function verifyPayosWebhookSignature(body) {
 }
 
 function extractOrderCodeFromBankText(text = '', orderCodeHint = '') {
-  const combined = `${text || ''} ${orderCodeHint || ''}`.trim();
-  const match = /ORD[-_\s]?(\d{5})/i.exec(combined);
-  if (match) {
-    return `ORD-${match[1]}`.toUpperCase();
-  }
-  if (orderCodeHint && /^\d{5}$/.test(String(orderCodeHint).trim())) {
-    return `ORD-${String(orderCodeHint).trim()}`;
-  }
-  return '';
+  return extractOrderCodeFromText(text, orderCodeHint);
 }
 
 function reconcileIncomingBankTransfer({

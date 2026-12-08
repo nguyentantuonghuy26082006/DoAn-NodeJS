@@ -1,7 +1,7 @@
 // Backend Request Validation Middleware
 
 const validateRegister = (req, res, next) => {
-  const { name, email, password } = req.body;
+  const { name, email, phone, password } = req.body;
   const errors = [];
 
   if (!name || name.trim().length < 2) {
@@ -11,6 +11,16 @@ const validateRegister = (req, res, next) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!email || !emailRegex.test(email.trim())) {
     errors.push('Email không hợp lệ hoặc sai định dạng.');
+  }
+
+  let cleanPhone = String(phone || '').replace(/[^\d]/g, '');
+  if (cleanPhone.startsWith('84') && cleanPhone.length === 11) {
+    cleanPhone = '0' + cleanPhone.slice(2);
+  }
+  if (!/^0\d{9}$/.test(cleanPhone)) {
+    errors.push('Số điện thoại bắt buộc và phải gồm đúng 10 chữ số (bắt đầu bằng số 0).');
+  } else {
+    req.body.phone = cleanPhone;
   }
 
   if (!password || password.length < 6) {
