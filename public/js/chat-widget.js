@@ -416,6 +416,17 @@
       }
     });
 
+    const outsideEvent = window.PointerEvent ? 'pointerdown' : 'mousedown';
+    document.addEventListener(outsideEvent, e => {
+      if (!panel.classList.contains('is-open')) return;
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      const insidePanel = path.includes(panel) || panel.contains(e.target);
+      const insideToggle = path.includes(toggleBtn) || toggleBtn.contains(e.target);
+      if (!insidePanel && !insideToggle) {
+        setPanelOpen(false);
+      }
+    });
+
     loadTurns();
     renderMessages(false);
   });

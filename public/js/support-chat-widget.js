@@ -66,15 +66,34 @@
       }
     }
 
+    let closeSupportPanel = () => setPanelOpenBasic(false);
+
     window.addEventListener('atelier:chat:open', ev => {
       if (ev && ev.detail && ev.detail.source === 'ai' && isPanelOpen) {
-        setPanelOpenBasic(false);
+        closeSupportPanel();
       }
     });
 
     if (closeBtn) {
-      closeBtn.addEventListener('click', () => setPanelOpenBasic(false));
+      closeBtn.addEventListener('click', () => closeSupportPanel());
     }
+
+    const outsideEvent = window.PointerEvent ? 'pointerdown' : 'mousedown';
+    document.addEventListener(outsideEvent, e => {
+      if (!isPanelOpen) return;
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      const insidePanel = path.includes(panel) || panel.contains(e.target);
+      const insideToggle = path.includes(toggleBtn) || toggleBtn.contains(e.target);
+      if (!insidePanel && !insideToggle) {
+        closeSupportPanel();
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isPanelOpen) {
+        closeSupportPanel();
+      }
+    });
 
     if (isStaff) {
       toggleBtn.addEventListener('click', () => setPanelOpenBasic(!isPanelOpen));
@@ -389,6 +408,8 @@
       }
       schedulePoll();
     }
+
+    closeSupportPanel = () => setPanelOpen(false);
 
     toggleBtn.addEventListener('click', () => setPanelOpen(!isPanelOpen));
 
