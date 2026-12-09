@@ -22,19 +22,22 @@ const createContact = async (req, res) => {
 
     const contact = dbStore.createContact({ name, email, phone, topic, message });
 
-    // Send emails asynchronously (non-blocking)
-    Promise.allSettled([
+    // Await email dispatch before finishing HTTP response so serverless Lambdas do not freeze early
+    const [customerRes, adminRes] = await Promise.allSettled([
       emailService.sendContactCustomerConfirmation(contact),
       emailService.sendAdminContactNotification(contact)
-    ]).then(results => {
-      console.log('[ContactController] 📧 Email dispatch status:', results.map(r => r.status));
-    }).catch(err => {
-      console.warn('[ContactController] Email dispatch warning:', err.message);
-    });
+    ]);
+    const emailSent = customerRes.status === 'fulfilled' && Boolean(customerRes.value && customerRes.value.success);
+    const adminNotified = adminRes.status === 'fulfilled' && Boolean(adminRes.value && adminRes.value.success);
+    console.log('[ContactController] 📧 Email dispatch status:', { emailSent, adminNotified });
 
     return res.status(201).json({
       success: true,
-      message: 'Cảm ơn bạn! Yêu cầu liên hệ đã được gửi đến ban quản trị Atelier. Chúng tôi đã gửi email xác nhận cho bạn.',
+      emailSent,
+      adminNotified,
+      message: emailSent
+        ? 'Cảm ơn bạn! Yêu cầu liên hệ đã được gửi đến ban quản trị Atelier. Chúng tôi đã gửi email xác nhận cho bạn.'
+        : 'Cảm ơn bạn! Yêu cầu liên hệ đã được ghi nhận vào hệ thống Atelier. Đội ngũ CSKH sẽ sớm liên hệ lại qua SĐT/Email của bạn.',
       data: contact
     });
   } catch (error) {
@@ -163,8 +166,8 @@ const replyContact = async (req, res) => {
         emailSent = !!mailRes.success;
         if (!emailSent) emailError = mailRes.error;
       } catch (e) {
-        emailError = e.message;
-        console.error('[ContactController] Lỗi khi gửi email:', e.message);
+        emailError = emailService.formatSmtpError(e);
+        console.error('[ContactController] Lỗi khi gửi email:', emailError);
       }
     }
 

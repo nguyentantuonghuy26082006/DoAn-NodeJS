@@ -1,7 +1,10 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../../models/User');
 const dbStore = require('../../services/dbStore');
+const emailService = require('../../services/emailService');
+const otpStore = require('../../services/otpStore');
 const { JWT_SECRET } = require('../../middleware/auth');
 const { getAuthCookieOptions, getClearAuthCookieOptions } = require('../../utils/runtimeEnv');
 
@@ -434,8 +437,15 @@ const changePassword = async (req, res) => {
   }
 };
 
-// In-memory OTP storage for password reset: email -> { otp, expiresAt, attempts }
-const otpStore = new Map();
+const PW_RESET_TTL_MS = 10 * 60 * 1000;
+const PW_RESET_MAX_ATTEMPTS = 5;
+
+function timingSafeOtpEqual(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 // @desc    Request Password Reset (Sends 6-digit OTP to Email)
 // @route   POST /api/auth/forgot-password
@@ -478,19 +488,31 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    // Sinh mã ngẫu nhiên 6 chữ số
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Sinh mã ngẫu nhiên 6 chữ số an toàn (cryptographic)
+    const otp = String(crypto.randomInt(100000, 1000000)).padStart(6, '0');
+    const otpKey = `pwreset:${normalizedEmail}`;
+    const expiresAtMs = Date.now() + PW_RESET_TTL_MS;
 
-    // Lưu mã vào bộ nhớ với thời hạn 10 phút
-    otpStore.set(normalizedEmail, {
-      otp,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      attempts: 0
-    });
+    // Lưu mã vào OTP store bền vững (MongoDB + RAM fallback) với thời hạn 10 phút
+    await otpStore.setChallenge(
+      otpKey,
+      'password_reset',
+      { otp, attempts: 0 },
+      expiresAtMs
+    );
 
     // Gửi email qua EmailService (chỉ gửi mã OTP thật qua Email, không trả lộ ra API)
-    const emailService = require('../../services/emailService');
-    await emailService.sendPasswordResetOTP(user.email, user.name, otp);
+    try {
+      await emailService.sendPasswordResetOTP(user.email, user.name, otp);
+    } catch (mailErr) {
+      await otpStore.deleteChallenge(otpKey);
+      const friendlyMsg = mailErr?.friendlyMessage || emailService.formatSmtpError(mailErr);
+      return res.status(500).json({
+        success: false,
+        message: friendlyMsg,
+        error: mailErr.message
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -518,8 +540,12 @@ const verifyResetOTP = async (req, res) => {
       });
     }
 
-    const storedData = otpStore.get(email.toLowerCase());
-    if (!storedData) {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const cleanOtp = String(otp || '').trim();
+    const otpKey = `pwreset:${normalizedEmail}`;
+
+    const stored = await otpStore.getChallenge(otpKey);
+    if (!stored || !stored.payload) {
       return res.status(400).json({
         success: false,
         message: 'Không tìm thấy yêu cầu đặt lại mật khẩu hoặc mã đã hết hạn. Vui lòng gửi lại yêu cầu.'
@@ -527,26 +553,40 @@ const verifyResetOTP = async (req, res) => {
     }
 
     // Kiểm tra hết hạn (10 phút)
-    if (Date.now() > storedData.expiresAt) {
-      otpStore.delete(email.toLowerCase());
+    if (Date.now() > stored.expiresAt) {
+      await otpStore.deleteChallenge(otpKey);
       return res.status(400).json({
         success: false,
         message: 'Mã xác nhận OTP đã hết hạn (quá 10 phút). Vui lòng yêu cầu mã mới.'
       });
     }
 
+    const currentAttempts = Number(stored.payload.attempts) || 0;
     // Kiểm tra số lần nhập sai (giới hạn 5 lần)
-    if (storedData.attempts >= 5) {
-      otpStore.delete(email.toLowerCase());
+    if (currentAttempts >= PW_RESET_MAX_ATTEMPTS) {
+      await otpStore.deleteChallenge(otpKey);
       return res.status(400).json({
         success: false,
         message: 'Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu mã mới để đảm bảo an toàn.'
       });
     }
 
-    if (storedData.otp !== otp.trim()) {
-      storedData.attempts += 1;
-      const remaining = 5 - storedData.attempts;
+    if (!timingSafeOtpEqual(stored.payload.otp, cleanOtp)) {
+      const nextAttempts = currentAttempts + 1;
+      const remaining = Math.max(0, PW_RESET_MAX_ATTEMPTS - nextAttempts);
+      if (remaining === 0) {
+        await otpStore.deleteChallenge(otpKey);
+        return res.status(400).json({
+          success: false,
+          message: 'Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu mã mới để đảm bảo an toàn.'
+        });
+      }
+      await otpStore.setChallenge(
+        otpKey,
+        'password_reset',
+        { otp: stored.payload.otp, attempts: nextAttempts },
+        stored.expiresAt
+      );
       return res.status(400).json({
         success: false,
         message: `Mã xác nhận OTP không chính xác. Bạn còn ${remaining} lần thử.`
@@ -554,15 +594,15 @@ const verifyResetOTP = async (req, res) => {
     }
 
     // OTP chính xác -> Xóa mã đã dùng khỏi store
-    otpStore.delete(email.toLowerCase());
+    await otpStore.deleteChallenge(otpKey);
 
-    const user = dbStore.findUserByEmail(email);
+    const user = dbStore.findUserByEmail(normalizedEmail);
 
     // Ký JWT Reset Token chuyên dụng có hạn trong 15 phút
     const resetToken = jwt.sign(
       {
         id: user ? user.id : null,
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         purpose: 'password_reset'
       },
       JWT_SECRET,

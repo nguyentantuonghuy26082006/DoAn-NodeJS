@@ -31,20 +31,27 @@ const subscribe = async (req, res) => {
       ip: clientIp
     });
 
+    const voucherCode = result.subscriber.voucherCode || 'ATELIER100';
+    const voucherValue = Number(result.subscriber.voucherValue) || 100000;
+
     // Send real email via Gmail SMTP
     let emailSent = false;
+    let emailError = null;
     try {
       const mailRes = await emailService.sendNewsletterWelcomeEmail(
         cleanEmail,
-        result.subscriber.voucherCode || 'ATELIER100',
-        100000
+        voucherCode,
+        voucherValue
       );
-      emailSent = mailRes && mailRes.success;
+      emailSent = Boolean(mailRes && mailRes.success);
       if (emailSent) {
         dbStore.updateSubscriber(result.subscriber.id, { lastEmailSentAt: new Date() });
+      } else {
+        emailError = (mailRes && mailRes.error) || 'Lỗi SMTP';
       }
     } catch (e) {
-      console.warn('[Newsletter] Email send warning:', e.message);
+      emailError = emailService.formatSmtpError(e);
+      console.warn('[Newsletter] Email send warning:', emailError);
     }
 
     if (!result.isNew) {
@@ -52,9 +59,12 @@ const subscribe = async (req, res) => {
         success: true,
         isNew: false,
         emailSent,
-        message: 'Email này đã là thành viên VIP của Atelier! Hệ thống vừa gửi lại mã ưu đãi ATELIER100 vào hộp thư của bạn.',
-        voucherCode: 'ATELIER100',
-        voucherValue: 100000,
+        emailError: emailSent ? undefined : emailError,
+        message: emailSent
+          ? `Email này đã là thành viên VIP của Atelier! Hệ thống vừa gửi lại mã ưu đãi ${voucherCode} vào hộp thư của bạn.`
+          : `Email này đã là thành viên VIP của Atelier! Mã ưu đãi của bạn là ${voucherCode} (chưa thể gửi email tự động lúc này).`,
+        voucherCode,
+        voucherValue,
         data: result.subscriber
       });
     }
@@ -63,9 +73,12 @@ const subscribe = async (req, res) => {
       success: true,
       isNew: true,
       emailSent,
-      message: 'Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi 100.000đ: ATELIER100 đã được gửi đến hộp thư email của bạn.',
-      voucherCode: 'ATELIER100',
-      voucherValue: 100000,
+      emailError: emailSent ? undefined : emailError,
+      message: emailSent
+        ? `Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi 100.000đ: ${voucherCode} đã được gửi đến hộp thư email của bạn.`
+        : `Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi của bạn là ${voucherCode} — bạn có thể dùng ngay khi đặt hàng (chưa gửi được email tự động).`,
+      voucherCode,
+      voucherValue,
       data: result.subscriber
     });
   } catch (error) {
@@ -114,9 +127,10 @@ const resendVoucher = async (req, res) => {
       });
     }
 
+    const voucherCode = sub.voucherCode || 'ATELIER100';
     const mailRes = await emailService.sendNewsletterWelcomeEmail(
       sub.email,
-      sub.voucherCode || 'ATELIER100',
+      voucherCode,
       sub.voucherValue || 100000
     );
 
@@ -124,7 +138,7 @@ const resendVoucher = async (req, res) => {
       dbStore.updateSubscriber(sub.id, { lastEmailSentAt: new Date() });
       return res.status(200).json({
         success: true,
-        message: `Đã gửi thành công email chào mừng & mã voucher ATELIER100 tới ${sub.email}!`,
+        message: `Đã gửi thành công email chào mừng & mã voucher ${voucherCode} tới ${sub.email}!`,
         messageId: mailRes.messageId
       });
     } else {

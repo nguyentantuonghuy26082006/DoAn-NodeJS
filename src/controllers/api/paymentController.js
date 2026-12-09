@@ -577,7 +577,7 @@ const requestVnpayCardOtp = async (req, res) => {
       });
     }
 
-    const challenge = paymentService.createPaymentOtpChallenge({
+    const challenge = await paymentService.createPaymentOtpChallenge({
       txnRef: gatewayQuery.vnp_TxnRef,
       order,
       cardValidation: cardCheck,
@@ -585,16 +585,26 @@ const requestVnpayCardOtp = async (req, res) => {
     });
 
     // Send REAL OTP to customer's email inbox via Gmail SMTP (never returned in HTTP response)
-    await emailService.sendPaymentVerificationOTP({
-      toEmail: recipientEmail,
-      customerName: order.customerName,
-      orderCode: order.orderCode,
-      amount: order.totalAmount,
-      bankName: cardCheck.bankName,
-      maskedCard: cardCheck.maskedCard,
-      otp: challenge.otp,
-      otpRef: challenge.otpRef
-    });
+    try {
+      await emailService.sendPaymentVerificationOTP({
+        toEmail: recipientEmail,
+        customerName: order.customerName,
+        orderCode: order.orderCode,
+        amount: order.totalAmount,
+        bankName: cardCheck.bankName,
+        maskedCard: cardCheck.maskedCard,
+        otp: challenge.otp,
+        otpRef: challenge.otpRef
+      });
+    } catch (mailErr) {
+      await paymentService.clearPaymentOtpChallenge(gatewayQuery.vnp_TxnRef);
+      const friendlyMsg = mailErr?.friendlyMessage || emailService.formatSmtpError(mailErr);
+      return res.status(500).json({
+        success: false,
+        message: friendlyMsg,
+        error: mailErr.message
+      });
+    }
 
     const riskWarning = !challenge.holderMatchesOrder
       ? `Lưu ý bảo mật: Tên chủ thẻ (${cardCheck.cleanHolder}) khác tên người nhận đơn hàng (${order.customerName}). Vui lòng xác thực đúng mã OTP đã gửi về email chính chủ ${challenge.maskedEmail}.`
@@ -617,7 +627,7 @@ const requestVnpayCardOtp = async (req, res) => {
     console.error('[VNPAY OTP Email Error]:', error.message);
     return res.status(500).json({
       success: false,
-      message: 'Không thể gửi mã OTP qua Email. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.',
+      message: emailService.formatSmtpError(error),
       error: error.message
     });
   }
@@ -625,7 +635,7 @@ const requestVnpayCardOtp = async (req, res) => {
 
 // @desc    Step 2 of VNPAY / ATM Portal: Verify Real Email OTP & Sign HMAC Return URL (blocks QR self-confirm)
 // @route   POST /api/payment/vnpay/confirm-card
-const confirmVnpayCardPayment = (req, res) => {
+const confirmVnpayCardPayment = async (req, res) => {
   try {
     const cfg = paymentService.getVnpayConfig(req);
     if (cfg.isLiveVnpay) {
@@ -698,7 +708,7 @@ const confirmVnpayCardPayment = (req, res) => {
       return res.status(400).json({ success: false, message: cardCheck.message });
     }
 
-    const otpCheck = paymentService.verifyPaymentOtpChallenge({
+    const otpCheck = await paymentService.verifyPaymentOtpChallenge({
       txnRef: gatewayQuery.vnp_TxnRef,
       otpInput: otp,
       cardFingerprint: cardCheck.cardFingerprint

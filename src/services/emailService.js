@@ -1,5 +1,18 @@
 const nodemailer = require('nodemailer');
 
+function escapeEmailHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatMultilineHtml(str) {
+  return escapeEmailHtml(str).replace(/\r?\n/g, '<br>');
+}
+
 /**
  * Service gửi email thực tế qua Gmail SMTP sử dụng Google App Password
  */
@@ -16,21 +29,74 @@ class EmailService {
     return url.replace(/\/+$/, '');
   }
 
+  getSenderEmail() {
+    return String(process.env.EMAIL_USER || '').trim();
+  }
+
   getTransporter() {
-    const user = process.env.EMAIL_USER;
-    const pass = process.env.EMAIL_PASS;
+    const user = this.getSenderEmail();
+    const rawPass = String(process.env.EMAIL_PASS || '').trim();
+    const pass = rawPass.replace(/^["']|["']$/g, '').replace(/\s+/g, '');
 
     if (!user || !pass) {
-      throw new Error('Chưa cấu hình EMAIL_USER và EMAIL_PASS trong file .env');
+      throw new Error('Chưa cấu hình EMAIL_USER và EMAIL_PASS trong biến môi trường.');
     }
 
+    const host = String(process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+    const port = Number(process.env.SMTP_PORT) || 465;
+    const secure =
+      process.env.SMTP_SECURE !== undefined
+        ? String(process.env.SMTP_SECURE).toLowerCase() === 'true'
+        : port === 465;
+
     return nodemailer.createTransport({
-      service: 'gmail',
+      host,
+      port,
+      secure,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
-        user: user.trim(),
-        pass: pass.trim().replace(/\s+/g, '')
+        user,
+        pass
       }
     });
+  }
+
+  formatSmtpError(err) {
+    const code = String((err && err.code) || '').toUpperCase();
+    const respCode = Number(err && err.responseCode) || 0;
+    const msg = String((err && err.message) || err || '');
+
+    if (
+      code === 'EAUTH' ||
+      respCode === 535 ||
+      /535[- ]5\.7\.8|BadCredentials|Username and Password not accepted/i.test(msg)
+    ) {
+      return 'Xác thực Gmail SMTP thất bại (535 BadCredentials). Vui lòng tạo lại Google App Password 16 ký tự cho tài khoản EMAIL_USER và cập nhật biến EMAIL_PASS trên Vercel & .env.';
+    }
+    if (
+      code === 'ETIMEDOUT' ||
+      code === 'ESOCKET' ||
+      code === 'ECONNECTION' ||
+      /timeout|timed out|ECONNREFUSED|ENOTFOUND/i.test(msg)
+    ) {
+      return 'Kết nối máy chủ gửi email bị gián đoạn (timeout). Vui lòng thử lại sau ít giây.';
+    }
+    if (/EMAIL_USER|EMAIL_PASS|Chưa cấu hình/i.test(msg)) {
+      return 'Hệ thống chưa được cấu hình đầy đủ EMAIL_USER / EMAIL_PASS để gửi email.';
+    }
+    return msg || 'Không thể gửi email qua SMTP.';
+  }
+
+  async verifyConnection() {
+    try {
+      const transporter = this.getTransporter();
+      await transporter.verify();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: this.formatSmtpError(err) };
+    }
   }
 
   /**
@@ -41,6 +107,10 @@ class EmailService {
    */
   async sendPasswordResetOTP(toEmail, userName, otp) {
     const transporter = this.getTransporter();
+    const sender = this.getSenderEmail();
+    const safeName = escapeEmailHtml(userName || 'Quý khách');
+    const safeEmail = escapeEmailHtml(toEmail);
+    const safeOtp = escapeEmailHtml(otp);
 
     // Template HTML thương hiệu thời trang cao cấp Atelier
     const htmlContent = `
@@ -54,14 +124,14 @@ class EmailService {
         <!-- Body -->
         <div style="padding: 32px 28px; color: #1E293B; line-height: 1.6;">
           <h2 style="margin-top: 0; font-size: 20px; color: #0F172A;">Yêu Cầu Khôi Phục Mật Khẩu</h2>
-          <p>Xin chào <strong>${userName || 'Quý khách'}</strong>,</p>
-          <p>Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản liên kết với địa chỉ email <strong>${toEmail}</strong> tại Atelier Accessories.</p>
+          <p>Xin chào <strong>${safeName}</strong>,</p>
+          <p>Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản liên kết với địa chỉ email <strong>${safeEmail}</strong> tại Atelier Accessories.</p>
           <p>Vui lòng sử dụng mã xác nhận (OTP) gồm 6 chữ số dưới đây để tiếp tục:</p>
 
           <!-- OTP Box -->
           <div style="margin: 28px 0; text-align: center;">
             <div style="display: inline-block; background-color: #F8FAFC; border: 2px dashed #D97706; border-radius: 8px; padding: 14px 32px;">
-              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0F172A; font-family: monospace;">${otp}</span>
+              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0F172A; font-family: monospace;">${safeOtp}</span>
             </div>
             <p style="margin-top: 10px; font-size: 12px; color: #64748B;">Mã xác thực có hiệu lực trong vòng <strong>10 phút</strong>.</p>
           </div>
@@ -81,15 +151,23 @@ class EmailService {
       </div>
     `;
 
-    const info = await transporter.sendMail({
-      from: `"Atelier Accessories" <${process.env.EMAIL_USER}>`,
-      to: toEmail,
-      subject: `[Atelier Accessories] Mã xác thực khôi phục mật khẩu: ${otp}`,
-      html: htmlContent
-    });
+    try {
+      const info = await transporter.sendMail({
+        from: `"Atelier Accessories" <${sender}>`,
+        to: toEmail,
+        subject: `[Atelier Accessories] Mã xác thực khôi phục mật khẩu: ${otp}`,
+        html: htmlContent
+      });
 
-    console.log(`[EmailService] Đã gửi mã OTP thực tế tới email ${toEmail}! MessageId: ${info.messageId}`);
-    return { success: true, messageId: info.messageId };
+      console.log(`[EmailService] Đã gửi mã OTP thực tế tới email ${toEmail}! MessageId: ${info.messageId}`);
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      const friendly = this.formatSmtpError(err);
+      const wrapped = new Error(friendly);
+      wrapped.friendlyMessage = friendly;
+      wrapped.originalError = err;
+      throw wrapped;
+    }
   }
 
   /**
@@ -98,7 +176,12 @@ class EmailService {
   async sendContactCustomerConfirmation(contact) {
     try {
       const transporter = this.getTransporter();
+      const sender = this.getSenderEmail();
       const topicText = contact.topicLabel || contact.topic || 'Yêu cầu tư vấn';
+      const safeName = escapeEmailHtml(contact.name || 'Quý khách');
+      const safeTopic = escapeEmailHtml(topicText);
+      const safePhone = escapeEmailHtml(contact.phone || 'Chưa cung cấp');
+      const safeMsgHtml = formatMultilineHtml(contact.message || '');
 
       const htmlContent = `
         <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
@@ -111,18 +194,18 @@ class EmailService {
           <!-- Body -->
           <div style="padding: 32px 28px; color: #1E293B; line-height: 1.6;">
             <h2 style="margin-top: 0; font-size: 19px; color: #0F172A;">Xác Nhận Đã Tiếp Nhận Yêu Cầu Liên Hệ</h2>
-            <p>Xin chào <strong>${contact.name || 'Quý khách'}</strong>,</p>
+            <p>Xin chào <strong>${safeName}</strong>,</p>
             <p>Cảm ơn bạn đã liên hệ với <strong>Atelier Accessories</strong>. Chúng tôi xác nhận đã nhận được thông tin liên hệ của bạn với thông tin chi tiết như sau:</p>
 
             <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 18px; margin: 20px 0;">
               <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                 <tr>
                   <td style="padding: 6px 0; color: #64748B; width: 140px;">Chủ đề cần hỗ trợ:</td>
-                  <td style="padding: 6px 0; font-weight: 700; color: #0F172A;">${topicText}</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0F172A;">${safeTopic}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Số điện thoại:</td>
-                  <td style="padding: 6px 0; font-weight: 600; color: #0F172A;">${contact.phone || 'Chưa cung cấp'}</td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #0F172A;">${safePhone}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Thời gian gửi:</td>
@@ -132,7 +215,7 @@ class EmailService {
                   <td style="padding: 10px 0 4px; color: #64748B; vertical-align: top;" colspan="2">
                     <div style="margin-bottom: 4px;">Nội dung tin nhắn:</div>
                     <div style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-left: 3px solid #D97706; border-radius: 4px; padding: 10px 14px; font-style: italic; color: #334155;">
-                      “${(contact.message || '').replace(/\n/g, '<br>')}”
+                      “${safeMsgHtml}”
                     </div>
                   </td>
                 </tr>
@@ -153,7 +236,7 @@ class EmailService {
       `;
 
       const info = await transporter.sendMail({
-        from: `"Atelier Accessories" <${process.env.EMAIL_USER}>`,
+        from: `"Atelier Accessories" <${sender}>`,
         to: contact.email,
         subject: `[Atelier Accessories] Đã tiếp nhận yêu cầu: ${topicText}`,
         html: htmlContent
@@ -162,8 +245,9 @@ class EmailService {
       console.log(`[EmailService] Đã gửi email xác nhận liên hệ tới ${contact.email} (MessageId: ${info.messageId})`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      console.warn('[EmailService] Không thể gửi email xác nhận cho khách:', err.message);
-      return { success: false, error: err.message };
+      const friendly = this.formatSmtpError(err);
+      console.warn('[EmailService] Không thể gửi email xác nhận cho khách:', friendly);
+      return { success: false, error: friendly };
     }
   }
 
@@ -173,8 +257,15 @@ class EmailService {
   async sendAdminContactNotification(contact) {
     try {
       const transporter = this.getTransporter();
-      const adminEmail = process.env.EMAIL_USER;
+      const adminEmail = this.getSenderEmail();
       const topicText = contact.topicLabel || contact.topic || 'Yêu cầu tư vấn';
+      const safeName = escapeEmailHtml(contact.name || 'Khách hàng');
+      const safeEmail = escapeEmailHtml(contact.email || '');
+      const safeEmailHref = encodeURIComponent(String(contact.email || ''));
+      const safePhone = escapeEmailHtml(contact.phone || '');
+      const safePhoneHref = escapeEmailHtml(String(contact.phone || '').replace(/[^\d+]/g, ''));
+      const safeTopic = escapeEmailHtml(topicText);
+      const safeMsgHtml = formatMultilineHtml(contact.message || '');
 
       const htmlContent = `
         <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
@@ -193,25 +284,25 @@ class EmailService {
               <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                 <tr>
                   <td style="padding: 6px 0; color: #64748B; width: 130px;">Khách hàng:</td>
-                  <td style="padding: 6px 0; font-weight: 700; color: #0F172A;">${contact.name}</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #0F172A;">${safeName}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Địa chỉ Email:</td>
-                  <td style="padding: 6px 0; font-weight: 600; color: #2563EB;"><a href="mailto:${contact.email}" style="color: #2563EB; text-decoration: none;">${contact.email}</a></td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #2563EB;"><a href="mailto:${safeEmailHref}" style="color: #2563EB; text-decoration: none;">${safeEmail}</a></td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Số điện thoại:</td>
-                  <td style="padding: 6px 0; font-weight: 600; color: #0F172A;"><a href="tel:${contact.phone}" style="color: #0F172A; text-decoration: none;">${contact.phone}</a></td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #0F172A;"><a href="tel:${safePhoneHref}" style="color: #0F172A; text-decoration: none;">${safePhone}</a></td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748B;">Chủ đề:</td>
-                  <td style="padding: 6px 0; font-weight: 700; color: #D97706;">${topicText}</td>
+                  <td style="padding: 6px 0; font-weight: 700; color: #D97706;">${safeTopic}</td>
                 </tr>
                 <tr>
                   <td style="padding: 10px 0 4px; color: #64748B; vertical-align: top;" colspan="2">
                     <div style="margin-bottom: 4px; font-weight: 600;">Nội dung tin nhắn:</div>
                     <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-left: 3px solid #2563EB; border-radius: 4px; padding: 12px 14px; color: #1E293B; line-height: 1.5;">
-                      ${(contact.message || '').replace(/\n/g, '<br>')}
+                      ${safeMsgHtml}
                     </div>
                   </td>
                 </tr>
@@ -233,7 +324,7 @@ class EmailService {
       `;
 
       const info = await transporter.sendMail({
-        from: `"Atelier Notification Bot" <${process.env.EMAIL_USER}>`,
+        from: `"Atelier Notification Bot" <${adminEmail}>`,
         to: adminEmail,
         subject: `🔔 [Atelier Admin] Yêu cầu liên hệ mới từ ${contact.name} - ${topicText}`,
         html: htmlContent
@@ -242,8 +333,9 @@ class EmailService {
       console.log(`[EmailService] Đã gửi thông báo liên hệ mới tới Admin ${adminEmail} (MessageId: ${info.messageId})`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      console.warn('[EmailService] Không thể gửi thông báo email cho Admin:', err.message);
-      return { success: false, error: err.message };
+      const friendly = this.formatSmtpError(err);
+      console.warn('[EmailService] Không thể gửi thông báo email cho Admin:', friendly);
+      return { success: false, error: friendly };
     }
   }
 
@@ -253,7 +345,13 @@ class EmailService {
   async sendContactReply(toEmail, customerName, originalMessage, replyContent, adminName, topicLabel) {
     try {
       const transporter = this.getTransporter();
+      const sender = this.getSenderEmail();
       const topicText = topicLabel || 'Tư vấn & Hỗ trợ khách hàng';
+      const safeName = escapeEmailHtml(customerName || 'Quý khách');
+      const safeTopic = escapeEmailHtml(topicText);
+      const safeReplyHtml = formatMultilineHtml(replyContent || '');
+      const safeAdminName = escapeEmailHtml(adminName || 'Ban Quản Trị Atelier Accessories');
+      const safeOriginalHtml = originalMessage ? formatMultilineHtml(originalMessage) : '';
 
       const htmlContent = `
         <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
@@ -266,8 +364,8 @@ class EmailService {
           <!-- Body -->
           <div style="padding: 32px 28px; color: #1E293B; line-height: 1.6;">
             <h2 style="margin-top: 0; font-size: 19px; color: #0F172A;">Phản Hồi Yêu Cầu Từ Atelier Accessories</h2>
-            <p>Kính gửi quý khách <strong>${customerName || 'Quý khách'}</strong>,</p>
-            <p>Đội ngũ Atelier Accessories xin gửi phản hồi chính thức cho vấn đề liên hệ <strong>"${topicText}"</strong> của quý khách như sau:</p>
+            <p>Kính gửi quý khách <strong>${safeName}</strong>,</p>
+            <p>Đội ngũ Atelier Accessories xin gửi phản hồi chính thức cho vấn đề liên hệ <strong>"${safeTopic}"</strong> của quý khách như sau:</p>
 
             <!-- Admin Reply Box -->
             <div style="background-color: #F0FDF4; border: 1.5px solid #86EFAC; border-left: 4px solid #16A34A; border-radius: 8px; padding: 18px 20px; margin: 22px 0;">
@@ -275,18 +373,18 @@ class EmailService {
                 💬 Thư Trả Lời Của Quản Trị Viên:
               </div>
               <div style="font-size: 15px; color: #0F172A; line-height: 1.6;">
-                ${replyContent.replace(/\n/g, '<br>')}
+                ${safeReplyHtml}
               </div>
               <div style="margin-top: 14px; font-size: 12px; color: #166534; font-weight: 600;">
-                — ${adminName || 'Ban Quản Trị Atelier Accessories'} (${new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})
+                — ${safeAdminName} (${new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})
               </div>
             </div>
 
             <!-- Original Quote Box -->
-            ${originalMessage ? `
+            ${safeOriginalHtml ? `
               <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px 16px; margin: 18px 0; font-size: 13px; color: #64748B;">
                 <div style="font-weight: 700; margin-bottom: 4px; color: #475569;">Yêu cầu ban đầu của bạn:</div>
-                <div style="font-style: italic;">“${originalMessage.replace(/\n/g, '<br>')}”</div>
+                <div style="font-style: italic;">“${safeOriginalHtml}”</div>
               </div>
             ` : ''}
 
@@ -304,7 +402,7 @@ class EmailService {
       `;
 
       const info = await transporter.sendMail({
-        from: `"Atelier Accessories" <${process.env.EMAIL_USER}>`,
+        from: `"Atelier Accessories" <${sender}>`,
         to: toEmail,
         subject: `[Atelier Accessories] Phản hồi yêu cầu: ${topicText}`,
         html: htmlContent
@@ -313,8 +411,9 @@ class EmailService {
       console.log(`[EmailService] Đã gửi phản hồi email tới ${toEmail} thành công! MessageId: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      console.error('[EmailService] Lỗi khi gửi phản hồi email:', err.message);
-      return { success: false, error: err.message };
+      const friendly = this.formatSmtpError(err);
+      console.error('[EmailService] Lỗi khi gửi phản hồi email:', friendly);
+      return { success: false, error: friendly };
     }
   }
 
@@ -325,7 +424,10 @@ class EmailService {
   async sendNewsletterWelcomeEmail(toEmail, voucherCode = 'ATELIER100', voucherValue = 100000) {
     try {
       const transporter = this.getTransporter();
+      const sender = this.getSenderEmail();
       const formattedValue = Number(voucherValue).toLocaleString('vi-VN');
+      const safeVoucherCode = escapeEmailHtml(voucherCode);
+      const safeEmail = escapeEmailHtml(toEmail);
 
       const htmlContent = `
         <!DOCTYPE html>
@@ -364,7 +466,7 @@ class EmailService {
                   MÃ ƯU ĐÃI ĐỘC QUYỀN
                 </div>
                 <div style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace; font-size: 28px; font-weight: 700; letter-spacing: 5px; color: #111827; padding: 6px 0; margin-bottom: 8px;">
-                  ${voucherCode}
+                  ${safeVoucherCode}
                 </div>
                 <div style="font-size: 14px; font-weight: 600; color: #111827; margin-bottom: 4px;">
                   Ưu đãi ${formattedValue}₫
@@ -383,7 +485,7 @@ class EmailService {
 
               <!-- Note -->
               <p style="font-size: 12px; line-height: 1.6; color: #9CA3AF; margin: 24px 0 0; padding-top: 18px; border-top: 1px solid #F3F4F6;">
-                * Mã ưu đãi được lưu tự động cho tài khoản gắn với địa chỉ email <strong>${toEmail}</strong>. Bạn chỉ cần nhập mã tại bước Giỏ Hàng hoặc Thanh Toán để áp dụng.
+                * Mã ưu đãi được lưu tự động cho tài khoản gắn với địa chỉ email <strong>${safeEmail}</strong>. Bạn chỉ cần nhập mã tại bước Giỏ Hàng hoặc Thanh Toán để áp dụng.
               </p>
             </div>
 
@@ -400,7 +502,7 @@ class EmailService {
       `;
 
       const info = await transporter.sendMail({
-        from: `"Atelier Journal" <${process.env.EMAIL_USER}>`,
+        from: `"Atelier Journal" <${sender}>`,
         to: toEmail,
         subject: `Atelier — Mã ưu đãi chào mừng bạn [${voucherCode}]`,
         html: htmlContent
@@ -409,8 +511,9 @@ class EmailService {
       console.log(`[EmailService] Đã gửi email chào mừng Minimalist tới ${toEmail} thành công! MessageId: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      console.error('[EmailService] Lỗi khi gửi email chào mừng:', err.message);
-      return { success: false, error: err.message };
+      const friendly = this.formatSmtpError(err);
+      console.error('[EmailService] Lỗi khi gửi email chào mừng:', friendly);
+      return { success: false, error: friendly };
     }
   }
 
@@ -420,13 +523,17 @@ class EmailService {
   async sendCustomNewsletterEmail(toEmail, subject, contentText) {
     try {
       const transporter = this.getTransporter();
+      const sender = this.getSenderEmail();
+      const safeSubject = escapeEmailHtml(subject || 'Thông điệp từ Atelier');
+      const safeContentHtml = formatMultilineHtml(contentText || '');
+
       const htmlContent = `
         <!DOCTYPE html>
         <html lang="vi">
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>${subject || 'Thông điệp từ Atelier'}</title>
+          <title>${safeSubject}</title>
         </head>
         <body style="margin: 0; padding: 36px 16px; background-color: #F8F9FA; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased;">
           <div style="max-width: 560px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 4px; overflow: hidden;">
@@ -436,7 +543,7 @@ class EmailService {
             </div>
             <div style="padding: 36px 36px 30px; color: #374151; line-height: 1.7; font-size: 14px;">
               <div style="color: #1F2937; margin-bottom: 24px;">
-                ${contentText.replace(/\n/g, '<br>')}
+                ${safeContentHtml}
               </div>
               <div style="text-align: center; margin: 32px 0 10px;">
                 <a href="${this.getBaseUrl()}" target="_blank" style="display: inline-block; background-color: #111827; color: #FFFFFF; font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; padding: 14px 34px; border-radius: 2px; text-decoration: none;">
@@ -455,7 +562,7 @@ class EmailService {
       `;
 
       const info = await transporter.sendMail({
-        from: `"Atelier Journal" <${process.env.EMAIL_USER}>`,
+        from: `"Atelier Journal" <${sender}>`,
         to: toEmail,
         subject: subject || 'Atelier — Thông điệp dành cho bạn',
         html: htmlContent
@@ -464,8 +571,9 @@ class EmailService {
       console.log(`[EmailService] Đã gửi email tùy chỉnh tới ${toEmail}! MessageId: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      console.error('[EmailService] Lỗi khi gửi email tùy chỉnh:', err.message);
-      return { success: false, error: err.message };
+      const friendly = this.formatSmtpError(err);
+      console.error('[EmailService] Lỗi khi gửi email tùy chỉnh:', friendly);
+      return { success: false, error: friendly };
     }
   }
 
@@ -474,7 +582,14 @@ class EmailService {
    */
   async sendPaymentVerificationOTP({ toEmail, customerName, orderCode, amount, bankName, maskedCard, otp, otpRef }) {
     const transporter = this.getTransporter();
+    const sender = this.getSenderEmail();
     const formattedAmount = new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0)) + ' VND';
+    const safeName = escapeEmailHtml(customerName || 'Quý khách');
+    const safeOrderCode = escapeEmailHtml(orderCode);
+    const safeBank = escapeEmailHtml(bankName);
+    const safeMaskedCard = escapeEmailHtml(maskedCard);
+    const safeOtpRef = escapeEmailHtml(otpRef);
+    const safeOtp = escapeEmailHtml(otp);
 
     const htmlContent = `
       <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06);">
@@ -484,18 +599,18 @@ class EmailService {
         </div>
 
         <div style="padding: 30px 28px; color: #1E293B; line-height: 1.6;">
-          <p style="margin-top: 0;">Xin chào <strong>${customerName || 'Quý khách'}</strong>,</p>
+          <p style="margin-top: 0;">Xin chào <strong>${safeName}</strong>,</p>
           <p>Hệ thống vừa tiếp nhận yêu cầu thanh toán trực tuyến bằng thẻ ATM nội địa cho đơn hàng tại <strong>Atelier Accessories</strong>:</p>
 
           <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 14px;">
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td style="padding: 5px 0; color: #64748B;">Mã đơn hàng:</td>
-                <td style="padding: 5px 0; text-align: right; font-weight: 700; font-family: monospace; color: #0F172A;">${orderCode}</td>
+                <td style="padding: 5px 0; text-align: right; font-weight: 700; font-family: monospace; color: #0F172A;">${safeOrderCode}</td>
               </tr>
               <tr>
                 <td style="padding: 5px 0; color: #64748B;">Ngân hàng &amp; Thẻ:</td>
-                <td style="padding: 5px 0; text-align: right; font-weight: 600; color: #0F172A;">${bankName} (${maskedCard})</td>
+                <td style="padding: 5px 0; text-align: right; font-weight: 600; color: #0F172A;">${safeBank} (${safeMaskedCard})</td>
               </tr>
               <tr>
                 <td style="padding: 5px 0; color: #64748B;">Số tiền thanh toán:</td>
@@ -503,7 +618,7 @@ class EmailService {
               </tr>
               <tr>
                 <td style="padding: 5px 0; color: #64748B;">Mã tham chiếu OTP:</td>
-                <td style="padding: 5px 0; text-align: right; font-family: monospace; color: #475569;">${otpRef}</td>
+                <td style="padding: 5px 0; text-align: right; font-family: monospace; color: #475569;">${safeOtpRef}</td>
               </tr>
             </table>
           </div>
@@ -511,7 +626,7 @@ class EmailService {
           <div style="margin: 24px 0; text-align: center;">
             <div style="font-size: 12px; color: #64748B; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Mã Xác Thực OTP Của Bạn</div>
             <div style="display: inline-block; background-color: #EFF6FF; border: 2px dashed #2563EB; border-radius: 10px; padding: 14px 34px;">
-              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #1E3A8A; font-family: monospace;">${otp}</span>
+              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #1E3A8A; font-family: monospace;">${safeOtp}</span>
             </div>
             <p style="margin-top: 10px; font-size: 12px; color: #64748B;">Mã có hiệu lực trong vòng <strong>90 giây</strong> và chỉ dùng 1 lần. Nhập sai quá 3 lần phiên giao dịch sẽ tự động khóa.</p>
           </div>
@@ -527,15 +642,23 @@ class EmailService {
       </div>
     `;
 
-    const info = await transporter.sendMail({
-      from: `"Atelier Accessories Payment" <${process.env.EMAIL_USER}>`,
-      to: toEmail,
-      subject: `[Atelier] Mã OTP xác thực thanh toán đơn ${orderCode}: ${otp}`,
-      html: htmlContent
-    });
+    try {
+      const info = await transporter.sendMail({
+        from: `"Atelier Accessories Payment" <${sender}>`,
+        to: toEmail,
+        subject: `[Atelier] Mã OTP xác thực thanh toán đơn ${orderCode}: ${otp}`,
+        html: htmlContent
+      });
 
-    console.log(`[EmailService] Đã gửi OTP thanh toán đơn ${orderCode} tới ${toEmail} (MessageId: ${info.messageId})`);
-    return { success: true, messageId: info.messageId };
+      console.log(`[EmailService] Đã gửi OTP thanh toán đơn ${orderCode} tới ${toEmail} (MessageId: ${info.messageId})`);
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      const friendly = this.formatSmtpError(err);
+      const wrapped = new Error(friendly);
+      wrapped.friendlyMessage = friendly;
+      wrapped.originalError = err;
+      throw wrapped;
+    }
   }
 }
 

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const otpStore = require('./otpStore');
 const { generateSecureOrderCode, extractOrderCodeFromText } = require('../utils/orderCodeHelper');
 
 const SUPPORTED_ATM_BANKS = [
@@ -899,20 +900,8 @@ function validateDomesticCardInput({ cardNumber, cardHolder, issueDate, bankCode
   };
 }
 
-// Server-side Dynamic One-Time Email OTP Challenge Store (90s TTL, max 3 wrong attempts)
-const paymentOtpStore = new Map();
-
-function pruneExpiredPaymentOtps() {
-  const now = Date.now();
-  for (const [key, ch] of paymentOtpStore.entries()) {
-    if (now - ch.expiresAt > 5 * 60 * 1000) {
-      paymentOtpStore.delete(key);
-    }
-  }
-}
-
-function createPaymentOtpChallenge({ txnRef, order, cardValidation, targetEmail }) {
-  pruneExpiredPaymentOtps();
+// Server-side Dynamic One-Time Email OTP Challenge Store (MongoDB + RAM backed, 90s TTL, max 3 wrong attempts)
+async function createPaymentOtpChallenge({ txnRef, order, cardValidation, targetEmail }) {
   const cleanTxnRef = String(txnRef || order?.orderCode || '').trim();
   const cleanEmail = String(targetEmail || '').trim().toLowerCase();
   const otp = String(crypto.randomInt(100000, 1000000)).padStart(6, '0');
@@ -920,7 +909,7 @@ function createPaymentOtpChallenge({ txnRef, order, cardValidation, targetEmail 
   const ttlSeconds = 90;
   const expiresAt = Date.now() + ttlSeconds * 1000;
 
-  paymentOtpStore.set(cleanTxnRef, {
+  const record = {
     otp,
     otpRef,
     txnRef: cleanTxnRef,
@@ -934,7 +923,9 @@ function createPaymentOtpChallenge({ txnRef, order, cardValidation, targetEmail 
     attempts: 0,
     maxAttempts: 3,
     locked: false
-  });
+  };
+
+  await otpStore.setChallenge(`payotp:${cleanTxnRef}`, 'payment_otp', record, expiresAt);
 
   return {
     otp,
@@ -947,9 +938,18 @@ function createPaymentOtpChallenge({ txnRef, order, cardValidation, targetEmail 
   };
 }
 
-function verifyPaymentOtpChallenge({ txnRef, otpInput, cardFingerprint }) {
+async function clearPaymentOtpChallenge(txnRef) {
   const cleanTxnRef = String(txnRef || '').trim();
-  const ch = paymentOtpStore.get(cleanTxnRef);
+  if (!cleanTxnRef) return;
+  await otpStore.deleteChallenge(`payotp:${cleanTxnRef}`);
+}
+
+async function verifyPaymentOtpChallenge({ txnRef, otpInput, cardFingerprint }) {
+  const cleanTxnRef = String(txnRef || '').trim();
+  const key = `payotp:${cleanTxnRef}`;
+  const stored = await otpStore.getChallenge(key);
+  const ch = stored && stored.payload ? stored.payload : null;
+
   if (!ch) {
     return {
       valid: false,
@@ -973,8 +973,8 @@ function verifyPaymentOtpChallenge({ txnRef, otpInput, cardFingerprint }) {
       message: 'Thông tin thẻ đã bị thay đổi sau khi nhận OTP. Vui lòng yêu cầu gửi lại mã OTP mới.'
     };
   }
-  if (Date.now() > ch.expiresAt) {
-    paymentOtpStore.delete(cleanTxnRef);
+  if (Date.now() > (stored.expiresAt || ch.expiresAt)) {
+    await otpStore.deleteChallenge(key);
     return {
       valid: false,
       expired: true,
@@ -986,10 +986,15 @@ function verifyPaymentOtpChallenge({ txnRef, otpInput, cardFingerprint }) {
   const submitted = String(otpInput || '').trim();
   const matched = submitted.length === 6 && safeEqualStrings(submitted, ch.otp);
   if (!matched) {
-    ch.attempts += 1;
-    const remaining = Math.max(0, ch.maxAttempts - ch.attempts);
+    const nextAttempts = (Number(ch.attempts) || 0) + 1;
+    const remaining = Math.max(0, ch.maxAttempts - nextAttempts);
+    const updatedCh = {
+      ...ch,
+      attempts: nextAttempts,
+      locked: remaining === 0
+    };
+    await otpStore.setChallenge(key, 'payment_otp', updatedCh, stored.expiresAt || ch.expiresAt);
     if (remaining === 0) {
-      ch.locked = true;
       return {
         valid: false,
         locked: true,
@@ -1006,7 +1011,7 @@ function verifyPaymentOtpChallenge({ txnRef, otpInput, cardFingerprint }) {
     };
   }
 
-  paymentOtpStore.delete(cleanTxnRef);
+  await otpStore.deleteChallenge(key);
   return { valid: true };
 }
 
@@ -1224,6 +1229,7 @@ module.exports = {
   maskEmailAddress,
   validateDomesticCardInput,
   createPaymentOtpChallenge,
+  clearPaymentOtpChallenge,
   verifyPaymentOtpChallenge,
   getPaymentMethodLabel,
   signOrderPaymentToken,

@@ -1332,12 +1332,15 @@ async function handleNewsletterSubscribe(event, form, source) {
     const data = await res.json();
 
     if (data.success) {
-      const msg = data.isNew
-        ? `👑 Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi của bạn: ${data.voucherCode} (Giảm 100K).`
-        : `👑 Bạn đã là thành viên VIP của Atelier! Mã ưu đãi của bạn: ${data.voucherCode}.`;
+      const msg =
+        data.message ||
+        (data.isNew
+          ? `👑 Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi của bạn: ${data.voucherCode} (Giảm 100K).`
+          : `👑 Bạn đã là thành viên VIP của Atelier! Mã ưu đãi của bạn: ${data.voucherCode}.`);
+      const toastType = data.emailSent === false ? 'info' : 'success';
 
       if (typeof showToast === 'function') {
-        showToast(msg, 'success');
+        showToast(msg, toastType);
       } else {
         alert(msg);
       }
