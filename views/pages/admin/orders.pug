@@ -318,6 +318,15 @@ block content
                         )
                           i(data-lucide="clock", style="width: 12px; height: 12px;")
                           | Hết hạn TT
+                      else if effStatus === 'completed'
+                        span.clean-badge.badge-completed-locked(
+                          id=`select-status-${ord.id}`,
+                          data-status="completed",
+                          style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; cursor: not-allowed;",
+                          title="Đơn hàng đã hoàn thành, khóa tiến trình không thể thay đổi"
+                        )
+                          i(data-lucide="check-circle-2", style="width: 13px; height: 13px;")
+                          | Hoàn thành
                       else if effStatus === 'awaiting_payment'
                         span.clean-badge.badge-awaiting-payment(
                           id=`select-status-${ord.id}`,
@@ -513,41 +522,42 @@ block content
             i(data-lucide="printer", style="width: 13px; height: 13px;")
             | In Phiếu Đã Chọn
 
-          button.btn.btn-sm(
-            type="button",
-            onclick="bulkSetStatus('completed')",
-            title="Đổi tất cả đơn đã chọn thành Hoàn thành",
-            style="background: #10B981; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
-          )
-            i(data-lucide="check-check", style="width: 13px; height: 13px;")
-            | Hoàn Thành
+          #bulkStatusActionBtns(style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap;")
+            button.btn.btn-sm(
+              type="button",
+              onclick="bulkSetStatus('completed')",
+              title="Đổi tất cả đơn đã chọn thành Hoàn thành",
+              style="background: #10B981; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+            )
+              i(data-lucide="check-check", style="width: 13px; height: 13px;")
+              | Hoàn Thành
 
-          button.btn.btn-sm(
-            type="button",
-            onclick="bulkSetStatus('shipping')",
-            title="Đổi tất cả đơn đã chọn thành Đang giao",
-            style="background: #3B82F6; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
-          )
-            i(data-lucide="truck", style="width: 13px; height: 13px;")
-            | Giao Hàng
+            button.btn.btn-sm(
+              type="button",
+              onclick="bulkSetStatus('shipping')",
+              title="Đổi tất cả đơn đã chọn thành Đang giao",
+              style="background: #3B82F6; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+            )
+              i(data-lucide="truck", style="width: 13px; height: 13px;")
+              | Giao Hàng
 
-          button.btn.btn-sm(
-            type="button",
-            onclick="bulkSetStatus('confirmed')",
-            title="Duyệt tất cả đơn đã chọn",
-            style="background: #F59E0B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
-          )
-            i(data-lucide="check", style="width: 13px; height: 13px;")
-            | Duyệt Đơn
+            button.btn.btn-sm(
+              type="button",
+              onclick="bulkSetStatus('confirmed')",
+              title="Duyệt tất cả đơn đã chọn",
+              style="background: #F59E0B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+            )
+              i(data-lucide="check", style="width: 13px; height: 13px;")
+              | Duyệt Đơn
 
-          button.btn.btn-sm(
-            type="button",
-            onclick="bulkSetStatus('cancelled')",
-            title="Hủy tất cả đơn đã chọn",
-            style="background: #64748B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
-          )
-            i(data-lucide="x-circle", style="width: 13px; height: 13px;")
-            | Hủy Đơn
+            button.btn.btn-sm(
+              type="button",
+              onclick="bulkSetStatus('cancelled')",
+              title="Hủy tất cả đơn đã chọn",
+              style="background: #64748B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+            )
+              i(data-lucide="x-circle", style="width: 13px; height: 13px;")
+              | Hủy Đơn
 
           button.btn.btn-sm(
             type="button",
@@ -1267,8 +1277,35 @@ block content
       }
     }
 
+    function isLockedOrderStatus(status) {
+      return ['completed', 'cancelled', 'expired'].includes(status);
+    }
+
+    function renderLockedStatusBadgeHtml(orderId, effStatus) {
+      if (effStatus === 'completed') {
+        return `
+          <span class="clean-badge badge-completed-locked" id="select-status-${orderId}" data-status="completed" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; cursor: not-allowed;" title="Đơn hàng đã hoàn thành, khóa tiến trình không thể thay đổi">
+            <i data-lucide="check-circle-2" style="width: 13px; height: 13px;"></i> Hoàn thành
+          </span>
+        `;
+      }
+      if (effStatus === 'expired') {
+        return `
+          <span class="clean-badge badge-expired" id="select-status-${orderId}" data-status="expired" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; cursor: not-allowed;" title="Đơn hàng đã hết hạn thanh toán (15 phút)">
+            <i data-lucide="clock" style="width: 12px; height: 12px;"></i> Hết hạn TT
+          </span>
+        `;
+      }
+      return `
+        <span class="clean-badge badge-cancelled" id="select-status-${orderId}" data-status="cancelled" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; cursor: not-allowed;" title="Đơn hàng đã hủy, khóa tiến trình không thể thay đổi">
+          <i data-lucide="ban" style="width: 12px; height: 12px;"></i> Đã hủy
+        </span>
+      `;
+    }
+
     function transformRowToTrashMode(row, id, code) {
       if (!row) return;
+      if (window.destroyOrderStatusSelect) window.destroyOrderStatusSelect(`select-status-${id}`);
       row.setAttribute('data-is-deleted', 'true');
       row.setAttribute('data-status', 'trash');
       row.classList.add('trash-row');
@@ -1324,9 +1361,18 @@ block content
 
     function transformRowToActiveMode(row, id, code, ord = {}) {
       if (!row) return;
+      if (window.destroyOrderStatusSelect) window.destroyOrderStatusSelect(`select-status-${id}`);
       row.setAttribute('data-is-deleted', 'false');
-      const st = ord.orderStatus || 'completed';
+      const normalizedOrd = (ord && ord.orderStatus) ? ord : { ...(ord || {}), orderStatus: 'completed' };
+      const st = normalizedOrd.orderStatus || 'completed';
+      const eff = deriveEffectiveStatusJS(normalizedOrd);
+      const isActionable = ['pending', 'confirmed', 'shipping'].includes(eff);
+      const needsReconcile = eff === 'reconciling' || Boolean(normalizedOrd.paymentReviewFlag);
+
       row.setAttribute('data-status', st);
+      row.setAttribute('data-effective-status', eff);
+      row.setAttribute('data-actionable', isActionable ? 'true' : 'false');
+      row.setAttribute('data-needs-reconciliation', needsReconcile ? 'true' : 'false');
       row.classList.remove('trash-row');
       row.style.background = '#FFFFFF';
       row.style.borderBottom = '1px solid var(--border-subtle)';
@@ -1341,7 +1387,7 @@ block content
       const totalCell = row.cells[4];
       if (totalCell) {
         const amt = row.getAttribute('data-total-amount') || 0;
-        const payMethod = ord.paymentMethod === 'cod' ? 'COD' : (ord.paymentMethod === 'bank_transfer' ? 'VietQR' : (ord.paymentMethod === 'vnpay' ? 'VNPAY' : 'MoMo'));
+        const payMethod = normalizedOrd.paymentMethod === 'cod' ? 'COD' : (normalizedOrd.paymentMethod === 'bank_transfer' ? 'VietQR' : (normalizedOrd.paymentMethod === 'vnpay' ? 'VNPAY' : 'MoMo'));
         totalCell.innerHTML = `
           <div style="font-weight: 700; font-size: 0.9375rem; color: var(--accent-coral);">${formatVND(amt)}</div>
           <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
@@ -1350,33 +1396,43 @@ block content
         `;
       }
 
-      // Col 5: Status dropdown / Locked badge if Cancelled
-      const statusCell = row.cells[5];
+      // Col 5: Status dropdown / Locked badge for Completed, Cancelled, Expired, or Pre-payment badge
+      const statusCell = document.getElementById(`order-status-cell-${id}`) || row.cells[5];
       if (statusCell) {
         statusCell.style.textAlign = 'center';
-        if (st === 'cancelled') {
+        if (isLockedOrderStatus(eff)) {
+          statusCell.innerHTML = renderLockedStatusBadgeHtml(id, eff);
+        } else if (eff === 'awaiting_payment') {
           statusCell.innerHTML = `
-            <span class="clean-badge badge-cancelled" id="select-status-${id}" data-status="cancelled" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; cursor: not-allowed;" title="Đơn hàng đã hủy, khóa tiến trình không thể thay đổi">
-              <i data-lucide="ban" style="width: 12px; height: 12px;"></i> Đã hủy (Khóa)
+            <span class="clean-badge badge-awaiting-payment" id="select-status-${id}" data-status="awaiting_payment" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA;" title="Đơn online chưa nhận tiền — chỉ vào Chờ duyệt khi thanh toán thành công">
+              <i data-lucide="wallet" style="width: 12px; height: 12px;"></i> Chờ thanh toán
+            </span>
+          `;
+        } else if (eff === 'reconciling') {
+          statusCell.innerHTML = `
+            <span class="clean-badge badge-reconciling" id="select-status-${id}" data-status="reconciling" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;" title="Mở Chi tiết để đối soát giao dịch và xác nhận thu tiền">
+              <i data-lucide="shield-alert" style="width: 12px; height: 12px;"></i> Chờ đối soát
             </span>
           `;
         } else {
           statusCell.innerHTML = `
             <select class="status-select-pill" id="select-status-${id}" data-status="${st}" onchange="quickUpdateOrderStatus(this, '${id}', '${code}')" title="Đổi trạng thái đơn hàng" aria-label="Trạng thái đơn ${code}">
-              <option value="pending" ${st === 'pending' ? 'selected' : ''}>Chờ xác nhận</option>
+              <option value="pending" ${st === 'pending' ? 'selected' : ''}>Chờ duyệt</option>
               <option value="confirmed" ${st === 'confirmed' ? 'selected' : ''}>Đã xác nhận</option>
               <option value="shipping" ${st === 'shipping' ? 'selected' : ''}>Đang giao</option>
               <option value="completed" ${st === 'completed' ? 'selected' : ''}>Hoàn thành</option>
               <option value="cancelled" ${st === 'cancelled' ? 'selected' : ''}>Đã hủy</option>
             </select>
           `;
+          const newSel = document.getElementById(`select-status-${id}`);
+          if (newSel && window.enhanceOrderStatusSelect) window.enhanceOrderStatusSelect(newSel);
         }
       }
 
       // Col 6: Action buttons
       const actionCell = row.cells[6];
       if (actionCell) {
-        const jsonOrd = JSON.stringify({ id, orderCode: code, ...ord }).replace(/'/g, "&apos;");
+        const jsonOrd = JSON.stringify({ id, orderCode: code, ...normalizedOrd }).replace(/'/g, "&apos;");
         actionCell.innerHTML = `
           <div style="display: inline-flex; align-items: center; gap: 5px; justify-content: flex-end;">
             <button class="btn btn-sm" type="button" onclick="openOrderModal(${jsonOrd})" title="Xem đầy đủ chi tiết đơn hàng" style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #FFFFFF; border: 1.5px solid #CBD5E1; color: #1E293B; cursor: pointer;">
@@ -1387,14 +1443,10 @@ block content
               <i data-lucide="printer" style="width: 13px; height: 13px; color: #16A34A;"></i>
               <span>In Phiếu</span>
             </button>
-            <span id="order-action-delete-${id}">
-              <button class="btn btn-sm" type="button" onclick="moveToTrash('${id}', '${code}')" title="Chuyển đơn hàng vào Thùng Rác (có thể khôi phục lại)" style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #FEF2F2; border: 1.5px solid #FECACA; color: #DC2626; cursor: pointer;">
-                <i data-lucide="trash-2" style="width: 13px; height: 13px; color: #EF4444;"></i>
-                <span>Xóa</span>
-              </button>
-            </span>
+            <span id="order-action-delete-${id}"></span>
           </div>
         `;
+        updateOrderRowDeleteButton(id, code, eff);
       }
       if (window.lucide) lucide.createIcons();
     }
@@ -1634,18 +1686,26 @@ block content
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.message || 'Lỗi khi khôi phục');
 
+        const restoredFromApi = Array.isArray(data.data) ? data.data : [];
         ids.forEach(id => {
+          const idx = initialTrashOrders.findIndex(o => String(o.id) === String(id));
+          const apiItem = restoredFromApi.find(o => String(o.id) === String(id));
+          const cachedTrash = idx !== -1 ? initialTrashOrders[idx] : null;
+          const restoredObj = apiItem || cachedTrash || { orderStatus: 'completed' };
+          restoredObj.isDeleted = false;
+          restoredObj.deletedAt = null;
+
           const row = document.getElementById(`order-row-${id}`);
           if (row) {
-            const code = row.getAttribute('data-code')?.toUpperCase() || '';
-            transformRowToActiveMode(row, id, code, { orderStatus: 'completed' });
+            const code = restoredObj.orderCode || row.getAttribute('data-code')?.toUpperCase() || '';
+            transformRowToActiveMode(row, id, code, restoredObj);
             row.style.display = 'none';
           }
-          const idx = initialTrashOrders.findIndex(o => String(o.id) === String(id));
           if (idx !== -1) {
-            const [o] = initialTrashOrders.splice(idx, 1);
-            o.isDeleted = false;
-            initialOrders.unshift(o);
+            initialTrashOrders.splice(idx, 1);
+            initialOrders.unshift(restoredObj);
+          } else if (apiItem) {
+            initialOrders.unshift(apiItem);
           }
         });
 
@@ -2037,10 +2097,11 @@ block content
         modalDelBtn.style.display = isModalDeletable ? 'inline-flex' : 'none';
       }
 
+      const isStatusLockedOrd = isLockedOrderStatus(effModalStatus);
       const statusSelectWrap = document.getElementById('modalStatusSelectWrap');
       const statusSelect = document.getElementById('modalStatusSelect');
       if (statusSelect && statusSelectWrap) {
-        if (isClosedOrd || (isOnlineOrd && !isPaidOrd)) {
+        if (isStatusLockedOrd || (isOnlineOrd && !isPaidOrd)) {
           statusSelectWrap.style.display = 'none';
           statusSelect.disabled = true;
         } else {
@@ -2083,14 +2144,14 @@ block content
           <button class="btn btn-sm" style="background: #FFFFFF; color: #B91C1C; border: 1px solid #FECACA; font-weight: 600; padding: 7px 14px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;" type="button" onclick="cancelOrder('${ord.id}')">
             <i data-lucide="x-circle" style="width: 14px; height: 14px;"></i> Giao Thất Bại / Hủy Đơn
           </button>
-          <button class="btn btn-sm btn-primary" style="background: #059669; border: 1px solid #059669; color: #FFF; font-weight: 700; padding: 7px 16px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;" type="button" onclick="updateStatus('${ord.id}', 'completed')">
+          <button class="btn btn-sm btn-primary" style="background: #059669; border: 1px solid #059669; color: #FFF; font-weight: 700; padding: 7px 16px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;" type="button" onclick="completeOrder('${ord.id}')">
             <i data-lucide="check-circle" style="width: 14px; height: 14px;"></i> Xác Nhận Giao Thành Công
           </button>
         `;
       } else if (effModalStatus === 'completed') {
         actionsHtml += `
-          <span style="font-size: 0.8rem; font-weight: 700; color: #065F46; display: inline-flex; align-items: center; gap: 5px; background: #ECFDF5; padding: 6px 12px; border-radius: 7px; border: 1px solid #A7F3D0;">
-            <i data-lucide="check-check" style="width: 14px; height: 14px;"></i> Đơn hàng đã hoàn thành
+          <span style="font-size: 0.8rem; font-weight: 700; color: #047857; display: inline-flex; align-items: center; gap: 5px; background: #ECFDF5; padding: 6px 12px; border-radius: 7px; border: 1px solid #A7F3D0;">
+            <i data-lucide="lock" style="width: 13px; height: 13px;"></i> Đơn hàng đã hoàn thành — Khóa trạng thái
           </span>
         `;
       } else {
@@ -2137,13 +2198,17 @@ block content
     async function quickUpdateOrderStatus(selectEl, orderId, orderCode) {
       if (selectEl.disabled) return;
       const prevStatus = selectEl.getAttribute('data-status');
-      if (prevStatus === 'cancelled') {
-        showToast('Đơn hàng đã hủy không thể thay đổi trạng thái nữa!', 'error');
-        selectEl.value = 'cancelled';
+      if (isLockedOrderStatus(prevStatus)) {
+        showToast('Đơn hàng đã hoàn thành hoặc đã hủy, không thể thay đổi trạng thái nữa!', 'error');
+        selectEl.value = prevStatus;
         return;
       }
       const newStatus = selectEl.value;
       if (newStatus === prevStatus) return;
+      if (newStatus === 'completed' && !confirm(`Xác nhận đơn hàng ${orderCode} đã Hoàn thành? Sau khi hoàn thành, trạng thái đơn hàng sẽ được khóa và không thể chỉnh sửa lại.`)) {
+        selectEl.value = prevStatus;
+        return;
+      }
       if (newStatus === 'cancelled' && !confirm(`Xác nhận hủy đơn hàng ${orderCode}? Khi hủy, tồn kho sản phẩm sẽ được tự động hoàn trả và đơn hàng sẽ bị khóa tiến trình.`)) {
         selectEl.value = prevStatus;
         return;
@@ -2154,7 +2219,7 @@ block content
     function updateOrderRowDeleteButton(orderId, orderCode, status) {
       const container = document.getElementById(`order-action-delete-${orderId}`);
       if (!container) return;
-      const isDeletable = (status === 'completed' || status === 'cancelled');
+      const isDeletable = ['completed', 'cancelled', 'expired'].includes(status);
       if (isDeletable) {
         container.innerHTML = `
           <button class="btn btn-sm" type="button" onclick="moveToTrash('${orderId}', '${orderCode}')" title="Chuyển đơn hàng vào Thùng Rác (có thể khôi phục lại)" style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #FEF2F2; border: 1.5px solid #FECACA; color: #DC2626; cursor: pointer;">
@@ -2215,12 +2280,9 @@ block content
       }
       const statusCell = document.getElementById(`order-status-cell-${orderId}`) || row?.cells[5];
       if (statusCell) {
-        if (eff === 'cancelled' || eff === 'expired') {
-          statusCell.innerHTML = `
-            <span class="clean-badge badge-cancelled" id="select-status-${orderId}" data-status="${eff}" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 700; border-radius: 20px; background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; cursor: not-allowed;" title="Đơn hàng đã đóng, khóa tiến trình không thể thay đổi">
-              <i data-lucide="ban" style="width: 12px; height: 12px;"></i> ${eff === 'expired' ? 'Hết hạn TT' : 'Đã hủy'}
-            </span>
-          `;
+        if (isLockedOrderStatus(eff)) {
+          if (window.destroyOrderStatusSelect) window.destroyOrderStatusSelect(`select-status-${orderId}`);
+          statusCell.innerHTML = renderLockedStatusBadgeHtml(orderId, eff);
           if (window.lucide) lucide.createIcons();
         } else if (eff === 'pending' && statusCell.querySelector('select') === null) {
           // Promoted from awaiting_payment / reconciling to Chờ duyệt -> render inline status select
@@ -2256,7 +2318,7 @@ block content
 
     function setOrderSaving(orderId, saving) {
       const select = document.getElementById(`select-status-${orderId}`);
-      if (select) select.disabled = saving;
+      if (select && select.tagName === 'SELECT') select.disabled = saving;
       const checkbox = document.getElementById(`order-row-${orderId}`)?.querySelector('.order-checkbox');
       if (checkbox) checkbox.disabled = saving;
       const delContainer = document.getElementById(`order-action-delete-${orderId}`);
@@ -2267,7 +2329,13 @@ block content
         });
       }
       if (String(currentModalOrderId) === String(orderId)) {
-        document.getElementById('modalStatusSelect').disabled = saving;
+        const modalSelect = document.getElementById('modalStatusSelect');
+        if (modalSelect) {
+          const effModal = deriveEffectiveStatusJS(currentModalOrder);
+          const isOnlineModal = Boolean(currentModalOrder?.paymentMethod && currentModalOrder.paymentMethod !== 'cod');
+          const modalLocked = isLockedOrderStatus(effModal) || (isOnlineModal && currentModalOrder?.paymentStatus !== 'paid');
+          modalSelect.disabled = saving || modalLocked;
+        }
         document.querySelectorAll('#modalActionButtons button').forEach(button => button.disabled = saving);
       }
     }
@@ -2350,11 +2418,25 @@ block content
       const checkedBoxes = document.querySelectorAll('.order-checkbox:checked');
       const bulkBar = document.getElementById('bulkActionBar');
       const bulkCount = document.getElementById('bulkCount');
+      const bulkStatusBtns = document.getElementById('bulkStatusActionBtns');
       if (checkedBoxes.length > 0) {
         bulkCount.textContent = checkedBoxes.length;
+        if (bulkStatusBtns) {
+          let editableCount = 0;
+          checkedBoxes.forEach(cb => {
+            const row = cb.closest('tr');
+            if (!row || row.getAttribute('data-is-deleted') === 'true') return;
+            const eff = row.getAttribute('data-effective-status') || row.getAttribute('data-status') || '';
+            if (eff && eff !== 'trash' && !isLockedOrderStatus(eff)) {
+              editableCount++;
+            }
+          });
+          bulkStatusBtns.style.display = editableCount > 0 ? 'inline-flex' : 'none';
+        }
         bulkBar.style.display = 'flex';
         if (window.lucide) lucide.createIcons();
       } else {
+        if (bulkStatusBtns) bulkStatusBtns.style.display = 'inline-flex';
         bulkBar.style.display = 'none';
         const master = document.getElementById('checkAllOrders');
         if (master) master.checked = false;
@@ -2372,16 +2454,42 @@ block content
       if (bulkUpdateInProgress) return;
       const checkedBoxes = Array.from(document.querySelectorAll('.order-checkbox:checked'));
       if (!checkedBoxes.length) return;
+
+      const updatableBoxes = [];
+      let lockedCount = 0;
+      checkedBoxes.forEach(cb => {
+        const row = cb.closest('tr');
+        const eff = row?.getAttribute('data-effective-status') || row?.getAttribute('data-status') || '';
+        if (isLockedOrderStatus(eff)) lockedCount++;
+        else updatableBoxes.push(cb);
+      });
+
+      if (updatableBoxes.length === 0) {
+        showToast('Các đơn hàng đã chọn đều đã Hoàn thành / Đã hủy / Hết hạn (đã khóa), không thể thay đổi trạng thái!', 'warning');
+        return;
+      }
+
       const statusNames = { pending: 'Chờ duyệt', confirmed: 'Đã xác nhận', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
-      if (!confirm(`Bạn có chắc chắn muốn chuyển ${checkedBoxes.length} đơn hàng đã chọn sang "${statusNames[status]}"?`)) return;
+      const skipNote = lockedCount ? `\n(Tự động bỏ qua ${lockedCount} đơn đã Hoàn thành / Đã hủy / Hết hạn vì đã khóa trạng thái)` : '';
+      const lockWarn = (status === 'completed' || status === 'cancelled')
+        ? '\nLưu ý: Sau khi cập nhật sang trạng thái này, các đơn sẽ được khóa và không thể chỉnh sửa lại.'
+        : '';
+      if (!confirm(`Bạn có chắc chắn muốn chuyển ${updatableBoxes.length} đơn hàng sang "${statusNames[status]}"?${skipNote}${lockWarn}`)) return;
+
       bulkUpdateInProgress = true;
       document.querySelectorAll('#bulkActionBar button').forEach(button => button.disabled = true);
       try {
-        const results = await Promise.all(checkedBoxes.map(cb => updateStatus(cb.value, status, true)));
+        const results = await Promise.all(updatableBoxes.map(cb => updateStatus(cb.value, status, true)));
         const succeeded = results.filter(Boolean).length;
-        checkedBoxes.forEach((cb, index) => { if (results[index]) cb.checked = false; });
+        updatableBoxes.forEach((cb, index) => { if (results[index]) cb.checked = false; });
         const failed = results.length - succeeded;
-        showToast(failed ? `Đã cập nhật ${succeeded} đơn; ${failed} đơn chưa lưu được và vẫn được chọn để thử lại.` : `Đã cập nhật thành công ${succeeded} đơn hàng!`, failed ? 'error' : 'success');
+        const skippedMsg = lockedCount ? ` Bỏ qua ${lockedCount} đơn đã khóa.` : '';
+        showToast(
+          failed
+            ? `Đã cập nhật ${succeeded} đơn; ${failed} đơn chưa lưu được và vẫn được chọn để thử lại.${skippedMsg}`
+            : `Đã cập nhật thành công ${succeeded} đơn hàng!${skippedMsg}`,
+          failed ? 'error' : 'success'
+        );
       } finally {
         bulkUpdateInProgress = false;
         document.querySelectorAll('#bulkActionBar button').forEach(button => button.disabled = false);
@@ -2391,13 +2499,20 @@ block content
 
     async function onModalStatusChange(newStatus) {
       if (!currentModalOrderId || !currentModalOrder) return;
-      if (currentModalOrder.orderStatus === 'cancelled') {
-        showToast('Đơn hàng đã hủy không thể thay đổi trạng thái nữa!', 'error');
-        document.getElementById('modalStatusSelect').value = 'cancelled';
+      const modalSelect = document.getElementById('modalStatusSelect');
+      const prevStatus = deriveEffectiveStatusJS(currentModalOrder);
+      if (isLockedOrderStatus(prevStatus)) {
+        showToast('Đơn hàng đã hoàn thành hoặc đã hủy, không thể thay đổi trạng thái nữa!', 'error');
+        if (modalSelect) modalSelect.value = prevStatus;
+        return;
+      }
+      if (newStatus === prevStatus) return;
+      if (newStatus === 'completed' && !confirm('Xác nhận chuyển đơn hàng này sang "Hoàn thành"? Sau khi hoàn thành, trạng thái đơn hàng sẽ bị khóa và không thể chỉnh sửa lại.')) {
+        if (modalSelect) modalSelect.value = prevStatus;
         return;
       }
       if (newStatus === 'cancelled' && !confirm('Bạn có chắc chắn muốn chuyển trạng thái đơn hàng này sang "Đã hủy" không? Khi hủy, tồn kho sẽ tự động hoàn trả và đơn hàng bị khóa.')) {
-        document.getElementById('modalStatusSelect').value = currentModalOrder.orderStatus;
+        if (modalSelect) modalSelect.value = prevStatus;
         return;
       }
       await updateStatus(currentModalOrderId, newStatus);
@@ -2405,6 +2520,13 @@ block content
 
     async function confirmOrder(id) {
       await updateStatus(id, 'confirmed');
+    }
+
+    async function completeOrder(id) {
+      const ord = initialOrders.find(o => String(o.id) === String(id)) || savedOrderUpdates.get(String(id)) || currentModalOrder;
+      const code = ord?.orderCode || '';
+      if (!confirm(`Xác nhận đơn hàng ${code ? code + ' ' : ''}đã giao thành công và Hoàn thành? Sau khi hoàn thành, trạng thái đơn hàng sẽ bị khóa và không thể chỉnh sửa lại.`)) return;
+      await updateStatus(id, 'completed');
     }
 
     async function updateStatus(id, status, silent = false) {
@@ -2537,4 +2659,4 @@ block content
       if (window.lucide) lucide.createIcons();
     });
 
-  script(src="/js/admin-order-status.js", defer)
+  script(src="/js/admin-order-status.js?v=2", defer)

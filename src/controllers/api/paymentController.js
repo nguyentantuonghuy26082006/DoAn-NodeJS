@@ -1202,6 +1202,9 @@ const adminUpdatePaymentStatus = (req, res) => {
     if (order.orderStatus === 'cancelled' || order.orderStatus === 'expired') {
       return res.status(400).json({ success: false, message: 'Đơn hàng đã đóng (hủy hoặc hết hạn), không thể cập nhật thanh toán.' });
     }
+    if (order.orderStatus === 'completed' && paymentStatus === 'unpaid') {
+      return res.status(400).json({ success: false, message: 'Đơn hàng đã hoàn thành, không thể chuyển về trạng thái chưa thanh toán.' });
+    }
 
     if (paymentStatus === 'paid') {
       const cleanTxNo = paymentTransactionNo !== undefined ? String(paymentTransactionNo).trim() : '';

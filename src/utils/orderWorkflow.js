@@ -1,4 +1,5 @@
 const CLOSED_STATUSES = ['cancelled', 'expired'];
+const STATUS_LOCKED_STATUSES = ['completed', 'cancelled', 'expired'];
 const ACTIONABLE_STATUSES = ['pending', 'confirmed', 'shipping'];
 
 const STATUS_LABELS = {
@@ -49,6 +50,7 @@ function classifyOrder(order) {
   }
 
   const isClosed = CLOSED_STATUSES.includes(effectiveStatus);
+  const isStatusLocked = STATUS_LOCKED_STATUSES.includes(effectiveStatus);
   const needsReconciliation = effectiveStatus === 'reconciling' || hasReviewFlag;
   const isActionable = ACTIONABLE_STATUSES.includes(effectiveStatus);
   const expMs = o.paymentExpiresAt ? Date.parse(o.paymentExpiresAt) : NaN;
@@ -68,6 +70,7 @@ function classifyOrder(order) {
     isPaid,
     hasReviewFlag,
     isClosed,
+    isStatusLocked,
     needsReconciliation,
     isActionable,
     isExpiredByTime,
@@ -177,6 +180,7 @@ function computeCustomerOrderCounts(orders = []) {
 
 module.exports = {
   CLOSED_STATUSES,
+  STATUS_LOCKED_STATUSES,
   ACTIONABLE_STATUSES,
   STATUS_LABELS,
   normalizePhone,

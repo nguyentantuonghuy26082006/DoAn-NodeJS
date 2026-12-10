@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   let active = null;
+  const enhancedMap = new Map();
 
   function closeMenu(restoreFocus = false) {
     if (!active) return;
@@ -9,7 +10,26 @@
     active = null;
     menu.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) trigger.focus();
+    if (restoreFocus && trigger.isConnected) trigger.focus();
+  }
+
+  function destroy(selectOrId) {
+    const selectId = typeof selectOrId === 'string'
+      ? selectOrId
+      : (selectOrId && selectOrId.id ? selectOrId.id : '');
+    if (!selectId) return;
+    if (active && active.selectId === selectId) {
+      closeMenu(false);
+    }
+    const entry = enhancedMap.get(selectId);
+    if (entry) {
+      try { entry.observer.disconnect(); } catch (_) {}
+      entry.menu?.remove();
+      entry.trigger?.remove();
+      enhancedMap.delete(selectId);
+    }
+    document.getElementById(`${selectId}-menu`)?.remove();
+    document.getElementById(`${selectId}-trigger`)?.remove();
   }
 
   function positionMenu() {
@@ -31,7 +51,12 @@
   }
 
   function enhance(select) {
-    if (select.classList.contains('order-status-native')) return;
+    if (!select) return;
+    if (select.id && enhancedMap.has(select.id)) {
+      destroy(select.id);
+    } else if (select.classList.contains('order-status-native')) {
+      return;
+    }
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'order-status-trigger';
@@ -96,7 +121,7 @@
       if (select.disabled) return;
       closeMenu();
       sync();
-      active = { menu, trigger };
+      active = { menu, trigger, selectId: select.id || '' };
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       positionMenu();
@@ -138,7 +163,11 @@
     select.classList.add('order-status-native');
     select.hidden = true;
     select.addEventListener('change', sync);
-    new MutationObserver(sync).observe(select, { attributes: true, attributeFilter: ['data-status', 'disabled'] });
+    const observer = new MutationObserver(sync);
+    observer.observe(select, { attributes: true, attributeFilter: ['data-status', 'disabled'] });
+    if (select.id) {
+      enhancedMap.set(select.id, { select, trigger, menu, observer });
+    }
     sync();
   }
 
@@ -160,6 +189,7 @@
   window.visualViewport?.addEventListener('resize', positionMenu);
   window.visualViewport?.addEventListener('scroll', positionMenu);
   window.enhanceOrderStatusSelect = enhance;
+  window.destroyOrderStatusSelect = destroy;
   const init = () => document.querySelectorAll('.orders-clean-table .status-select-pill').forEach(enhance);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

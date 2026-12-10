@@ -4126,9 +4126,14 @@ class DBStore {
     const order = this.getOrderById(orderId);
     if (!order) return null;
 
-    // Quy tắc nghiệp vụ: Đơn hàng đã hủy hoặc hết hạn là trạng thái kết thúc, không cho phép thay đổi trạng thái nữa
-    if (['cancelled', 'expired'].includes(order.orderStatus)) {
-      return null;
+    const currentWf = orderWorkflow.classifyOrder(order);
+    // Quy tắc nghiệp vụ: Đơn hàng đã hoàn thành, đã hủy hoặc hết hạn là trạng thái kết thúc, không cho phép thay đổi trạng thái nữa
+    if (currentWf.isStatusLocked || ['completed', 'cancelled', 'expired'].includes(order.orderStatus)) {
+      return {
+        blockedLocked: true,
+        currentStatus: currentWf.effectiveStatus,
+        message: `Đơn hàng này đã "${currentWf.statusLabel}", theo quy định nghiệp vụ không thể thay đổi trạng thái nữa.`
+      };
     }
 
     // Nếu cập nhật sang 'cancelled', điều hướng qua cancelOrder để hoàn trả kho & voucher đúng 1 lần
@@ -4137,8 +4142,7 @@ class DBStore {
       return cancelRes.success ? cancelRes.order : null;
     }
 
-    const wf = orderWorkflow.classifyOrder(order);
-    if (['confirmed', 'shipping', 'completed'].includes(newStatus) && wf.isOnline && !wf.isPaid) {
+    if (['confirmed', 'shipping', 'completed'].includes(newStatus) && currentWf.isOnline && !currentWf.isPaid) {
       return { blockedUnpaid: true, message: 'Đơn thanh toán trực tuyến chưa xác nhận nhận tiền.' };
     }
 
@@ -4186,6 +4190,10 @@ class DBStore {
     const order = this.getOrderById(orderId);
     if (!order) return null;
     if (['cancelled', 'expired'].includes(order.orderStatus)) return null;
+    if (order.orderStatus === 'completed') {
+      if (paymentUpdates.orderStatus !== undefined && paymentUpdates.orderStatus !== 'completed') return null;
+      if (paymentUpdates.paymentStatus === 'unpaid') return null;
+    }
 
     const allowedFields = [
       'paymentMethod',

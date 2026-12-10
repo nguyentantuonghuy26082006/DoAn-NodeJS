@@ -528,10 +528,11 @@ const confirmOrder = (req, res) => {
       actor: `staff:${req.user.id}`,
       actorName: req.user.name
     });
-    if (updated && updated.blockedUnpaid) {
+    if (updated && (updated.blockedUnpaid || updated.blockedLocked)) {
       return res.status(400).json({
         success: false,
-        message: 'Đơn thanh toán trực tuyến chưa xác nhận nhận tiền.'
+        ...(updated.blockedLocked ? { code: 'ORDER_STATUS_LOCKED' } : {}),
+        message: updated.message || 'Đơn thanh toán trực tuyến chưa xác nhận nhận tiền.'
       });
     }
 
@@ -618,10 +619,11 @@ const updateOrderStatus = (req, res) => {
     }
 
     const wf = classifyOrder(order);
-    // Quy tắc nghiệp vụ chuẩn e-commerce: Đơn hàng đã hủy hoặc hết hạn thì khóa hoàn toàn, không cho chỉnh sửa trạng thái nữa
-    if (wf.isClosed) {
+    // Quy tắc nghiệp vụ chuẩn e-commerce: Đơn hàng đã hoàn thành, đã hủy hoặc hết hạn thì khóa hoàn toàn, không cho chỉnh sửa trạng thái nữa
+    if (wf.isStatusLocked) {
       return res.status(400).json({
         success: false,
+        code: 'ORDER_STATUS_LOCKED',
         message: `Đơn hàng này đã "${wf.statusLabel}", theo quy định nghiệp vụ không thể thay đổi trạng thái nữa.`
       });
     }
@@ -638,9 +640,10 @@ const updateOrderStatus = (req, res) => {
       actorName: req.user.name || '',
       reason: req.body?.reason || ''
     });
-    if (!updated || updated.blockedUnpaid) {
+    if (!updated || updated.blockedUnpaid || updated.blockedLocked) {
       return res.status(400).json({
         success: false,
+        ...(updated?.blockedLocked ? { code: 'ORDER_STATUS_LOCKED' } : {}),
         message: updated?.message || 'Không thể cập nhật trạng thái đơn hàng này.'
       });
     }
@@ -911,8 +914,8 @@ const bulkUpdateStatus = (req, res) => {
       const existing = dbStore.getOrderById(id);
       if (!existing) continue;
       const wf = classifyOrder(existing);
-      if (wf.isClosed) {
-        skipped.push({ orderCode: existing.orderCode, reason: wf.statusLabel });
+      if (wf.isStatusLocked) {
+        skipped.push({ orderCode: existing.orderCode, reason: `${wf.statusLabel} (Đã khóa)` });
         continue;
       }
       if (['confirmed', 'shipping', 'completed'].includes(status) && wf.isOnline && !wf.isPaid) {
@@ -923,12 +926,16 @@ const bulkUpdateStatus = (req, res) => {
         actor: `staff:${req.user.id}`,
         actorName: req.user.name || ''
       });
-      if (u && !u.blockedUnpaid) updated.push(u);
+      if (u && !u.blockedUnpaid && !u.blockedLocked) updated.push(u);
     }
+
+    const summaryMsg = (updated.length === 0 && skipped.length > 0)
+      ? `Không có đơn hàng nào được cập nhật (bỏ qua ${skipped.length} đơn đã khóa trạng thái hoặc chưa đủ điều kiện).`
+      : (`Đã cập nhật trạng thái ${updated.length} đơn hàng sang "${status}" thành công!` + (skipped.length ? ` (Bỏ qua ${skipped.length} đơn chưa đủ điều kiện)` : ''));
 
     return res.status(200).json({
       success: true,
-      message: `Đã cập nhật trạng thái ${updated.length} đơn hàng sang "${status}" thành công!` + (skipped.length ? ` (Bỏ qua ${skipped.length} đơn chưa đủ điều kiện)` : ''),
+      message: summaryMsg,
       count: updated.length,
       skipped,
       data: updated
