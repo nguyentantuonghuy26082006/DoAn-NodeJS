@@ -2358,8 +2358,8 @@ block content
         } else {
           counts.all++;
           if (isActionable) counts.actionable++;
-          if (needsReconcile) counts.reconciling++;
-          if (counts[eff] !== undefined) counts[eff]++;
+          if (eff === 'reconciling' || needsReconcile) counts.reconciling++;
+          if (eff !== 'reconciling' && counts[eff] !== undefined) counts[eff]++;
           if (eff === 'completed') completedRevenue += Number(r.dataset.totalAmount) || 0;
         }
       });

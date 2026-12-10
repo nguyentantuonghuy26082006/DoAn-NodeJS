@@ -90,6 +90,10 @@ const renderDashboard = (req, res) => {
   const refundedOrdersCount = recognizedOrders.filter(o => getOrderRefunded(o) > 0).length;
   const totalRevenue = recognizedOrders.reduce((sum, o) => sum + getOrderNetRevenue(o), 0);
   const totalOrders = orders.length;
+  const awaitingOrReconcilingOrders = orders.filter(o => {
+    const st = orderWorkflow.classifyOrder(o).effectiveStatus;
+    return st === 'awaiting_payment' || st === 'reconciling';
+  }).length;
   const completedOrders = orders.filter(o => orderWorkflow.classifyOrder(o).effectiveStatus === 'completed').length;
   const pendingOrders = orders.filter(o => orderWorkflow.classifyOrder(o).effectiveStatus === 'pending').length;
   const shippingOrders = orders.filter(o => orderWorkflow.classifyOrder(o).effectiveStatus === 'shipping').length;
@@ -237,6 +241,7 @@ const renderDashboard = (req, res) => {
 
   // 5. Order Status Summary
   const orderStatusSummary = {
+    awaiting_or_reconciling: { label: 'Chờ TT / Đối soát', count: awaitingOrReconcilingOrders, color: '#EA580C' },
     pending: { label: 'Chờ xác nhận', count: pendingOrders, color: '#F59E0B' },
     confirmed: { label: 'Đã xác nhận', count: confirmedOrders, color: '#3B82F6' },
     shipping: { label: 'Đang giao hàng', count: shippingOrders, color: '#6366F1' },
@@ -342,6 +347,7 @@ const renderDashboard = (req, res) => {
       unpaidOnlineAmount,
       totalOrders,
       allTimeTotalOrders: allOrders.length,
+      awaitingOrReconcilingOrders,
       completedOrders,
       pendingOrders,
       shippingOrders,

@@ -72,6 +72,9 @@ block content
           .kpi-title-sub Tổng Đơn Hàng Ghi Nhận
           .kpi-main-number= `${stats.totalOrders} Đơn`
           .kpi-footnote
+            if stats.awaitingOrReconcilingOrders > 0
+              span(style="color: #C2410C; font-weight: 700;")= `${stats.awaitingOrReconcilingOrders} Chờ TT/Đối soát`
+              |  &bull; 
             strong(style="color: #D97706;")= `${stats.pendingOrders} Chờ duyệt`
             |  &bull; #{stats.confirmedOrders} Đã duyệt &bull; #{stats.shippingOrders} Đang giao &bull; #{stats.completedOrders} Hoàn thành &bull; #{stats.cancelledOrders} Đã hủy
 
@@ -158,6 +161,7 @@ block content
             canvas#orderStatusChart
 
           .order-status-pills(style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-subtle);")
+            span.badge(style="background: #FFEDD5; color: #C2410C;")= `Chờ TT / Đối soát: ${stats.awaitingOrReconcilingOrders || 0}`
             span.badge.badge-soft-amber= `Chờ xác nhận: ${stats.pendingOrders}`
             span.badge.badge-soft-blue= `Đã xác nhận: ${stats.confirmedOrders}`
             span.badge.badge-soft-blue= `Đang giao hàng: ${stats.shippingOrders}`
