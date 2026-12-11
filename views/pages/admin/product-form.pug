@@ -550,14 +550,28 @@ block content
               select#category.form-control(
                 name="category",
                 required,
+                onchange="updateCategoryHiddenNotice()",
                 style="width: 100%; height: 42px; font-size: 0.84rem; font-weight: 600; padding: 0 12px; border: 1.5px solid #CBD5E1; border-radius: 6px; cursor: pointer;"
               )
                 option(value="") -- Chọn danh mục --
                 each cat in categories
                   option(
                     value=cat.id,
+                    data-hidden=(cat.isHidden ? 'true' : 'false'),
                     selected=(product && (product.category === cat.id || product.category === cat.slug || product.categorySlug === cat.slug))
-                  )= cat.name
+                  )= cat.isHidden ? `${cat.name} (Đang tạm ẩn)` : cat.name
+              #hiddenCategoryNotice(
+                role="status",
+                style="display: none; margin-top: 8px; padding: 9px 11px; border-radius: 6px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.74rem; line-height: 1.45; align-items: flex-start; gap: 7px;"
+              )
+                i(data-lucide="eye-off", style="width: 14px; height: 14px; color: #D97706; flex-shrink: 0; margin-top: 1px;")
+                div
+                  strong Danh mục đang tạm ẩn: 
+                  | Sản phẩm vẫn được lưu bình thường nhưng sẽ 
+                  strong chưa hiển thị với khách hàng
+                  |  cho đến khi bạn mở bán lại danh mục này tại 
+                  a(href="/admin/categories", style="color: #B45309; text-decoration: underline; font-weight: 700;") Quản lý danh mục
+                  | .
 
             .badges-checkbox-col(style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;")
               label.badge-toggle-box(style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;")
@@ -2310,8 +2324,18 @@ block content
       }
     }
 
+    function updateCategoryHiddenNotice() {
+      const sel = document.getElementById('category');
+      const notice = document.getElementById('hiddenCategoryNotice');
+      if (!sel || !notice) return;
+      const opt = sel.options[sel.selectedIndex];
+      const isHiddenCat = opt && opt.getAttribute('data-hidden') === 'true';
+      notice.style.display = isHiddenCat ? 'flex' : 'none';
+    }
+
     // Initialize helpers on page load
     window.addEventListener('DOMContentLoaded', () => {
+      updateCategoryHiddenNotice();
       // 1. Render Multi-Image Gallery
       renderGalleryGrid();
 

@@ -125,14 +125,15 @@ block content
               i(data-lucide="x", style="width: 14px; height: 14px;")
 
           //- Filter by category
-          select#categorySelect.form-control(name="category", style="max-width: 175px; height: 38px; font-size: 0.8125rem; cursor: pointer;")
+          select#categorySelect.form-control(name="category", style="max-width: 220px; height: 38px; font-size: 0.8125rem; cursor: pointer;")
             option(value="") Tất cả danh mục
             each cat in categories
               option(
                 value=cat.slug,
                 data-id=cat.id,
+                data-hidden=(cat.isHidden ? 'true' : 'false'),
                 selected=(query && (query.category === cat.slug || query.category === cat.id))
-              )= cat.name
+              )= cat.isHidden ? `${cat.name} (Đang tạm ẩn)` : cat.name
 
           //- Filter by stock status
           select#stockStatusSelect.form-control(name="stockStatus", style="max-width: 165px; height: 38px; font-size: 0.8125rem; cursor: pointer;")
@@ -200,6 +201,8 @@ block content
                 th(style="width: 100px; text-align: center;") Đánh Giá
                 th(style="width: 155px; text-align: right; padding-right: 20px;") Thao Tác
             tbody
+              - const hiddenCatKeySet = new Set()
+              - (categories || []).forEach(c => { if (c && c.isHidden) { if (c.id) hiddenCatKeySet.add(String(c.id)); if (c.slug) hiddenCatKeySet.add(String(c.slug)); } })
               if products && products.length
                 each p in products
                   tr.product-row(
@@ -276,10 +279,19 @@ block content
                             span.badge(style="background: #F1F5F9; color: #334155; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;")= `Giảm -${_rowDisc}%`
 
                     //- 3. Category
+                    - const isCatHidden = Boolean(hiddenCatKeySet.has(String(p.category || '')) || hiddenCatKeySet.has(String(p.categoryId || '')) || hiddenCatKeySet.has(String(p.categorySlug || '')))
                     td
-                      span(style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8125rem; font-weight: 600; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 10px; border-radius: 12px;")
-                        i(data-lucide="tag", style="width: 12px; height: 12px; color: var(--text-muted);")
-                        = p.categoryName || 'Phụ kiện'
+                      div(style="display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px;")
+                        span(style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8125rem; font-weight: 600; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 10px; border-radius: 12px;")
+                          i(data-lucide="tag", style="width: 12px; height: 12px; color: var(--text-muted);")
+                          = p.categoryName || 'Phụ kiện'
+                        if isCatHidden
+                          span(
+                            title="Danh mục này đang tạm ẩn khỏi web — sản phẩm sẽ chưa hiển thị với khách hàng cho đến khi bạn mở bán lại danh mục",
+                            style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.68rem; font-weight: 700; color: #92400E; background: #FEF3C7; border: 1px solid #FDE68A; padding: 2px 7px; border-radius: 99px;"
+                          )
+                            i(data-lucide="eye-off", style="width: 10px; height: 10px;")
+                            | Danh mục tạm ẩn
 
                     //- 4. Price
                     td
