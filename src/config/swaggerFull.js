@@ -2000,8 +2000,9 @@ const swaggerFullSpec = {
           },
         }),
         responses: {
-          201: resp('Đăng ký mới thành công và đã gửi voucher chào mừng'),
+          201: resp('Đã lưu đăng ký mới. Trường emailSent cho biết kết quả gửi thư chào mừng.'),
           200: resp('Email đã đăng ký trước đó'),
+          503: resp('Chưa lưu được đăng ký'),
           ...badReqErr,
         },
       },
@@ -2014,7 +2015,7 @@ const swaggerFullSpec = {
         security: bearerSec,
         parameters: [
           queryParam('source', { type: 'string' }, 'Lọc theo nguồn đăng ký'),
-          queryParam('search', { type: 'string' }, 'Tìm theo email hoặc mã voucher'),
+          queryParam('search', { type: 'string' }, 'Tìm theo email hoặc nguồn đăng ký'),
         ],
         responses: {
           200: resp('Danh sách subscribers', {

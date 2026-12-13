@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { createHash, randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const initialData = require('./seedData');
 
@@ -25,6 +26,10 @@ const { isServerless } = require('../utils/runtimeEnv');
 const mongoWriteTracker = require('../utils/mongoWriteTracker');
 const { isValidOrderCode, generateSecureOrderCode } = require('../utils/orderCodeHelper');
 
+function getStockAlertStore() {
+  return require('./stockAlertStore');
+}
+
 const DATA_FILE = path.join(__dirname, '../data/store.json');
 
 function removeVietnameseTones(str) {
@@ -35,6 +40,31 @@ function removeVietnameseTones(str) {
     .replace(/[đĐ]/g, 'd')
     .toLowerCase()
     .trim();
+}
+
+const SUBSCRIBER_SOURCES = new Map([
+  ['home', 'Trang chủ'],
+  ['trang chu', 'Trang chủ'],
+  ['blog', 'Tạp chí'],
+  ['tap chi', 'Tạp chí'],
+  ['tap chi blog', 'Tạp chí'],
+  ['chi tiet bai viet', 'Tạp chí'],
+  ['footer', 'Chân trang'],
+  ['chan trang', 'Chân trang'],
+  ['chan trang footer', 'Chân trang']
+]);
+
+function normalizeSubscriberSource(source) {
+  return SUBSCRIBER_SOURCES.get(removeVietnameseTones(source)) || 'Website (Chung)';
+}
+
+function normalizeSubscriberRecord(record) {
+  return {
+    ...record,
+    id: String(record.id || record._id),
+    _id: record._id ? String(record._id) : undefined,
+    source: normalizeSubscriberSource(record.source)
+  };
 }
 
 function toMongoQuery(id) {
@@ -275,12 +305,19 @@ class DBStore {
     }
   }
 
-  saveToFile() {
-    if (isServerless) return;
+  saveToFile({ atomic = false } = {}) {
+    if (isServerless) return false;
+    const target = atomic ? `${DATA_FILE}.${process.pid}.tmp` : DATA_FILE;
     try {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
+      fs.writeFileSync(target, JSON.stringify(this.data, null, 2), 'utf-8');
+      if (atomic) fs.renameSync(target, DATA_FILE);
+      return true;
     } catch (e) {
+      if (atomic) {
+        try { fs.rmSync(target, { force: true }); } catch {}
+      }
       console.error('[DBStore] Error writing data file:', e.message);
+      return false;
     }
   }
 
@@ -526,7 +563,7 @@ class DBStore {
               userAvatar: r.userAvatar || '',
               rating: Number(r.rating) || 5,
               comment: r.comment,
-              isVerified: r.isVerified !== false,
+              isVerified: this.withReviewPurchaseVerification(r).isVerified,
               createdAt: r.createdAt || new Date()
             });
           } catch (err) {
@@ -782,11 +819,7 @@ class DBStore {
       }
 
       if (Array.isArray(subscribers)) {
-        this.data.subscribers = subscribers.map(s => ({
-          ...s,
-          id: s.id || s._id.toString(),
-          _id: s._id.toString()
-        }));
+        this.data.subscribers = subscribers.map(normalizeSubscriberRecord);
       }
 
       if (Array.isArray(vouchers)) {
@@ -821,6 +854,9 @@ class DBStore {
         if (wishlistStore && typeof wishlistStore.invalidateMongoCache === 'function') {
           wishlistStore.invalidateMongoCache();
         }
+      } catch (e) {}
+      try {
+        getStockAlertStore().invalidateMongoCache();
       } catch (e) {}
 
       this.saveToFile();
@@ -1756,6 +1792,7 @@ class DBStore {
       name: String(prod.name || ''),
       images: Array.isArray(prod.images) ? [...prod.images] : [],
       image: prod.image || '',
+      isHidden: Boolean(prod.isHidden),
       stock: Math.max(0, Math.round(Number(prod.stock) || 0)),
       hasVariants: Boolean(prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0),
       hasSizes: Boolean(prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0),
@@ -1897,10 +1934,20 @@ class DBStore {
     const newHasSize = !newHasVar && Boolean(newProd.hasSizes && Array.isArray(newProd.sizes) && newProd.sizes.length > 0);
 
     let runningTotal = Math.max(0, Math.round(Number(oldSnap.stock) || 0));
+    const restockEvents = [];
     const emit = (descriptor, qBefore, qAfter) => {
       const b = Math.max(0, Math.round(Number(qBefore) || 0));
       const a = Math.max(0, Math.round(Number(qAfter) || 0));
       const delta = a - b;
+      if (b <= 0 && a > 0) {
+        restockEvents.push({
+          product: newProd,
+          descriptor,
+          beforeStock: b,
+          afterStock: a,
+          triggerSource: 'product_update'
+        });
+      }
       if (delta === 0) return;
       const totBefore = runningTotal;
       runningTotal = Math.max(0, runningTotal + delta);
@@ -1947,10 +1994,7 @@ class DBStore {
           emit(this._buildVariantDescriptor(ov), ov.stock, 0);
         }
       });
-      return;
-    }
-
-    if (oldHasSize && newHasSize) {
+    } else if (oldHasSize && newHasSize) {
       const matchedOldIdx = new Set();
       for (const ns of newProd.sizes) {
         const sName = String((ns && ns.name) || '').trim();
@@ -1988,10 +2032,7 @@ class DBStore {
           );
         }
       });
-      return;
-    }
-
-    if (!oldHasVar && !oldHasSize && !newHasVar && !newHasSize) {
+    } else if (!oldHasVar && !oldHasSize && !newHasVar && !newHasSize) {
       emit(
         {
           stockScope: 'product',
@@ -2004,30 +2045,35 @@ class DBStore {
         oldSnap.stock,
         newProd.stock
       );
-      return;
+    } else {
+      // Structural SKU mode switch: retire old SKUs to 0 and record new SKUs from 0
+      if (oldHasVar) {
+        for (const ov of oldSnap.variants) emit(this._buildVariantDescriptor(ov), ov.stock, 0);
+      } else if (oldHasSize) {
+        for (const os of oldSnap.sizes) {
+          const sName = String(os.name || '').trim();
+          emit({ stockScope: 'size', variantId: '', variantSku: String(os.sku || ''), colorName: '', sizeName: sName, variantLabel: sName ? `Size ${sName}` : 'Size mặc định' }, os.stock, 0);
+        }
+      } else if (oldSnap.stock > 0) {
+        emit({ stockScope: 'product', variantId: '', variantSku: '', colorName: '', sizeName: '', variantLabel: 'Mặc định' }, oldSnap.stock, 0);
+      }
+
+      if (newHasVar) {
+        for (const nv of newProd.variants) emit(this._buildVariantDescriptor(nv), 0, nv.stock);
+      } else if (newHasSize) {
+        for (const ns of newProd.sizes) {
+          const sName = String((ns && ns.name) || '').trim();
+          emit({ stockScope: 'size', variantId: '', variantSku: String((ns && ns.sku) || ''), colorName: '', sizeName: sName, variantLabel: sName ? `Size ${sName}` : 'Size mặc định' }, 0, ns.stock);
+        }
+      } else if (newProd.stock > 0) {
+        emit({ stockScope: 'product', variantId: '', variantSku: '', colorName: '', sizeName: '', variantLabel: 'Mặc định' }, 0, newProd.stock);
+      }
     }
 
-    // Structural SKU mode switch: retire old SKUs to 0 and record new SKUs from 0
-    if (oldHasVar) {
-      for (const ov of oldSnap.variants) emit(this._buildVariantDescriptor(ov), ov.stock, 0);
-    } else if (oldHasSize) {
-      for (const os of oldSnap.sizes) {
-        const sName = String(os.name || '').trim();
-        emit({ stockScope: 'size', variantId: '', variantSku: String(os.sku || ''), colorName: '', sizeName: sName, variantLabel: sName ? `Size ${sName}` : 'Size mặc định' }, os.stock, 0);
-      }
-    } else if (oldSnap.stock > 0) {
-      emit({ stockScope: 'product', variantId: '', variantSku: '', colorName: '', sizeName: '', variantLabel: 'Mặc định' }, oldSnap.stock, 0);
-    }
-
-    if (newHasVar) {
-      for (const nv of newProd.variants) emit(this._buildVariantDescriptor(nv), 0, nv.stock);
-    } else if (newHasSize) {
-      for (const ns of newProd.sizes) {
-        const sName = String((ns && ns.name) || '').trim();
-        emit({ stockScope: 'size', variantId: '', variantSku: String((ns && ns.sku) || ''), colorName: '', sizeName: sName, variantLabel: sName ? `Size ${sName}` : 'Size mặc định' }, 0, ns.stock);
-      }
-    } else if (newProd.stock > 0) {
-      emit({ stockScope: 'product', variantId: '', variantSku: '', colorName: '', sizeName: '', variantLabel: 'Mặc định' }, 0, newProd.stock);
+    if (oldSnap.isHidden === true && !newProd.isHidden) {
+      getStockAlertStore().scheduleProductAvailabilityCheck(newProd, 'product_unhide');
+    } else if (restockEvents.length > 0) {
+      getStockAlertStore().scheduleRestockEvents(restockEvents);
     }
   }
 
@@ -2436,6 +2482,18 @@ class DBStore {
       ...actorInfo
     });
 
+    if (beforeStock <= 0 && afterStock > 0) {
+      getStockAlertStore().scheduleRestockEvents([
+        {
+          product: prod,
+          descriptor,
+          beforeStock,
+          afterStock,
+          triggerSource: cleanMode
+        }
+      ]);
+    }
+
     return { ok: true, product: prod, logEntry };
   }
 
@@ -2449,6 +2507,10 @@ class DBStore {
       Product.findOneAndUpdate(toProductMongoQuery(this.data.products[index]), { isHidden: this.data.products[index].isHidden })
         .then(doc => console.log(`[MongoDB Atlas] ✅ Cập nhật trạng thái ẩn/hiện sản phẩm: ${doc?.name}`))
         .catch(err => console.error('[MongoDB Atlas Error toggleProductVisibility]:', err.message));
+    }
+
+    if (!this.data.products[index].isHidden) {
+      getStockAlertStore().scheduleProductAvailabilityCheck(this.data.products[index], 'product_unhide');
     }
 
     return this.data.products[index];
@@ -2489,6 +2551,10 @@ class DBStore {
       Product.findOneAndUpdate(toProductMongoQuery(prod), { isDeleted: false, deletedAt: null })
         .then(doc => console.log(`[MongoDB Atlas] 🔄 Đã khôi phục Sản phẩm ${doc?.name || id} từ Thùng Rác`))
         .catch(err => console.error('[MongoDB Atlas Error restoreProduct]:', err.message));
+    }
+
+    if (!prod.isHidden) {
+      getStockAlertStore().scheduleProductAvailabilityCheck(prod, 'product_restore');
     }
 
     return { success: true, message: `Đã khôi phục sản phẩm "${prod.name}".`, product: prod };
@@ -3057,6 +3123,10 @@ class DBStore {
   }
 
   // --- CUSTOMER MANAGEMENT (CRM) ---
+  getCustomerLoginProvider(user) {
+    return user.authProvider === 'google' || user.googleId ? 'google' : 'local';
+  }
+
   getCustomerUsers(options = {}) {
     const { search, status, authProvider, tier, includeDeleted = false } = options;
     const { getMembershipTier } = require('../utils/membershipHelper');
@@ -3125,7 +3195,7 @@ class DBStore {
     }
 
     if (authProvider && authProvider !== 'all') {
-      list = list.filter(u => u.authProvider === authProvider);
+      list = list.filter(u => this.getCustomerLoginProvider(u) === authProvider);
     }
 
     if (tier && tier !== 'all') {
@@ -3186,7 +3256,7 @@ class DBStore {
     const total = customers.length;
     const active = customers.filter(u => u.status !== 'locked').length;
     const locked = customers.filter(u => u.status === 'locked').length;
-    const googleUsers = customers.filter(u => u.authProvider === 'google' || !!u.googleId).length;
+    const googleUsers = customers.filter(u => this.getCustomerLoginProvider(u) === 'google').length;
     const trashCount = allUsers.filter(u => u.isDeleted === true && u.role === 'user').length;
 
     return {
@@ -4331,6 +4401,7 @@ class DBStore {
       { actorType: 'system', actorName: 'Hệ thống tự động', actorRole: 'system' }
     );
 
+    const restockEvents = [];
     if (order.items && Array.isArray(order.items)) {
       for (const item of order.items) {
         const prodId = item.productId || item.id;
@@ -4422,6 +4493,15 @@ class DBStore {
             referenceCode: String(order.orderCode || ''),
             ...releaseActor
           });
+          if (skuBefore <= 0 && skuAfter > 0) {
+            restockEvents.push({
+              product: prod,
+              descriptor,
+              beforeStock: skuBefore,
+              afterStock: skuAfter,
+              triggerSource: movementType
+            });
+          }
           if (this.isMongoConnected()) {
             Product.findOneAndUpdate(
               toProductMongoQuery(prod),
@@ -4435,6 +4515,10 @@ class DBStore {
           }
         }
       }
+    }
+
+    if (restockEvents.length > 0) {
+      getStockAlertStore().scheduleRestockEvents(restockEvents);
     }
 
     if (order.voucherCode) {
@@ -4748,6 +4832,73 @@ class DBStore {
   }
 
   // --- REVIEWS ---
+  withReviewPurchaseVerification(review) {
+    const reviewerId = String(review.userId || review.user || '').trim();
+    const productId = String(review.productId || review.product || '').trim();
+    const reviewTime = review.createdAt && new Date(review.createdAt).getTime();
+    if (!reviewerId || !productId || !Number.isFinite(reviewTime)) {
+      return { ...review, isVerified: false };
+    }
+
+    const user = this.findUserByIdExact(reviewerId);
+    const userIds = new Set([reviewerId, String(user?.id || ''), String(user?._id || '')].filter(Boolean));
+    const product = this.data.products.find(p => p.id === productId || String(p._id || '') === productId);
+    const productIds = new Set([productId, String(product?.id || ''), String(product?._id || '')].filter(Boolean));
+
+    const isVerified = this.data.orders.some(order => {
+      if (!order || order.isDeleted || order.orderStatus !== 'completed' || order.paymentStatus !== 'paid') return false;
+      if (!userIds.has(String(order.userId || order.user || ''))) return false;
+
+      // Older completed orders may only have a payment or creation date.
+      const purchaseDate = order.completedAt || order.paidAt || order.createdAt;
+      if (!purchaseDate || !(new Date(purchaseDate).getTime() <= reviewTime)) return false;
+
+      return Array.isArray(order.items) && order.items.some(item =>
+        item && Number(item.quantity) > 0 && productIds.has(String(item.productId || item.product || ''))
+      );
+    });
+
+    return { ...review, isVerified };
+  }
+
+  getVerifiedReviewMapForUser(userId) {
+    const cleanUid = String(userId || '').trim();
+    if (!cleanUid) return new Map();
+
+    const user = this.findUserByIdExact ? this.findUserByIdExact(cleanUid) : this.findUserById(cleanUid);
+    const userIds = new Set([cleanUid, String(user?.id || ''), String(user?._id || '')].filter(Boolean));
+    if (userIds.size === 0) return new Map();
+
+    const verifiedReviews = (this.data.reviews || [])
+      .filter(r => r && !r.isDeleted && userIds.has(String(r.userId || r.user || '').trim()))
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .map(review => this.withReviewPurchaseVerification(review))
+      .filter(review => review.isVerified === true);
+
+    const reviewMap = new Map();
+    for (const rev of verifiedReviews) {
+      const prodIdRaw = String(rev.productId || rev.product || '').trim();
+      const prod = (prodIdRaw ? (this.getProductById(prodIdRaw) || this.getProductBySlug(prodIdRaw)) : null) ||
+        (rev.productSlug ? this.getProductBySlug(rev.productSlug) : null);
+      const keys = [
+        prodIdRaw,
+        String(rev.product || '').trim(),
+        String(rev.productSlug || '').trim(),
+        String(prod?.id || '').trim(),
+        String(prod?._id || '').trim(),
+        String(prod?.slug || '').trim()
+      ].filter(Boolean);
+
+      for (const k of keys) {
+        const existing = reviewMap.get(k);
+        if (!existing || (existing.isHidden && !rev.isHidden)) {
+          reviewMap.set(k, rev);
+        }
+      }
+    }
+    return reviewMap;
+  }
+
   getReviewsByProductId(productId, includeHidden = false) {
     if (!productId) return [];
     const strId = String(productId).trim();
@@ -4765,11 +4916,12 @@ class DBStore {
         const match = validIds.has(rProdId) || (r.productSlug && prod && r.productSlug === prod.slug);
         return includeHidden ? match : (match && !r.isHidden);
       })
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map(review => this.withReviewPurchaseVerification(review));
   }
 
   getAllReviews(options = {}) {
-    const { search, rating, productId, visibility, includeDeleted = false } = options;
+    const { search, rating, productId, visibility, verified, includeDeleted = false } = options;
     const allReviews = this.data.reviews || [];
     const activeReviews = allReviews.filter(r => !r.isDeleted);
     let list = includeDeleted ? [...allReviews] : [...activeReviews];
@@ -4820,12 +4972,24 @@ class DBStore {
       });
     }
 
+    // Verify purchase status dynamically BEFORE filtering by verified status
+    const verifiedActiveReviews = activeReviews.map(r => this.withReviewPurchaseVerification(r));
+    list = list.map(review => this.withReviewPurchaseVerification(review));
+
+    if (verified === 'verified' || verified === 'true') {
+      list = list.filter(r => r.isVerified === true);
+    } else if (verified === 'unverified' || verified === 'false') {
+      list = list.filter(r => r.isVerified !== true);
+    }
+
     // Stats overview
     const total = activeReviews.length;
     const avgRating = total > 0 ? (activeReviews.reduce((s, r) => s + Number(r.rating), 0) / total).toFixed(1) : '5.0';
     const fiveStar = activeReviews.filter(r => Number(r.rating) === 5).length;
     const pendingReplies = activeReviews.filter(r => !r.adminReply || !r.adminReply.comment).length;
     const trashCount = allReviews.filter(r => r.isDeleted === true).length;
+    const verifiedCount = verifiedActiveReviews.filter(r => r.isVerified === true).length;
+    const unverifiedCount = total - verifiedCount;
 
     return {
       reviews: list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
@@ -4834,7 +4998,9 @@ class DBStore {
         avgRating,
         fiveStar,
         pendingReplies,
-        trashCount
+        trashCount,
+        verifiedCount,
+        unverifiedCount
       }
     };
   }
@@ -4852,7 +5018,8 @@ class DBStore {
   getTrashReviews() {
     return (this.data.reviews || [])
       .filter(r => r.isDeleted === true)
-      .sort((a, b) => new Date(b.deletedAt || b.createdAt) - new Date(a.deletedAt || a.createdAt));
+      .sort((a, b) => new Date(b.deletedAt || b.createdAt) - new Date(a.deletedAt || a.createdAt))
+      .map(review => this.withReviewPurchaseVerification(review));
   }
 
   moveToTrashReview(reviewId) {
@@ -4883,7 +5050,7 @@ class DBStore {
         .catch(err => console.error('[MongoDB Atlas Error moveToTrashReview]:', err.message));
     }
 
-    return { success: true, message: 'Đã chuyển đánh giá vào Thùng Rác thành công.', review: rev };
+    return { success: true, message: 'Đã chuyển đánh giá vào Thùng Rác thành công.', review: this.withReviewPurchaseVerification(rev) };
   }
 
   restoreReview(reviewId) {
@@ -4914,7 +5081,7 @@ class DBStore {
         .catch(err => console.error('[MongoDB Atlas Error restoreReview]:', err.message));
     }
 
-    return { success: true, message: 'Đã khôi phục đánh giá thành công.', review: rev };
+    return { success: true, message: 'Đã khôi phục đánh giá thành công.', review: this.withReviewPurchaseVerification(rev) };
   }
 
   emptyTrashReviews() {
@@ -4935,7 +5102,7 @@ class DBStore {
     // Look up associated product to store rich metadata
     const prod = this.getProductById(reviewData.productId);
 
-    const newReview = {
+    const newReview = this.withReviewPurchaseVerification({
       id: `rev_${Date.now()}`,
       productId: reviewData.productId,
       product: reviewData.productId,
@@ -4948,11 +5115,10 @@ class DBStore {
       rating: Math.max(1, Math.min(5, Number(reviewData.rating) || 5)),
       comment: (reviewData.comment || '').trim(),
       tags: Array.isArray(reviewData.tags) ? reviewData.tags : [],
-      isVerified: reviewData.isVerified !== undefined ? Boolean(reviewData.isVerified) : Boolean(reviewData.userId),
       isHidden: false,
       adminReply: null,
       createdAt: new Date()
-    };
+    });
 
     this.data.reviews.unshift(newReview);
 
@@ -5014,7 +5180,7 @@ class DBStore {
         .catch(err => console.error('[MongoDB Atlas Error toggleReviewVisibility]:', err.message));
     }
 
-    return rev;
+    return this.withReviewPurchaseVerification(rev);
   }
 
   replyToReview(reviewId, replyText, adminName = 'Atelier Team') {
@@ -5035,7 +5201,7 @@ class DBStore {
         .catch(err => console.error('[MongoDB Atlas Error replyToReview]:', err.message));
     }
 
-    return rev;
+    return this.withReviewPurchaseVerification(rev);
   }
 
   deleteReview(reviewId) {
@@ -5577,23 +5743,35 @@ class DBStore {
   }
 
   // --- NEWSLETTER SUBSCRIBERS ---
-  getAllSubscribers(query = {}) {
-    if (!this.data.subscribers) this.data.subscribers = [];
-    let list = [...this.data.subscribers];
-    if (query.source && query.source !== 'all') {
-      list = list.filter(s => s.source === query.source);
+  async getSubscriberList({ source, search } = {}) {
+    const useMongo = this.isMongoConnected();
+    if (!useMongo && (isServerless || process.env.MONGODB_URI)) {
+      throw new Error('MongoDB chưa sẵn sàng để tải đăng ký bản tin.');
     }
-    if (query.search && query.search.trim()) {
-      const q = query.search.trim().toLowerCase();
-      list = list.filter(s => (s.email && s.email.toLowerCase().includes(q)) || (s.source && s.source.toLowerCase().includes(q)));
-    }
-    return list;
+    const records = useMongo
+      ? await Subscriber.find({}).sort({ createdAt: -1 }).lean()
+      : this.data.subscribers || [];
+    const all = records.map(normalizeSubscriberRecord);
+    const stats = {
+      total: all.length,
+      active: all.filter(sub => sub.status === 'active').length,
+      homeCount: all.filter(sub => sub.source === 'Trang chủ').length,
+      blogCount: all.filter(sub => sub.source === 'Tạp chí').length,
+      footerCount: all.filter(sub => sub.source === 'Chân trang').length
+    };
+    const sourceFilter = source && source !== 'all' ? normalizeSubscriberSource(source) : '';
+    const keyword = removeVietnameseTones(search);
+    const subscribers = all.filter(sub =>
+      (!sourceFilter || sub.source === sourceFilter) &&
+      (!keyword || removeVietnameseTones(sub.email).includes(keyword) || removeVietnameseTones(sub.source).includes(keyword))
+    );
+    return { subscribers, stats };
   }
 
   getSubscriberByEmail(email) {
     if (!this.data.subscribers) this.data.subscribers = [];
     const normalized = String(email || '').trim().toLowerCase();
-    return this.data.subscribers.find(s => s.email.toLowerCase() === normalized) || null;
+    return this.data.subscribers.find(s => String(s.email || '').trim().toLowerCase() === normalized) || null;
   }
 
   getSubscriberById(id) {
@@ -5609,7 +5787,7 @@ class DBStore {
     Object.assign(sub, updateData);
     sub.updatedAt = new Date();
 
-    this.saveToFile();
+    this.saveToFile({ atomic: true });
 
     if (this.isMongoConnected()) {
       Subscriber.findOneAndUpdate(toMongoQuery(id), { ...updateData, updatedAt: new Date() })
@@ -5619,89 +5797,120 @@ class DBStore {
     return sub;
   }
 
-  toggleSubscriberStatus(id) {
-    const sub = this.getSubscriberById(id);
+  _rememberSubscriber(record) {
+    const subscriber = normalizeSubscriberRecord(record);
+    const existing = this.getSubscriberById(subscriber.id);
+    if (existing) {
+      Object.assign(existing, subscriber);
+      return existing;
+    }
+    this.data.subscribers.unshift(subscriber);
+    return subscriber;
+  }
+
+  async findNewsletterSubscriberById(id) {
+    if (!this.isMongoConnected()) return this.getSubscriberById(id);
+    const record = await Subscriber.findOne(toMongoQuery(id)).lean();
+    return record ? this._rememberSubscriber(record) : null;
+  }
+
+  async toggleSubscriberStatus(id) {
+    const useMongo = this.isMongoConnected();
+    const sub = await this.findNewsletterSubscriberById(id);
     if (!sub) return null;
 
-    sub.status = (sub.status === 'active') ? 'unsubscribed' : 'active';
-    sub.updatedAt = new Date();
-    this.saveToFile();
-
-    if (this.isMongoConnected()) {
-      Subscriber.findOneAndUpdate(toMongoQuery(id), { status: sub.status, updatedAt: new Date() })
-        .catch(err => console.error('[MongoDB Atlas Error toggleSubscriberStatus]:', err.message));
+    const status = sub.status === 'active' ? 'unsubscribed' : 'active';
+    if (useMongo) {
+      const saved = await Subscriber.findOneAndUpdate(
+        { _id: sub._id, status: sub.status },
+        { $set: { status } },
+        { returnDocument: 'after' }
+      ).lean();
+      if (!saved) throw new Error('Trạng thái đăng ký vừa thay đổi. Hãy tải lại danh sách.');
+      this._rememberSubscriber(saved);
+      this.saveToFile({ atomic: true });
+    } else {
+      const previous = { status: sub.status, updatedAt: sub.updatedAt };
+      Object.assign(sub, { status, updatedAt: new Date() });
+      if (!this.saveToFile({ atomic: true })) {
+        Object.assign(sub, previous);
+        throw new Error('Không thể lưu trạng thái đăng ký.');
+      }
     }
-
     return sub;
   }
 
-  createSubscriber({ email, source = 'Website (Chung)', ip = '' }) {
-    if (!this.data.subscribers) this.data.subscribers = [];
+  async createSubscriber({ email, source, ip = '' }) {
     const normalized = String(email || '').trim().toLowerCase();
-    
-    // Check if existing
-    const existing = this.getSubscriberByEmail(normalized);
-    if (existing) {
-      return { isNew: false, subscriber: existing };
-    }
-
     const newSub = {
-      id: `sub_${Date.now()}`,
+      id: `sub_${randomUUID()}`,
       email: normalized,
-      source: source || 'Website (Chung)',
+      source: normalizeSubscriberSource(source),
       voucherCode: 'ATELIER100',
       voucherValue: 100000,
       status: 'active',
-      ip: ip || '',
+      ip,
       createdAt: new Date(),
       updatedAt: new Date()
     };
 
-    this.data.subscribers.unshift(newSub);
-    this.saveToFile();
-
     if (this.isMongoConnected()) {
-      Subscriber.create({ ...newSub, _id: new mongoose.Types.ObjectId() })
-        .then(doc => console.log(`[MongoDB Atlas] 📬 Đã lưu Subscriber mới: ${doc.email}`))
-        .catch(err => console.error('[MongoDB Atlas Error createSubscriber]:', err.message));
+      const existing = await Subscriber.findOne({ email: normalized }).lean();
+      if (existing) return { isNew: false, subscriber: this._rememberSubscriber(existing) };
+
+      // An email-derived _id uses MongoDB's built-in unique index for concurrent signups.
+      const key = new mongoose.Types.ObjectId(createHash('sha256').update(normalized).digest('hex').slice(0, 24));
+      try {
+        const result = await Subscriber.findOneAndUpdate(
+          { _id: key, email: normalized },
+          { $setOnInsert: newSub },
+          { upsert: true, returnDocument: 'after', includeResultMetadata: true, timestamps: false }
+        ).lean();
+        const subscriber = this._rememberSubscriber(result.value);
+        const isNew = !result.lastErrorObject.updatedExisting;
+        if (isNew) this.saveToFile({ atomic: true });
+        return { isNew, subscriber };
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        const winner = await Subscriber.findOne({ _id: key, email: normalized }).lean();
+        if (!winner) throw error;
+        return { isNew: false, subscriber: this._rememberSubscriber(winner) };
+      }
     }
 
+    if (isServerless || process.env.MONGODB_URI) {
+      throw new Error('MongoDB chưa sẵn sàng để lưu đăng ký bản tin.');
+    }
+
+    const existing = this.getSubscriberByEmail(normalized);
+    if (existing) return { isNew: false, subscriber: existing };
+
+    this.data.subscribers.unshift(newSub);
+    if (!this.saveToFile({ atomic: true })) {
+      this.data.subscribers.shift();
+      throw new Error('Không thể ghi đăng ký vào dữ liệu cục bộ.');
+    }
     return { isNew: true, subscriber: newSub };
   }
 
-  deleteSubscriber(id) {
-    if (!this.data.subscribers) this.data.subscribers = [];
-    const strId = String(id).trim();
-    const index = this.data.subscribers.findIndex(s => s.id === strId || String(s._id) === strId);
-    if (index === -1) return null;
+  async deleteSubscriber(id) {
+    const useMongo = this.isMongoConnected();
+    const removed = useMongo
+      ? await Subscriber.findOneAndDelete(toMongoQuery(id)).lean()
+      : this.getSubscriberById(id);
+    if (!removed) return null;
 
-    const removed = this.data.subscribers.splice(index, 1)[0];
-    this.saveToFile();
-
-    if (this.isMongoConnected()) {
-      Subscriber.findOneAndDelete(toMongoQuery(id))
-        .then(() => console.log(`[MongoDB Atlas] 🗑️ Đã xóa Subscriber: ${removed.email}`))
-        .catch(err => console.error('[MongoDB Atlas Error deleteSubscriber]:', err.message));
+    const subscriber = normalizeSubscriberRecord(removed);
+    const cached = this.getSubscriberById(subscriber.id);
+    if (cached) {
+      const index = this.data.subscribers.indexOf(cached);
+      this.data.subscribers.splice(index, 1);
+      if (!this.saveToFile({ atomic: true }) && !useMongo) {
+        this.data.subscribers.splice(index, 0, cached);
+        throw new Error('Không thể lưu danh sách sau khi xóa đăng ký.');
+      }
     }
-
-    return removed;
-  }
-
-  getSubscriberStats() {
-    if (!this.data.subscribers) this.data.subscribers = [];
-    const total = this.data.subscribers.length;
-    const active = this.data.subscribers.filter(s => s.status === 'active').length;
-    const blogCount = this.data.subscribers.filter(s => (s.source || '').toLowerCase().includes('blog') || (s.source || '').toLowerCase().includes('tạp chí')).length;
-    const homeCount = this.data.subscribers.filter(s => (s.source || '').toLowerCase().includes('trang chủ') || (s.source || '').toLowerCase().includes('home')).length;
-    const footerCount = this.data.subscribers.filter(s => (s.source || '').toLowerCase().includes('chân trang') || (s.source || '').toLowerCase().includes('footer')).length;
-
-    return {
-      total,
-      active,
-      blogCount,
-      homeCount,
-      footerCount
-    };
+    return subscriber;
   }
 
   // --- VOUCHERS & PROMOTIONS ---

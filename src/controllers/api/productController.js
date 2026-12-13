@@ -3,6 +3,7 @@ const Category = require('../../models/Category');
 const dbStore = require('../../services/dbStore');
 const pricingPolicy = require('../../utils/pricingPolicy');
 const sizeCatalog = require('../../utils/sizeCatalog');
+const stockAlertStore = require('../../services/stockAlertStore');
 const { resolveUploadedFileUrl } = require('../../middleware/upload');
 
 /**
@@ -257,7 +258,7 @@ const createProduct = (req, res) => {
 
 // @desc    Update product (Admin only)
 // @route   PUT /api/products/:id
-const updateProduct = (req, res) => {
+const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     const existing = dbStore.getProductById(id);
@@ -290,9 +291,17 @@ const updateProduct = (req, res) => {
       });
     }
 
+    const notifyRes = await stockAlertStore
+      .flushPendingNotifications(8000)
+      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
+
     return res.status(200).json({
       success: true,
-      message: 'Cập nhật sản phẩm thành công!',
+      message:
+        'Cập nhật sản phẩm thành công!' +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : ''),
+      restockNotificationsSent: sentCount,
       data: updated
     });
   } catch (error) {
@@ -373,16 +382,23 @@ const deleteProduct = (req, res) => {
 
 // @desc    Restore product from trash (Admin only)
 // @route   PATCH /api/products/:id/restore
-const restoreProduct = (req, res) => {
+const restoreProduct = async (req, res) => {
   try {
     const { id } = req.params;
     const result = dbStore.restoreProduct(id);
     if (!result.success) {
       return res.status(404).json({ success: false, message: result.message });
     }
+    const notifyRes = await stockAlertStore
+      .flushPendingNotifications(8000)
+      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
     return res.status(200).json({
       success: true,
-      message: result.message,
+      message:
+        result.message +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : ''),
+      restockNotificationsSent: sentCount,
       product: result.product
     });
   } catch (error) {
@@ -451,7 +467,7 @@ const bulkDeleteProducts = (req, res) => {
 
 // @desc    Bulk restore products
 // @route   POST /api/products/bulk-restore
-const bulkRestoreProducts = (req, res) => {
+const bulkRestoreProducts = async (req, res) => {
   try {
     const { ids } = req.body || {};
     if (!Array.isArray(ids) || ids.length === 0) {
@@ -462,9 +478,16 @@ const bulkRestoreProducts = (req, res) => {
       const r = dbStore.restoreProduct(id);
       if (r.success) restored.push(id);
     }
+    const notifyRes = await stockAlertStore
+      .flushPendingNotifications(8000)
+      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
     return res.status(200).json({
       success: true,
-      message: `Đã khôi phục ${restored.length} sản phẩm thành công!`,
+      message:
+        `Đã khôi phục ${restored.length} sản phẩm thành công!` +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : ''),
+      restockNotificationsSent: sentCount,
       count: restored.length
     });
   } catch (error) {
@@ -500,7 +523,7 @@ const uploadProductImage = (req, res) => {
 
 // @desc    Toggle product visibility (Admin only)
 // @route   PATCH /api/products/:id/toggle-visibility
-const toggleProductVisibility = (req, res) => {
+const toggleProductVisibility = async (req, res) => {
   try {
     const { id } = req.params;
     const updated = dbStore.toggleProductVisibility(id);
@@ -511,9 +534,20 @@ const toggleProductVisibility = (req, res) => {
       });
     }
 
+    let sentCount = 0;
+    if (!updated.isHidden) {
+      const notifyRes = await stockAlertStore
+        .flushPendingNotifications(8000)
+        .catch(() => ({ sentCount: 0, failedCount: 0 }));
+      sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
+    }
+
     return res.status(200).json({
       success: true,
-      message: updated.isHidden ? 'Đã ẩn sản phẩm thành công!' : 'Đã hiện sản phẩm trên website!',
+      message:
+        (updated.isHidden ? 'Đã ẩn sản phẩm thành công!' : 'Đã hiện sản phẩm trên website!') +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : ''),
+      restockNotificationsSent: sentCount,
       data: updated
     });
   } catch (error) {

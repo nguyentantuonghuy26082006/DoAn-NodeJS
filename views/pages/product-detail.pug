@@ -2,7 +2,7 @@ extends ../layouts/main
 
 block content
   //- Inject Dedicated Luxury Product Detail Styles
-  link(rel="stylesheet", href="/css/product-detail-pro.css?v=3")
+  link(rel="stylesheet", href="/css/product-detail-pro.css?v=4")
 
   - const _normCol = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim()
   - const _requestedColor = (typeof query !== 'undefined' && query && query.color) ? _normCol(query.color) : ''
@@ -11,6 +11,7 @@ block content
   - const _hasSizes = Boolean(product.hasSizes && ((Array.isArray(product.sizes) && product.sizes.length) || (_hasVarList && product.variants.some(v => v && v.size))))
   - const _is2DMatrix = Boolean(_hasVarList && _hasSizes)
   - const _hasColList = Boolean(!_hasVarList && product.colors && product.colors.length)
+  - const _pdpSkuMode = _is2DMatrix ? '2d' : (_hasVarList ? 'color' : (_hasSizes ? 'size' : 'simple'))
   - // Extract unique ordered colors & sizes cleanly for all 4 modes
   - const _uniqueColors2D = []
   - if (_is2DMatrix) { const _cSeen = new Set(); product.variants.forEach(v => { const lbl = String(v.colorName || (v.size ? String(v.name || '').split('/')[0] : v.name) || 'Tiêu chuẩn').trim(); const k = _normCol(lbl); if (!_cSeen.has(k)) { _cSeen.add(k); _uniqueColors2D.push({ name: lbl, hex: v.color || '#111827', image: v.image || '' }); } }); }
@@ -178,6 +179,7 @@ block content
 
             .pdp-swatches-grid
               each col, idx in _uniqueColors2D
+                - const _colHasStock2D = product.variants.some(v => _normCol(v.colorName || (v.size ? String(v.name || '').split('/')[0] : v.name)) === _normCol(col.name) && Number(v.stock || 0) > 0)
                 button.pdp-swatch-btn.variant-color-btn(
                   type="button",
                   class=(_normCol(col.name) === _normCol(_initColorName) ? 'active' : ''),
@@ -190,6 +192,8 @@ block content
                   else if col.hex
                     span.pdp-swatch-dot(style=`background-color: ${col.hex};`)
                   strong= col.name
+                  if !_colHasStock2D
+                    span.pdp-swatch-oos-tag Hết hàng
         else if product.hasVariants && product.variants && product.variants.length
           .pdp-variant-box
             .pdp-variant-header
@@ -201,11 +205,13 @@ block content
 
             .pdp-swatches-grid
               each v, idx in product.variants
+                - const _vCanonicalColor = String(v.colorName || '').trim() || (v.size ? String(v.name || '').split('/')[0].trim() : String(v.name || '').trim())
                 button.pdp-swatch-btn.variant-btn(
                   type="button",
                   class=(idx === _initVarIdx ? 'active' : ''),
                   data-variant-id=(v.id || ''),
                   data-name=v.name,
+                  data-color-name=_vCanonicalColor,
                   data-price=v.price,
                   data-original-price=(v.originalPrice || v.price),
                   data-stock=v.stock,
@@ -219,7 +225,10 @@ block content
                   else if v.color
                     span.pdp-swatch-dot(style=`background-color: ${v.color};`)
                   strong= v.name
-                  span.pdp-swatch-price= `${new Intl.NumberFormat('vi-VN').format(v.price)}đ`
+                  if Number(v.stock || 0) <= 0
+                    span.pdp-swatch-oos-tag Hết hàng
+                  else
+                    span.pdp-swatch-price= `${new Intl.NumberFormat('vi-VN').format(v.price)}đ`
         else if product.colors && product.colors.length
           .pdp-variant-box
             .pdp-variant-header
@@ -326,6 +335,31 @@ block content
             svg.wishlist-heart-svg(viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
               path(d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
             span.pdp-wishlist-label= _isPdpWishlisted ? 'Đã lưu' : 'Yêu thích'
+
+        //- Back-in-Stock Variant Notification Box (visible only when selected variant/size/product has stock <= 0)
+        #back-in-stock-box.pdp-restock-card(style=(_initStock <= 0 ? '' : 'display: none;'))
+          .pdp-restock-head
+            .pdp-restock-title
+              i(data-lucide="bell-ring", style="width: 17px; height: 17px; color: #D97706;")
+              span Nhận thông báo khi có hàng lại
+            span#bis-variant-badge.pdp-restock-badge Đang kiểm tra phiên bản...
+          p.pdp-restock-desc
+            | Phiên bản này hiện đang tạm hết hàng. Để lại email bên dưới — Atelier sẽ gửi thông báo <strong>1 lần duy nhất</strong> ngay khi đúng phiên bản này được nhập lại kho.
+          #bis-subscribed-state.pdp-restock-subscribed(style="display: none;")
+            span#bis-subscribed-text Đã đăng ký nhận thông báo cho phiên bản này.
+            button.pdp-restock-cancel-btn(type="button", onclick="cancelCurrentStockAlert()") Hủy đăng ký
+          form#bis-form.pdp-restock-form(onsubmit="submitBackInStockAlert(event)")
+            input#bis-email-input.pdp-restock-input(
+              type="email",
+              required,
+              maxlength="160",
+              value=(currentUser && currentUser.email ? currentUser.email : ''),
+              placeholder="Nhập email nhận thông báo (VD: ban@gmail.com)..."
+            )
+            button#bis-submit-btn.pdp-restock-btn(type="submit")
+              i(data-lucide="bell", style="width: 15px; height: 15px;")
+              span Báo tôi khi có hàng
+          #bis-feedback.pdp-restock-feedback(style="display: none;")
 
         //- 4 Trust Pillars
         .pdp-trust-grid
@@ -460,7 +494,7 @@ block content
               div(style="font-size: 0.8125rem; color: #64748B; line-height: 1.5;") Khi không đeo, hãy bảo quản phụ kiện trong túi dustbag và hộp của Atelier ở nơi thoáng mát.
 
     //- 4. CUSTOMER REVIEWS & RATING OVERVIEW
-    section.pdp-reviews-box.wow.fadeInUp(data-wow-duration="0.8s")
+    section#reviews.pdp-reviews-box.wow.fadeInUp(data-wow-duration="0.8s")
       .pdp-reviews-header
         .pdp-rating-overview
           .pdp-big-rating= product.rating || '5.0'
@@ -513,7 +547,7 @@ block content
             span(style="font-size: 0.8125rem; color: #64748B;") Đánh giá minh bạch &amp; thực tế
 
           each rev in reviews
-            .pdp-review-card
+            .pdp-review-card(id=`review-${rev.id}`, data-review-id=rev.id)
               .pdp-review-top
                 .pdp-reviewer
                   img(src=(rev.userAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'), alt=rev.userName)
@@ -525,7 +559,7 @@ block content
                           i(data-lucide="check-circle", style="width: 12px; height: 12px;")
                           | Đã mua hàng tại Atelier
                       else
-                        span(style="font-size: 0.6875rem; color: #64748B; font-weight: 600;") Khách trải nghiệm
+                        span(style="font-size: 0.6875rem; color: #64748B; font-weight: 600;") Chưa xác minh mua hàng
                       if rev.createdAt
                         span(style="font-size: 0.75rem; color: #94A3B8;") • #{new Date(rev.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                 .pdp-review-stars(style="display: flex; gap: 3px; color: #F59E0B;")
@@ -557,11 +591,14 @@ block content
           p(style="color: #94A3B8; font-size: 0.8125rem; margin: 0;") Hãy là người đầu tiên trải nghiệm và chia sẻ nhận xét chân thực của bạn!
 
       //- Review Form
-      .write-review-card(style="background: #FAFAFA; border: 1px solid #E2E8F0; border-radius: 14px; padding: 28px 32px;")
+      .write-review-card#write-review(style="background: #FAFAFA; border: 1px solid #E2E8F0; border-radius: 14px; padding: 28px 32px;")
         .write-review-header(style="margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid #E2E8F0;")
           span(style="font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #94A3B8; display: block; margin-bottom: 4px;") ĐÁNH GIÁ SẢN PHẨM
           h3(style="font-size: 1.25rem; font-weight: 800; color: #0F172A; margin: 0 0 4px 0; letter-spacing: -0.01em;") Viết nhận xét của bạn
           p(style="font-size: 0.8125rem; color: #64748B; margin: 0;") Chia sẻ trải nghiệm thực tế để giúp cộng đồng mua sắm lựa chọn phụ kiện phù hợp.
+          #order-review-context(style="display: none; margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 0.8125rem; font-weight: 600; align-items: center; gap: 7px;")
+            i(data-lucide="shield-check", style="width: 15px; height: 15px; color: #059669; flex-shrink: 0;")
+            span#order-review-context-text
 
         form#review-form(onsubmit="submitReview(event)")
           input(type="hidden", id="review-product-id", value=product.id)
@@ -652,6 +689,23 @@ block content
         i(data-lucide="shopping-bag", style="width: 16px; height: 16px;")
       button.pdp-sticky-btn.pdp-sticky-buy(type="button", onclick="handleBuyNow()")
         | Mua Ngay
+
+  style.
+    #reviews,
+    #write-review,
+    .pdp-review-card {
+      scroll-margin-top: 96px;
+    }
+    .pdp-review-card.is-highlighted-review {
+      border-color: #D97706 !important;
+      background: #FFFBEB !important;
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+      transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .write-review-card.is-highlighted-form {
+      border-color: #D97706 !important;
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
+    }
 
   //- 7. INTERACTION LOGIC
   script.
@@ -787,9 +841,23 @@ block content
         if (mainImg) mainImg.src = imgUrl;
         syncActiveThumbnail(imgUrl);
       }
+
+      if (typeof syncBackInStockWidget === 'function') {
+        syncBackInStockWidget({
+          stock,
+          colorName: btn.dataset.colorName || name || '',
+          sizeName: '',
+          variantId: btn.dataset.variantId || ''
+        });
+      }
     }
 
     // 2D Matrix & Size-only Interactive Engine
+    const PDP_PRODUCT_ID = !{JSON.stringify(String(product.id || ''))};
+    const PDP_SKU_MODE = !{JSON.stringify(_pdpSkuMode)};
+    const PDP_INIT_STOCK = #{Number(_initStock) || 0};
+    const PDP_USER_EMAIL = !{JSON.stringify((currentUser && currentUser.email) || '')};
+    const PDP_USER_NAME = !{JSON.stringify((currentUser && currentUser.name) || '')};
     const PDP_IS_2D = #{_is2DMatrix ? 'true' : 'false'};
     const PDP_HAS_SIZES = #{_hasSizes ? 'true' : 'false'};
     const PDP_VARIANTS = !{JSON.stringify(product.variants || [])};
@@ -886,6 +954,15 @@ block content
         const mainImg = document.getElementById('main-product-img');
         if (mainImg) mainImg.src = imgUrl;
         syncActiveThumbnail(imgUrl);
+      }
+
+      if (typeof syncBackInStockWidget === 'function') {
+        syncBackInStockWidget({
+          stock,
+          colorName: colorName || '',
+          sizeName: sizeName || '',
+          variantId: variantId || ''
+        });
       }
     }
 
@@ -1032,6 +1109,207 @@ block content
         const mainImg = document.getElementById('main-product-img');
         if (mainImg) mainImg.src = imgUrl;
         syncActiveThumbnail(imgUrl);
+      }
+
+      syncBackInStockWidget({
+        stock: pdpCurrentSelection.stock,
+        colorName: name || pdpActiveColor,
+        sizeName: pdpActiveSize || '',
+        variantId: ''
+      });
+    }
+
+    // Back-in-Stock Variant Notification Client Controller
+    let pdpPendingAlertsByKey = {};
+    let pdpCurrentSelection = {
+      stock: PDP_INIT_STOCK,
+      colorName: pdpActiveColor || '',
+      sizeName: pdpActiveSize || '',
+      variantId: !{JSON.stringify((_initVar && _initVar.id) ? String(_initVar.id) : '')}
+    };
+
+    function buildClientVariantKey(colorName, sizeName) {
+      const c = normLookupKey(colorName);
+      const s = normLookupKey(sizeName);
+      if (PDP_SKU_MODE === '2d') return `color:${c}|size:${s}`;
+      if (PDP_SKU_MODE === 'color') return `color:${c}`;
+      if (PDP_SKU_MODE === 'size') return `size:${s}`;
+      return 'default';
+    }
+
+    function formatClientVariantLabel(colorName, sizeName) {
+      const cleanC = String(colorName || '').trim();
+      const cleanS = String(sizeName || '').trim();
+      if (PDP_SKU_MODE === '2d') {
+        const parts = [];
+        if (cleanC && cleanC !== 'Tiêu chuẩn') parts.push(`Màu ${cleanC}`);
+        if (cleanS) parts.push(`Size ${cleanS}`);
+        return parts.join(' • ') || 'Phiên bản mặc định';
+      }
+      if (PDP_SKU_MODE === 'color') return cleanC ? `Màu ${cleanC}` : 'Phiên bản mặc định';
+      if (PDP_SKU_MODE === 'size') return cleanS ? `Size ${cleanS}` : 'Size mặc định';
+      return 'Phiên bản tiêu chuẩn';
+    }
+
+    function setBisFeedback(msg, tone) {
+      const el = document.getElementById('bis-feedback');
+      if (!el) return;
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.color = tone === 'error' ? '#DC2626' : (tone === 'success' ? '#047857' : '#B45309');
+      el.textContent = msg;
+    }
+
+    function syncBackInStockWidget(sel) {
+      if (sel && typeof sel === 'object') {
+        pdpCurrentSelection = {
+          stock: Number(sel.stock !== undefined ? sel.stock : pdpCurrentSelection.stock) || 0,
+          colorName: sel.colorName !== undefined ? String(sel.colorName || '') : pdpCurrentSelection.colorName,
+          sizeName: sel.sizeName !== undefined ? String(sel.sizeName || '') : pdpCurrentSelection.sizeName,
+          variantId: sel.variantId !== undefined ? String(sel.variantId || '') : pdpCurrentSelection.variantId
+        };
+      }
+
+      const box = document.getElementById('back-in-stock-box');
+      if (!box) return;
+
+      if (Number(pdpCurrentSelection.stock) > 0) {
+        box.style.display = 'none';
+        setBisFeedback('', '');
+        return;
+      }
+
+      box.style.display = 'block';
+      const badge = document.getElementById('bis-variant-badge');
+      const vLabel = formatClientVariantLabel(pdpCurrentSelection.colorName, pdpCurrentSelection.sizeName);
+      if (badge) badge.textContent = vLabel;
+
+      const vKey = buildClientVariantKey(pdpCurrentSelection.colorName, pdpCurrentSelection.sizeName);
+      const pending = pdpPendingAlertsByKey[vKey];
+      const subBox = document.getElementById('bis-subscribed-state');
+      const subText = document.getElementById('bis-subscribed-text');
+      const form = document.getElementById('bis-form');
+
+      if (pending) {
+        if (subBox && subText) {
+          subText.textContent = `Đã đăng ký báo về ${pending.email} khi "${pending.variantLabel || vLabel}" có hàng lại.`;
+          subBox.style.display = 'flex';
+        }
+        if (form) form.style.display = 'none';
+      } else {
+        if (subBox) subBox.style.display = 'none';
+        if (form) form.style.display = 'flex';
+      }
+    }
+
+    async function loadPendingStockAlertsForProduct(explicitEmail) {
+      const emailInput = document.getElementById('bis-email-input');
+      const emailVal = String(explicitEmail || PDP_USER_EMAIL || (emailInput && emailInput.value) || '').trim();
+      if (!PDP_PRODUCT_ID || (!PDP_USER_EMAIL && !emailVal)) return;
+      try {
+        const qs = new URLSearchParams({ productId: PDP_PRODUCT_ID });
+        if (!PDP_USER_EMAIL && emailVal) qs.set('email', emailVal);
+        const res = await fetch(`/api/stock-alerts/check?${qs.toString()}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (res.ok && payload && payload.success && Array.isArray(payload.data)) {
+          pdpPendingAlertsByKey = {};
+          payload.data.forEach(a => {
+            if (a && a.variantKey) pdpPendingAlertsByKey[a.variantKey] = a;
+          });
+          syncBackInStockWidget(pdpCurrentSelection);
+        }
+      } catch (e) {}
+    }
+
+    async function submitBackInStockAlert(e) {
+      if (e) e.preventDefault();
+      const emailInp = document.getElementById('bis-email-input');
+      const btn = document.getElementById('bis-submit-btn');
+      const emailVal = String((emailInp && emailInp.value) || '').trim();
+
+      if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) {
+        setBisFeedback('Vui lòng nhập địa chỉ email hợp lệ.', 'error');
+        if (emailInp) emailInp.focus();
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.dataset.origHtml = btn.innerHTML;
+        btn.textContent = 'Đang đăng ký...';
+      }
+      setBisFeedback('', '');
+
+      try {
+        const res = await fetch('/api/stock-alerts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId: PDP_PRODUCT_ID,
+            variantId: pdpCurrentSelection.variantId || '',
+            color: pdpCurrentSelection.colorName || '',
+            size: pdpCurrentSelection.sizeName || '',
+            email: emailVal,
+            customerName: PDP_USER_NAME || ''
+          })
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) {
+          setBisFeedback(payload.message || 'Không thể đăng ký thông báo lúc này.', 'error');
+          if (typeof showToast === 'function') showToast(payload.message || 'Không thể đăng ký thông báo.', 'error');
+          return;
+        }
+
+        const saved = payload.data;
+        if (saved && saved.variantKey) {
+          pdpPendingAlertsByKey[saved.variantKey] = saved;
+        }
+        if (!PDP_USER_EMAIL) {
+          try { localStorage.setItem('atelier_stock_alert_email', emailVal); } catch (err) {}
+        }
+        syncBackInStockWidget(pdpCurrentSelection);
+        setBisFeedback(payload.message, 'success');
+        if (typeof showToast === 'function') showToast(payload.message, 'success');
+      } catch (err) {
+        setBisFeedback('Lỗi kết nối máy chủ. Vui lòng thử lại.', 'error');
+        if (typeof showToast === 'function') showToast('Lỗi kết nối máy chủ.', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          if (btn.dataset.origHtml) {
+            btn.innerHTML = btn.dataset.origHtml;
+            if (window.lucide) lucide.createIcons();
+          }
+        }
+      }
+    }
+
+    async function cancelCurrentStockAlert() {
+      const vKey = buildClientVariantKey(pdpCurrentSelection.colorName, pdpCurrentSelection.sizeName);
+      const pending = pdpPendingAlertsByKey[vKey];
+      if (!pending || !pending.id) return;
+
+      try {
+        const res = await fetch(`/api/stock-alerts/${encodeURIComponent(pending.id)}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pending.email || '' })
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) {
+          throw new Error(payload.message || 'Không thể hủy đăng ký.');
+        }
+        delete pdpPendingAlertsByKey[vKey];
+        syncBackInStockWidget(pdpCurrentSelection);
+        setBisFeedback(payload.message || 'Đã hủy đăng ký thông báo.', 'info');
+        if (typeof showToast === 'function') showToast(payload.message || 'Đã hủy đăng ký thông báo.', 'info');
+      } catch (err) {
+        setBisFeedback(err.message || 'Lỗi khi hủy đăng ký.', 'error');
+        if (typeof showToast === 'function') showToast(err.message || 'Lỗi khi hủy đăng ký.', 'error');
       }
     }
 
@@ -1200,7 +1478,14 @@ block content
         if (data.success) {
           if (typeof showToast === 'function') showToast(data.message || 'Cảm ơn bạn đã gửi đánh giá chân thực!', 'success');
           else alert(data.message || 'Cảm ơn bạn đã gửi đánh giá chân thực!');
-          setTimeout(() => location.reload(), 800);
+          const newRevId = data.data && data.data.id ? String(data.data.id) : '';
+          setTimeout(() => {
+            if (newRevId) {
+              window.location.href = `${window.location.pathname}?reviewId=${encodeURIComponent(newRevId)}#review-${encodeURIComponent(newRevId)}`;
+            } else {
+              window.location.href = `${window.location.pathname}#reviews`;
+            }
+          }, 800);
         } else {
           if (typeof showToast === 'function') showToast(data.message || 'Lỗi khi gửi đánh giá', 'error');
           else alert(data.message || 'Lỗi khi gửi đánh giá');
@@ -1261,6 +1546,61 @@ block content
           const targetSizeNorm = normColor(reqSizeRaw);
           const matchedSizePill = Array.from(document.querySelectorAll('#pdp-size-grid .pdp-size-pill')).find(p => normColor(p.dataset.sizeName) === targetSizeNorm);
           if (matchedSizePill) selectProductSize(matchedSizePill);
+        }
+
+        // Initialize Back-in-Stock Widget for initial or deep-linked selection
+        if (!PDP_USER_EMAIL) {
+          try {
+            const rememberedEmail = localStorage.getItem('atelier_stock_alert_email') || '';
+            const bisInp = document.getElementById('bis-email-input');
+            if (bisInp && !String(bisInp.value || '').trim() && rememberedEmail) {
+              bisInp.value = rememberedEmail;
+            }
+          } catch (err) {}
+        }
+        syncBackInStockWidget(pdpCurrentSelection);
+        loadPendingStockAlertsForProduct();
+
+        // Deep-link handling from Profile Order History (?review=write / ?reviewId=...)
+        const reqReviewMode = String(params.get('review') || '').trim().toLowerCase();
+        const reqOrderCode = String(params.get('order') || '').trim();
+        const reqReviewId = String(params.get('reviewId') || '').trim();
+        const hashStr = String(window.location.hash || '');
+
+        let targetReviewEl = null;
+        if (reqReviewId) {
+          targetReviewEl = document.getElementById(`review-${reqReviewId}`);
+        } else if (hashStr.startsWith('#review-')) {
+          targetReviewEl = document.getElementById(hashStr.slice(1));
+        }
+
+        if (targetReviewEl) {
+          targetReviewEl.classList.add('is-highlighted-review');
+          setTimeout(() => {
+            targetReviewEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 180);
+        } else if (reqReviewMode === 'write' || hashStr === '#write-review') {
+          const writeCard = document.getElementById('write-review');
+          const ctxBox = document.getElementById('order-review-context');
+          const ctxText = document.getElementById('order-review-context-text');
+          if (ctxBox && ctxText) {
+            if (/^ORD-[A-Z0-9_-]{3,24}$/i.test(reqOrderCode)) {
+              ctxText.textContent = `Đang viết đánh giá từ đơn hàng ${reqOrderCode.toUpperCase()} — đánh giá sẽ tự động được gắn nhãn "Đã mua hàng tại Atelier".`;
+            } else {
+              ctxText.textContent = 'Đánh giá sẽ tự động đối chiếu đơn hàng đã hoàn tất để gắn nhãn "Đã mua hàng tại Atelier".';
+            }
+            ctxBox.style.display = 'flex';
+          }
+          if (writeCard) {
+            writeCard.classList.add('is-highlighted-form');
+            setTimeout(() => {
+              writeCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              const nameInp = document.getElementById('review-author-name');
+              const commentInp = document.getElementById('review-comment');
+              if (nameInp && !String(nameInp.value || '').trim()) nameInp.focus({ preventScroll: true });
+              else if (commentInp) commentInp.focus({ preventScroll: true });
+            }, 220);
+          }
         }
       } catch (e) {}
 

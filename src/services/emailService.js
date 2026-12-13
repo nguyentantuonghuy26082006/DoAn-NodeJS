@@ -660,6 +660,135 @@ class EmailService {
       throw wrapped;
     }
   }
+
+  /**
+   * Gửi email thông báo 1 lần duy nhất khi đúng phiên bản (Màu / Size) có hàng trở lại
+   */
+  async sendBackInStockEmail({
+    toEmail,
+    customerName,
+    productName,
+    productSlug,
+    productImage,
+    variantLabel,
+    colorName,
+    sizeName,
+    price,
+    originalPrice,
+    stock
+  }) {
+    if (!toEmail || !String(toEmail).trim()) {
+      return { sent: false, error: 'Thiếu địa chỉ email người nhận.' };
+    }
+
+    let transporter;
+    try {
+      transporter = this.getTransporter();
+    } catch (cfgErr) {
+      return { sent: false, error: this.formatSmtpError(cfgErr) };
+    }
+
+    const sender = this.getSenderEmail();
+    const baseUrl = this.getBaseUrl();
+    const cleanSlug = String(productSlug || '').trim();
+    const qs = new URLSearchParams();
+    if (colorName && colorName !== 'Tiêu chuẩn') qs.set('color', String(colorName).trim());
+    if (sizeName) qs.set('size', String(sizeName).trim());
+    const queryStr = qs.toString();
+    const productUrl = `${baseUrl}/product/${encodeURIComponent(cleanSlug)}${queryStr ? `?${queryStr}` : ''}`;
+
+    let absImage = String(productImage || '').trim();
+    if (absImage.startsWith('/')) {
+      absImage = `${baseUrl}${absImage}`;
+    } else if (absImage && !/^https?:\/\//i.test(absImage)) {
+      absImage = '';
+    }
+
+    const safeName = escapeEmailHtml(customerName || 'Quý khách');
+    const safeProduct = escapeEmailHtml(productName || 'Sản phẩm ATELIER');
+    const safeVariant = escapeEmailHtml(variantLabel || 'Phiên bản tiêu chuẩn');
+    const safeUrl = escapeEmailHtml(productUrl);
+    const safeImg = absImage ? escapeEmailHtml(absImage) : '';
+
+    const numPrice = Math.max(0, Number(price) || 0);
+    const numOrig = Math.max(0, Number(originalPrice) || 0);
+    const numStock = Math.max(1, Math.round(Number(stock) || 1));
+    const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + 'đ';
+    const priceHtml =
+      numPrice > 0
+        ? `<span style="font-size: 18px; font-weight: 800; color: #DC2626;">${fmtVnd(numPrice)}</span>` +
+          (numOrig > numPrice
+            ? ` <span style="font-size: 13px; color: #94A3B8; text-decoration: line-through; margin-left: 6px;">${fmtVnd(numOrig)}</span>`
+            : '')
+        : '';
+
+    const imageBlock = safeImg
+      ? `<td style="width: 96px; vertical-align: top; padding-right: 16px;">
+           <img src="${safeImg}" alt="${safeProduct}" style="width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid #E2E8F0; display: block;">
+         </td>`
+      : '';
+
+    const htmlContent = `
+      <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);">
+        <div style="background-color: #0F172A; padding: 26px 24px; text-align: center; border-bottom: 3px solid #D97706;">
+          <h1 style="margin: 0; color: #FFFFFF; font-size: 22px; letter-spacing: 3px; font-weight: 800;">ATELIER</h1>
+          <p style="margin: 6px 0 0; color: #FCD34D; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Phiên Bản Bạn Chờ Đã Có Hàng Trở Lại</p>
+        </div>
+
+        <div style="padding: 28px; color: #1E293B; line-height: 1.65;">
+          <p style="margin-top: 0;">Xin chào <strong>${safeName}</strong>,</p>
+          <p>Tin vui dành cho bạn! Phiên bản sản phẩm bạn đăng ký theo dõi tại <strong>Atelier Accessories</strong> vừa được nhập kho trở lại:</p>
+
+          <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; margin: 20px 0;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                ${imageBlock}
+                <td style="vertical-align: top;">
+                  <div style="font-size: 16px; font-weight: 800; color: #0F172A; margin-bottom: 6px;">${safeProduct}</div>
+                  <div style="display: inline-block; background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;">
+                    Phiên bản: ${safeVariant}
+                  </div>
+                  ${priceHtml ? `<div style="margin-top: 4px;">${priceHtml}</div>` : ''}
+                  <div style="margin-top: 6px; font-size: 12px; font-weight: 700; color: #047857;">
+                    &#9679; Đang có sẵn ${numStock} sản phẩm tại kho
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="text-align: center; margin: 26px 0 22px;">
+            <a href="${safeUrl}" style="display: inline-block; background-color: #0F172A; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 14px; padding: 13px 28px; border-radius: 8px; letter-spacing: 0.3px;">
+              Xem &amp; Đặt Mua Ngay &rarr;
+            </a>
+          </div>
+
+          <div style="background-color: #FFFBEB; border-left: 4px solid #D97706; padding: 11px 14px; border-radius: 4px; font-size: 12.5px; color: #78350F;">
+            <strong>Lưu ý:</strong> Số lượng mỗi phiên bản có giới hạn. Đây là thông báo gửi tự động <strong>1 lần duy nhất</strong> cho đăng ký của bạn tại Atelier Accessories.
+          </div>
+        </div>
+
+        <div style="background-color: #F8FAFC; padding: 16px 24px; text-align: center; border-top: 1px solid #E2E8F0; font-size: 12px; color: #94A3B8;">
+          <p style="margin: 0;">Atelier Accessories &bull; Hệ thống thông báo tồn kho tự động theo phiên bản</p>
+        </div>
+      </div>
+    `;
+
+    try {
+      const info = await transporter.sendMail({
+        from: `"Atelier Accessories" <${sender}>`,
+        to: String(toEmail).trim(),
+        subject: `[Atelier] "${productName}" (${variantLabel || 'Mặc định'}) đã có hàng trở lại!`,
+        html: htmlContent
+      });
+      console.log(`[EmailService] Đã gửi thông báo có hàng lại (${variantLabel}) tới ${toEmail} (MessageId: ${info.messageId})`);
+      return { sent: true, messageId: info.messageId };
+    } catch (err) {
+      const friendly = this.formatSmtpError(err);
+      console.error('[EmailService] Lỗi gửi email thông báo có hàng:', friendly);
+      return { sent: false, error: friendly };
+    }
+  }
 }
 
 module.exports = new EmailService();

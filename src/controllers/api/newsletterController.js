@@ -4,99 +4,85 @@ const emailService = require('../../services/emailService');
 // @desc    Subscribe to Newsletter / VIP Club
 // @route   POST /api/newsletter/subscribe
 const subscribe = async (req, res) => {
-  try {
-    const { email, source } = req.body;
-
-    if (!email || !String(email).trim()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Vui lòng cung cấp địa chỉ email!'
-      });
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const cleanEmail = String(email).trim().toLowerCase();
-
-    if (!emailRegex.test(cleanEmail)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Địa chỉ email không đúng định dạng. Vui lòng kiểm tra lại!'
-      });
-    }
-
-    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-    const result = dbStore.createSubscriber({
-      email: cleanEmail,
-      source: source || 'Tạp chí Blog',
-      ip: clientIp
+  const { email, source } = req.body || {};
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!cleanEmail) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng cung cấp địa chỉ email!'
     });
+  }
 
-    const voucherCode = result.subscriber.voucherCode || 'ATELIER100';
-    const voucherValue = Number(result.subscriber.voucherValue) || 100000;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (cleanEmail.length > 254 || !emailRegex.test(cleanEmail)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Địa chỉ email không đúng định dạng. Vui lòng kiểm tra lại!'
+    });
+  }
 
-    // Send real email via Gmail SMTP
-    let emailSent = false;
-    let emailError = null;
-    try {
-      const mailRes = await emailService.sendNewsletterWelcomeEmail(
-        cleanEmail,
-        voucherCode,
-        voucherValue
-      );
-      emailSent = Boolean(mailRes && mailRes.success);
-      if (emailSent) {
-        dbStore.updateSubscriber(result.subscriber.id, { lastEmailSentAt: new Date() });
-      } else {
-        emailError = (mailRes && mailRes.error) || 'Lỗi SMTP';
-      }
-    } catch (e) {
-      emailError = emailService.formatSmtpError(e);
-      console.warn('[Newsletter] Email send warning:', emailError);
-    }
+  let result;
+  try {
+    result = await dbStore.createSubscriber({ email: cleanEmail, source, ip: req.ip || '' });
+  } catch (error) {
+    console.error('[Newsletter] Subscription persistence failed:', error.code || error.name);
+    return res.status(503).json({
+      success: false,
+      message: 'Chưa lưu được đăng ký nhận bản tin. Vui lòng thử lại sau.'
+    });
+  }
 
-    if (!result.isNew) {
+  const { subscriber, isNew } = result;
+  const voucherCode = subscriber.voucherCode || 'ATELIER100';
+  const voucherValue = Number(subscriber.voucherValue) || 100000;
+  if (!isNew) {
+    if (subscriber.status === 'unsubscribed') {
       return res.status(200).json({
         success: true,
         isNew: false,
-        emailSent,
-        emailError: emailSent ? undefined : emailError,
-        message: emailSent
-          ? `Email này đã là thành viên VIP của Atelier! Hệ thống vừa gửi lại mã ưu đãi ${voucherCode} vào hộp thư của bạn.`
-          : `Email này đã là thành viên VIP của Atelier! Mã ưu đãi của bạn là ${voucherCode} (chưa thể gửi email tự động lúc này).`,
-        voucherCode,
-        voucherValue,
-        data: result.subscriber
+        emailSent: false,
+        message: 'Email này đang tạm dừng nhận bản tin. Vui lòng liên hệ Atelier nếu bạn muốn bật lại.'
       });
     }
-
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
-      isNew: true,
-      emailSent,
-      emailError: emailSent ? undefined : emailError,
-      message: emailSent
-        ? `Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi 100.000đ: ${voucherCode} đã được gửi đến hộp thư email của bạn.`
-        : `Chúc mừng bạn đã gia nhập VIP Club của Atelier! Mã ưu đãi của bạn là ${voucherCode} — bạn có thể dùng ngay khi đặt hàng (chưa gửi được email tự động).`,
+      isNew: false,
+      emailSent: false,
+      message: 'Email này đã đăng ký nhận bản tin VIP Atelier.',
       voucherCode,
-      voucherValue,
-      data: result.subscriber
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Lỗi khi xử lý đăng ký nhận bản tin',
-      error: error.message
+      voucherValue
     });
   }
+
+  let emailSent = false;
+  try {
+    const mailResult = await emailService.sendNewsletterWelcomeEmail(cleanEmail, voucherCode, voucherValue);
+    emailSent = Boolean(mailResult && mailResult.success);
+    if (emailSent) {
+      dbStore.updateSubscriber(subscriber.id, { lastEmailSentAt: new Date() });
+    }
+  } catch (error) {
+    console.warn('[Newsletter] Welcome email warning:', emailService.formatSmtpError(error));
+  }
+
+  return res.status(201).json({
+    success: true,
+    isNew: true,
+    emailSent,
+    message: emailSent
+      ? `Đăng ký bản tin VIP thành công! Mã ưu đãi ${voucherCode} đã được gửi đến email của bạn.`
+      : `Đăng ký bản tin VIP thành công. Email chào mừng chưa gửi được. Mã ưu đãi của bạn là ${voucherCode}.`,
+    voucherCode,
+    voucherValue
+  });
 };
 
 // @desc    Get all Subscribers (Admin)
 // @route   GET /api/newsletter/subscribers
-const getSubscribers = (req, res) => {
+const getSubscribers = async (req, res) => {
   try {
     const { source, search } = req.query;
-    const subscribers = dbStore.getAllSubscribers({ source, search });
-    const stats = dbStore.getSubscriberStats();
+    const { subscribers, stats } = await dbStore.getSubscriberList({ source, search });
 
     return res.status(200).json({
       success: true,
@@ -118,7 +104,7 @@ const getSubscribers = (req, res) => {
 const resendVoucher = async (req, res) => {
   try {
     const { id } = req.params;
-    const sub = dbStore.getSubscriberById(id);
+    const sub = await dbStore.findNewsletterSubscriberById(id);
 
     if (!sub) {
       return res.status(404).json({
@@ -158,10 +144,10 @@ const resendVoucher = async (req, res) => {
 
 // @desc    Toggle Subscriber Status (Active / Unsubscribed) (Admin Action)
 // @route   PATCH /api/newsletter/subscribers/:id/toggle-status
-const toggleStatus = (req, res) => {
+const toggleStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const sub = dbStore.toggleSubscriberStatus(id);
+    const sub = await dbStore.toggleSubscriberStatus(id);
 
     if (!sub) {
       return res.status(404).json({
@@ -192,7 +178,7 @@ const sendDirectEmail = async (req, res) => {
     const { id } = req.params;
     const { subject, content } = req.body;
 
-    const sub = dbStore.getSubscriberById(id);
+    const sub = await dbStore.findNewsletterSubscriberById(id);
     if (!sub) {
       return res.status(404).json({
         success: false,
@@ -236,10 +222,10 @@ const sendDirectEmail = async (req, res) => {
 
 // @desc    Delete Subscriber (Admin)
 // @route   DELETE /api/newsletter/subscribers/:id
-const deleteSubscriber = (req, res) => {
+const deleteSubscriber = async (req, res) => {
   try {
     const { id } = req.params;
-    const removed = dbStore.deleteSubscriber(id);
+    const removed = await dbStore.deleteSubscriber(id);
 
     if (!removed) {
       return res.status(404).json({
@@ -264,9 +250,9 @@ const deleteSubscriber = (req, res) => {
 
 // @desc    Export Subscribers to CSV (Admin)
 // @route   GET /api/newsletter/export
-const exportSubscribers = (req, res) => {
+const exportSubscribers = async (req, res) => {
   try {
-    const subscribers = dbStore.getAllSubscribers();
+    const { subscribers } = await dbStore.getSubscriberList();
     let csv = '\uFEFFSTT,Email,Nguon Dang Ky,Ma Voucher,Ngay Dang Ky,Trang Thai\n';
 
     subscribers.forEach((s, idx) => {

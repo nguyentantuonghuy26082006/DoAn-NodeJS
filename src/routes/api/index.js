@@ -29,6 +29,7 @@ const supportChatCtrl = require("../../controllers/api/supportChatController");
 const returnCtrl = require("../../controllers/api/returnRequestController");
 const inventoryCtrl = require("../../controllers/api/inventoryController");
 const wishlistCtrl = require("../../controllers/api/wishlistController");
+const stockAlertCtrl = require("../../controllers/api/stockAlertController");
 
 // 1. AUTH ROUTES (8 endpoints)
 router.post("/auth/register", validateRegister, authCtrl.register);
@@ -616,6 +617,13 @@ router.get("/inventory/products/:id/skus", protect, authorize("admin", "products
 router.get("/inventory/export", protect, authorize("admin", "products"), inventoryCtrl.exportInventoryCsv);
 router.post("/inventory/adjust", protect, authorize("admin", "manager"), inventoryCtrl.adjustInventory);
 router.post("/inventory/scan-expired", protect, authorize("admin", "manager"), inventoryCtrl.scanExpiredOrders);
+
+// 11f. BACK-IN-STOCK VARIANT NOTIFICATION ROUTES
+router.post("/stock-alerts", optionalAuth, stockAlertCtrl.subscribeStockAlert);
+router.get("/stock-alerts/check", optionalAuth, stockAlertCtrl.checkProductStockAlerts);
+router.get("/stock-alerts/my", protect, stockAlertCtrl.getMyStockAlerts);
+router.get("/stock-alerts/admin", protect, authorize("admin", "products"), stockAlertCtrl.listAdminStockAlerts);
+router.delete("/stock-alerts/:id", optionalAuth, stockAlertCtrl.cancelStockAlert);
 
 // 12. SYSTEM STATUS & LIVE DATABASE VERIFICATION
 router.get("/system/status", (req, res) => {

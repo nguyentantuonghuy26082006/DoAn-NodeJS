@@ -568,6 +568,7 @@ const renderUsers = (req, res) => {
     users: customers,
     customers,
     trashUsers: trashCustomers,
+    getCustomerLoginProvider: dbStore.getCustomerLoginProvider,
     stats,
     abuseSummary,
     checkoutRestrictions: restrictions,
@@ -579,8 +580,8 @@ const renderUsers = (req, res) => {
 // @desc    Admin Reviews Management
 // @route   GET /admin/reviews
 const renderReviews = (req, res) => {
-  const { search, rating, productId, visibility } = req.query;
-  const { reviews, stats } = dbStore.getAllReviews({ search, rating, productId, visibility });
+  const { search, rating, productId, visibility, verified } = req.query;
+  const { reviews, stats } = dbStore.getAllReviews({ search, rating, productId, visibility, verified });
   const trashReviews = dbStore.getTrashReviews();
   const allProducts = (dbStore.data.products || []).filter(p => !p.isDeleted);
 
@@ -628,6 +629,7 @@ const renderBlogs = (req, res) => {
 // @desc    Admin Contact & Customer Inquiries Management
 // @route   GET /admin/contacts
 const renderContacts = async (req, res) => {
+  res.set('Cache-Control', 'no-store, private');
   await chatConfigStore.ensureLoaded();
   const { status, search, tab } = req.query;
   let contacts = dbStore.getAllContacts(false);
@@ -649,8 +651,15 @@ const renderContacts = async (req, res) => {
 
   const trashContacts = dbStore.getTrashContacts();
   const stats = dbStore.getContactStats();
-  const subscribers = dbStore.getAllSubscribers();
-  const subscriberStats = dbStore.getSubscriberStats();
+  let subscribers = [];
+  let subscriberStats = null;
+  try {
+    const list = await dbStore.getSubscriberList();
+    subscribers = list.subscribers;
+    subscriberStats = list.stats;
+  } catch (error) {
+    console.error('[Newsletter] Admin list read failed:', error.code || error.name);
+  }
   const chatbotConfig = chatConfigStore.getConfig();
   const chatbotStats = chatConfigStore.getStats();
   const chatbotLogs = chatConfigStore.getRecentLogs(50);

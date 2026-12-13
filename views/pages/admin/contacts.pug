@@ -343,18 +343,23 @@ block content
         .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin-bottom: 26px;")
           .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #D97706;")
             .kpi-label(style="font-size: 0.8125rem; color: #D97706; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Tổng Email VIP
-            .kpi-value#subStatTotal(style="font-size: 1.625rem; font-weight: 800; color: #0F172A;")= subscriberStats ? subscriberStats.total : (subscribers ? subscribers.length : 0)
+            .kpi-value#subStatTotal(style="font-size: 1.625rem; font-weight: 800; color: #0F172A;")= subscriberStats ? subscriberStats.total : '—'
             .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Khách đã để lại email nhận ưu đãi
 
           .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #3B82F6;")
-            .kpi-label(style="font-size: 0.8125rem; color: #2563EB; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Tạp Chí Blog
-            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #1D4ED8;")= subscriberStats ? subscriberStats.blogCount : 0
+            .kpi-label(style="font-size: 0.8125rem; color: #2563EB; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Tạp Chí
+            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #1D4ED8;")= subscriberStats ? subscriberStats.blogCount : '—'
             .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ trang cẩm nang &amp; bài viết
 
           .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #10B981;")
-            .kpi-label(style="font-size: 0.8125rem; color: #059669; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Trang Chủ &amp; Footer
-            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #065F46;")= subscriberStats ? (subscriberStats.homeCount + subscriberStats.footerCount) : 0
-            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ Banner VIP &amp; Chân trang
+            .kpi-label(style="font-size: 0.8125rem; color: #059669; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Trang Chủ
+            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #065F46;")= subscriberStats ? subscriberStats.homeCount : '—'
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ form VIP trên trang chủ
+
+          .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #0E7490;")
+            .kpi-label(style="font-size: 0.8125rem; color: #0E7490; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Từ Chân Trang
+            .kpi-value(style="font-size: 1.625rem; font-weight: 800; color: #155E75;")= subscriberStats ? subscriberStats.footerCount : '—'
+            .kpi-sub(style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;") Thu thập từ form ở cuối website
 
           .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 4px solid #8B5CF6;")
             .kpi-label(style="font-size: 0.8125rem; color: #7C3AED; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;") Voucher Kích Cầu
@@ -372,7 +377,10 @@ block content
               style="padding-left: 40px; border-radius: 8px; width: 100%; height: 40px; border: 1.5px solid #CBD5E1; font-size: 0.875rem;"
             )
 
-          div(style="display: flex; gap: 10px; align-items: center;")
+          div(style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;")
+            a.btn.btn-sm.btn-secondary(href="/admin/contacts?tab=subscribers", style="display: inline-flex; align-items: center; gap: 7px;")
+              i(data-lucide="refresh-cw", style="width: 15px; height: 15px;")
+              | Làm mới
             button.btn.btn-sm(
               type="button",
               onclick="copyAllSubscriberEmails()",
@@ -420,7 +428,7 @@ block content
                             strong(style="color: #0F172A; font-size: 0.9rem;")= sub.email
                             button(
                               type="button",
-                              onclick=`navigator.clipboard.writeText("${sub.email}"); showToast("Đã sao chép email: ${sub.email}", "success");`,
+                              onclick=`navigator.clipboard.writeText(${JSON.stringify(sub.email)}); showToast(${JSON.stringify('Đã sao chép email: ' + sub.email)}, "success");`,
                               title="Sao chép email này",
                               style="border: none; background: transparent; color: #94A3B8; cursor: pointer; margin-left: 6px; padding: 2px;"
                             )
@@ -439,7 +447,7 @@ block content
                       td(style="padding: 16px 20px; text-align: center;")
                         span.badge(
                           id=`sub-status-${sub.id}`,
-                          onclick=`toggleSubscriberStatusRow("${sub.id}")`,
+                          onclick=`toggleSubscriberStatusRow(${JSON.stringify(sub.id)})`,
                           title="Bấm để đổi trạng thái Đang theo dõi / Tạm dừng",
                           style=(sub.status === 'active' ? "display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; cursor: pointer;" : "display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; cursor: pointer;")
                         )
@@ -450,7 +458,7 @@ block content
                         .sub-actions-wrap(style="display: flex; gap: 6px; justify-content: center; align-items: center;")
                           button.btn.btn-sm(
                             type="button",
-                            onclick=`resendVoucherRow("${sub.id}", "${sub.email}")`,
+                            onclick=`resendVoucherRow(${JSON.stringify(sub.id)}, ${JSON.stringify(sub.email)})`,
                             title="Gửi lại Email Voucher 100K cho khách",
                             style="background: #FFFBEB; color: #D97706; border: 1.5px solid #FDE68A; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
                           )
@@ -458,7 +466,7 @@ block content
                           
                           button.btn.btn-sm(
                             type="button",
-                            onclick=`openSubscriberEmailModal("${sub.id}", "${sub.email}")`,
+                            onclick=`openSubscriberEmailModal(${JSON.stringify(sub.id)}, ${JSON.stringify(sub.email)})`,
                             title="Soạn gửi email riêng cho khách hàng này",
                             style="background: #EFF6FF; color: #2563EB; border: 1.5px solid #BFDBFE; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
                           )
@@ -466,7 +474,7 @@ block content
 
                           button.btn.btn-sm(
                             type="button",
-                            onclick=`deleteSubscriberRow("${sub.id}", "${sub.email}")`,
+                            onclick=`deleteSubscriberRow(${JSON.stringify(sub.id)}, ${JSON.stringify(sub.email)})`,
                             title="Xóa email này khỏi danh sách",
                             style="background: #FEF2F2; color: #DC2626; border: 1.5px solid #FECACA; padding: 6px 9px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
                           )
@@ -475,8 +483,8 @@ block content
                   tr#emptySubscriberRow
                     td(colspan="7", style="padding: 60px 20px; text-align: center; color: #94A3B8;")
                       i(data-lucide="mail-open", style="width: 48px; height: 48px; margin: 0 auto 12px; color: #CBD5E1;")
-                      h4(style="font-weight: 700; color: #475569; margin-bottom: 6px;") Chưa có email nào đăng ký nhận bản tin
-                      p(style="font-size: 0.875rem; margin: 0;") Khi khách hàng nhập email tại Tạp chí, Trang chủ hoặc Footer, danh sách sẽ hiển thị tại đây.
+                      h4(style="font-weight: 700; color: #475569; margin-bottom: 6px;")= subscriberStats ? 'Chưa có email nào đăng ký nhận bản tin' : 'Chưa tải được danh sách email'
+                      p(style="font-size: 0.875rem; margin: 0;")= subscriberStats ? 'Đăng ký từ Trang chủ, Tạp chí và Chân trang sẽ hiển thị tại đây.' : 'Bấm Làm mới để thử tải lại.'
 
       //- ========================================================
       //- SUB-SECTION: AI CHATBOT MANAGEMENT
@@ -1145,6 +1153,10 @@ block content
     }
 
     function switchMainTab(tab) {
+      if (tab === "subscribers") {
+        window.location.assign("/admin/contacts?tab=subscribers");
+        return;
+      }
       const contactsContainer = document.getElementById("contactsMainContainer");
       const subscribersContainer = document.getElementById("subscribersMainContainer");
       const chatbotContainer = document.getElementById("chatbotMainContainer");
@@ -1160,14 +1172,14 @@ block content
       };
 
       if (contactsContainer) contactsContainer.style.display = tab === "contacts" || !tab ? "block" : "none";
-      if (subscribersContainer) subscribersContainer.style.display = tab === "subscribers" ? "block" : "none";
+      if (subscribersContainer) subscribersContainer.style.display = "none";
       if (chatbotContainer) chatbotContainer.style.display = tab === "chatbot" ? "block" : "none";
 
-      setBtnActive(btnContacts, tab !== "subscribers" && tab !== "chatbot");
-      setBtnActive(btnSubscribers, tab === "subscribers");
+      setBtnActive(btnContacts, tab !== "chatbot");
+      setBtnActive(btnSubscribers, false);
       setBtnActive(btnChatbot, tab === "chatbot");
 
-      const safeTab = tab === "subscribers" || tab === "chatbot" ? tab : "contacts";
+      const safeTab = tab === "chatbot" ? "chatbot" : "contacts";
       window.history.replaceState({}, "", `/admin/contacts?tab=${safeTab}`);
       if (window.lucide) lucide.createIcons();
     }

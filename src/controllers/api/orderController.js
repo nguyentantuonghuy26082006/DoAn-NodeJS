@@ -8,6 +8,7 @@ const { classifyOrder } = require('../../utils/orderWorkflow');
 const storePolicy = require('../../utils/storePolicy');
 const { resolveAndVerifyTrackedOrder } = require('../../utils/orderTrackingHelper');
 const sizeCatalog = require('../../utils/sizeCatalog');
+const stockAlertStore = require('../../services/stockAlertStore');
 
 const TRACK_RATE_WINDOW_MS = 5 * 60 * 1000;
 const TRACK_RATE_MAX_ATTEMPTS = 15;
@@ -261,14 +262,14 @@ const createOrder = async (req, res) => {
             };
           }
 
-          const verifiedQty = Math.max(1, parseInt(item.quantity, 10) || 1);
+          const quantity = item.quantity;
           const stockKey = sizeCatalog.buildCartLineKey(
             product.id,
             resolvedSku.resolvedVariantId,
             resolvedSku.resolvedColor,
             resolvedSku.resolvedSize
           );
-          const nextCumQty = (requestedQtyByKey.get(stockKey) || 0) + verifiedQty;
+          const nextCumQty = (requestedQtyByKey.get(stockKey) || 0) + quantity;
           const variantSummary = sizeCatalog.formatVariantSummary({
             color: resolvedSku.resolvedColor,
             size: resolvedSku.resolvedSize
@@ -290,7 +291,7 @@ const createOrder = async (req, res) => {
             productId: product.id,
             productName: product.name,
             price: verifiedPrice,
-            quantity: verifiedQty,
+            quantity,
             color: resolvedSku.resolvedColor || 'Tiêu chuẩn',
             size: resolvedSku.resolvedSize || '',
             variantId: resolvedSku.resolvedVariantId || '',
@@ -548,7 +549,7 @@ const confirmOrder = (req, res) => {
 
 // @desc    Cancel an order (Business Logic API)
 // @route   PATCH /api/orders/:id/cancel
-const cancelOrder = (req, res) => {
+const cancelOrder = async (req, res) => {
   try {
     const { id } = req.params;
     const isStaff = ['admin', 'manager', 'support'].includes(req.user.role);
@@ -587,6 +588,8 @@ const cancelOrder = (req, res) => {
       return res.status(result.statusCode || 400).json(result);
     }
 
+    await stockAlertStore.flushPendingNotifications(8000).catch(() => ({ sentCount: 0, failedCount: 0 }));
+
     return res.status(200).json({
       success: true,
       alreadyCancelled: Boolean(result.alreadyCancelled),
@@ -600,7 +603,7 @@ const cancelOrder = (req, res) => {
 
 // @desc    Update order status (Admin only)
 // @route   PATCH /api/orders/:id/status
-const updateOrderStatus = (req, res) => {
+const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const status = req.body?.status || req.body?.orderStatus;
@@ -646,6 +649,10 @@ const updateOrderStatus = (req, res) => {
         ...(updated?.blockedLocked ? { code: 'ORDER_STATUS_LOCKED' } : {}),
         message: updated?.message || 'Không thể cập nhật trạng thái đơn hàng này.'
       });
+    }
+
+    if (status === 'cancelled') {
+      await stockAlertStore.flushPendingNotifications(8000).catch(() => ({ sentCount: 0, failedCount: 0 }));
     }
 
     return res.status(200).json({
@@ -889,7 +896,7 @@ const getTrashOrders = (req, res) => {
 
 // @desc    Bulk update orders status (Admin only)
 // @route   POST /api/orders/bulk-status
-const bulkUpdateStatus = (req, res) => {
+const bulkUpdateStatus = async (req, res) => {
   try {
     const { ids, status } = req.body || {};
     const validStatuses = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
@@ -932,6 +939,10 @@ const bulkUpdateStatus = (req, res) => {
     const summaryMsg = (updated.length === 0 && skipped.length > 0)
       ? `Không có đơn hàng nào được cập nhật (bỏ qua ${skipped.length} đơn đã khóa trạng thái hoặc chưa đủ điều kiện).`
       : (`Đã cập nhật trạng thái ${updated.length} đơn hàng sang "${status}" thành công!` + (skipped.length ? ` (Bỏ qua ${skipped.length} đơn chưa đủ điều kiện)` : ''));
+
+    if (status === 'cancelled' && updated.length > 0) {
+      await stockAlertStore.flushPendingNotifications(8000).catch(() => ({ sentCount: 0, failedCount: 0 }));
+    }
 
     return res.status(200).json({
       success: true,

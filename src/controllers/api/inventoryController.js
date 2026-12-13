@@ -1,5 +1,6 @@
 const dbStore = require('../../services/dbStore');
 const inventoryLogStore = require('../../services/inventoryLogStore');
+const stockAlertStore = require('../../services/stockAlertStore');
 const sizeCatalog = require('../../utils/sizeCatalog');
 
 function setNoStore(res) {
@@ -210,10 +211,17 @@ const adjustInventory = async (req, res) => {
     }
 
     await inventoryLogStore.flushPendingWrites();
+    const notifyRes = await stockAlertStore
+      .flushPendingNotifications(8000)
+      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
 
     return res.status(200).json({
       success: true,
-      message: `Đã cập nhật tồn kho "${result.logEntry ? result.logEntry.variantLabel : ''}" (${result.logEntry ? `${result.logEntry.quantityBefore} → ${result.logEntry.quantityAfter}` : ''}).`,
+      message:
+        `Đã cập nhật tồn kho "${result.logEntry ? result.logEntry.variantLabel : ''}" (${result.logEntry ? `${result.logEntry.quantityBefore} → ${result.logEntry.quantityAfter}` : ''}).` +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : ''),
+      restockNotificationsSent: sentCount,
       data: {
         product: result.product,
         log: result.logEntry,
@@ -236,13 +244,19 @@ const scanExpiredOrders = async (req, res) => {
   try {
     const expiredCount = dbStore.expireStaleUnpaidOrders({ force: true });
     await inventoryLogStore.flushPendingWrites();
+    const notifyRes = await stockAlertStore
+      .flushPendingNotifications(8000)
+      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
     return res.status(200).json({
       success: true,
       expiredCount,
+      restockNotificationsSent: sentCount,
       message:
-        expiredCount > 0
+        (expiredCount > 0
           ? `Đã quét và tự động hoàn kho cho ${expiredCount} đơn hàng hết hạn thanh toán.`
-          : 'Hiện không có đơn hàng quá hạn thanh toán nào cần hoàn kho.'
+          : 'Hiện không có đơn hàng quá hạn thanh toán nào cần hoàn kho.') +
+        (sentCount > 0 ? ` (Đã gửi email thông báo có hàng lại cho ${sentCount} khách đăng ký!)` : '')
     });
   } catch (err) {
     return res.status(500).json({

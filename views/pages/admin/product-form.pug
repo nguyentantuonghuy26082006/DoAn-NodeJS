@@ -544,33 +544,39 @@ block content
               h2(style="font-size: 0.95rem; font-weight: 800; color: var(--text-main); margin: 0;") Phân Loại &amp; Huy Hiệu
 
             .form-group(style="margin-bottom: 16px;")
+              -
+                const selectedCategory = product && categories.findLast(cat =>
+                  product.category === cat.id ||
+                  product.category === cat.slug ||
+                  product.categorySlug === cat.slug
+                )
               label(for="category", style="display: block; font-size: 0.8125rem; font-weight: 700; color: #1E293B; margin-bottom: 6px;")
                 | Danh mục phụ kiện * 
                 span(style="color: #EF4444;") (Bắt buộc)
               select#category.form-control(
                 name="category",
                 required,
-                onchange="updateCategoryHiddenNotice()",
-                style="width: 100%; height: 42px; font-size: 0.84rem; font-weight: 600; padding: 0 12px; border: 1.5px solid #CBD5E1; border-radius: 6px; cursor: pointer;"
+                class=({'is-hidden-selection': Boolean(selectedCategory && selectedCategory.isHidden)}),
+                onchange="updateCategoryAppearance()"
               )
-                option(value="") -- Chọn danh mục --
+                button(type="button")
+                  selectedcontent
+                option(value="") Chọn danh mục
                 each cat in categories
                   option(
                     value=cat.id,
                     data-hidden=(cat.isHidden ? 'true' : 'false'),
-                    selected=(product && (product.category === cat.id || product.category === cat.slug || product.categorySlug === cat.slug))
-                  )= cat.isHidden ? `${cat.name} (Đang tạm ẩn)` : cat.name
-              #hiddenCategoryNotice(
-                role="status",
-                style="display: none; margin-top: 8px; padding: 9px 11px; border-radius: 6px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.74rem; line-height: 1.45; align-items: flex-start; gap: 7px;"
-              )
-                i(data-lucide="eye-off", style="width: 14px; height: 14px; color: #D97706; flex-shrink: 0; margin-top: 1px;")
-                div
-                  strong Danh mục đang tạm ẩn: 
-                  | Sản phẩm vẫn được lưu bình thường nhưng sẽ 
-                  strong chưa hiển thị với khách hàng
-                  |  cho đến khi bạn mở bán lại danh mục này tại 
-                  a(href="/admin/categories", style="color: #B45309; text-decoration: underline; font-weight: 700;") Quản lý danh mục
+                    selected=(cat === selectedCategory)
+                  )
+                    span.category-option-name= cat.name
+                    if cat.isHidden
+                      = ' '
+                      span.category-option-badge Tạm ẩn
+              #hiddenCategoryNotice(role="status")
+                i(data-lucide="eye-off", aria-hidden="true")
+                p
+                  | Khách hàng sẽ thấy sản phẩm đang mở bán khi bạn hiện lại danh mục ở 
+                  a(href="/admin/categories") Quản lý danh mục
                   | .
 
             .badges-checkbox-col(style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;")
@@ -655,8 +661,165 @@ block content
         button.btn.btn-secondary(type="button", onclick="closeVariantImagePicker()", style="padding: 8px 18px; font-size: 0.8125rem; font-weight: 600; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; color: #475569; cursor: pointer;")
           | Đóng lại
 
-  //- Responsive adjustments
   style.
+    #product-form #category {
+      width: 100%;
+      min-width: 0;
+      height: 44px;
+      padding: 0 13px;
+      border: 1px solid #CBD5E1;
+      border-radius: 9px;
+      background-color: #FFFFFF;
+      color: #1E293B;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #product-form #category:focus-visible {
+      border-color: #64748B;
+      outline: 2px solid #64748B;
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+
+    #hiddenCategoryNotice {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 10px 0 0;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: #F8FAFC;
+      color: #475569;
+      font-size: 0.75rem;
+      line-height: 1.5;
+    }
+
+    #hiddenCategoryNotice :is(i, svg) {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 15px;
+      margin-top: 2px;
+    }
+
+    #hiddenCategoryNotice p {
+      margin: 0;
+    }
+
+    #hiddenCategoryNotice a {
+      color: #334155;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    #category.is-hidden-selection + #hiddenCategoryNotice {
+      display: flex;
+    }
+
+    @supports (appearance: base-select) and selector(::picker(select)) {
+      #category,
+      #category::picker(select) {
+        appearance: base-select;
+      }
+
+      #category::picker(select) {
+        min-width: 0;
+        width: anchor-size(width);
+        max-width: calc(100vw - 24px);
+        max-height: 16rem;
+        margin-block: 5px;
+        padding: 5px;
+        border: 1px solid #E2E8F0;
+        border-radius: 11px;
+        background: #FFFFFF;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+        overflow: auto;
+      }
+
+      #category {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      #category::picker-icon {
+        content: "";
+        box-sizing: border-box;
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-inline-start: auto;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        color: #64748B;
+        transform: translateY(-2px) rotate(45deg);
+      }
+
+      #category:open::picker-icon {
+        transform: translateY(2px) rotate(225deg);
+      }
+
+      #category selectedcontent,
+      #category option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      #category option {
+        min-height: 40px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        color: #1E293B;
+        font-size: 0.8125rem;
+        cursor: pointer;
+      }
+
+      #category option[value=""] {
+        color: #64748B;
+      }
+
+      #category option:checked {
+        background: #F1F5F9;
+      }
+
+      #category option:is(:hover, :focus-visible) {
+        background: #E9EFF6;
+      }
+
+      #category option::checkmark {
+        color: #334155;
+      }
+
+      #category .category-option-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      #category selectedcontent .category-option-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #category .category-option-badge {
+        flex: none;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #FEF3C7;
+        color: #78350F;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+    }
+
     @media (max-width: 1080px) {
       #product-form {
         grid-template-columns: 1fr !important;
@@ -2308,10 +2471,10 @@ block content
 
         const data = await res.json();
         if (data.success) {
-          showToast(isEdit ? 'Cập nhật sản phẩm thành công!' : 'Tạo sản phẩm mới thành công!', 'success');
+          showToast(data.message || (isEdit ? 'Cập nhật sản phẩm thành công!' : 'Tạo sản phẩm mới thành công!'), 'success');
           setTimeout(() => {
             window.location.href = '/admin/products';
-          }, 600);
+          }, Number(data.restockNotificationsSent) > 0 ? 1400 : 600);
         } else {
           showToast(data.message || 'Lỗi khi lưu sản phẩm', 'error');
           saveBtnTexts.forEach(t => t.textContent = isEdit ? 'Lưu Thay Đổi' : 'Tạo Sản Phẩm');
@@ -2324,18 +2487,15 @@ block content
       }
     }
 
-    function updateCategoryHiddenNotice() {
-      const sel = document.getElementById('category');
-      const notice = document.getElementById('hiddenCategoryNotice');
-      if (!sel || !notice) return;
-      const opt = sel.options[sel.selectedIndex];
-      const isHiddenCat = opt && opt.getAttribute('data-hidden') === 'true';
-      notice.style.display = isHiddenCat ? 'flex' : 'none';
+    function updateCategoryAppearance() {
+      const category = document.getElementById('category');
+      const isHidden = category.selectedOptions[0]?.dataset.hidden === 'true';
+      category.classList.toggle('is-hidden-selection', isHidden);
     }
 
     // Initialize helpers on page load
     window.addEventListener('DOMContentLoaded', () => {
-      updateCategoryHiddenNotice();
+      updateCategoryAppearance();
       // 1. Render Multi-Image Gallery
       renderGalleryGrid();
 

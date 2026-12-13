@@ -156,6 +156,20 @@ const validateOrder = (req, res, next) => {
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     errors.push('Giỏ hàng trống. Vui lòng chọn ít nhất 1 sản phẩm.');
+  } else {
+    for (const [index, item] of items.entries()) {
+      const value = item?.quantity;
+      const quantity = typeof value === 'string' && /^\d+$/.test(value.trim())
+        ? Number(value)
+        : value;
+
+      if (!Number.isSafeInteger(quantity) || quantity < 1) {
+        errors.push(`Số lượng của sản phẩm thứ ${index + 1} phải là số nguyên từ 1 trở lên.`);
+        break;
+      }
+
+      item.quantity = quantity;
+    }
   }
 
   if (errors.length > 0) {

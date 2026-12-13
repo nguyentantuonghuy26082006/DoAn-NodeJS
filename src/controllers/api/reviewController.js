@@ -49,13 +49,11 @@ const createProductReview = (req, res) => {
     let authorName = 'Khách Hàng Atelier';
     let authorAvatar = '';
     let authorUserId = null;
-    let isVerified = false;
 
     if (req.user) {
       authorName = req.user.name || 'Thành viên Atelier';
       authorAvatar = req.user.avatar || '';
       authorUserId = req.user.id;
-      isVerified = true;
     } else if (userName && userName.trim().length > 0) {
       authorName = userName.trim();
     }
@@ -70,8 +68,7 @@ const createProductReview = (req, res) => {
       userAvatar: authorAvatar,
       rating: starRating,
       comment: comment.trim(),
-      tags: Array.isArray(tags) ? tags : [],
-      isVerified
+      tags: Array.isArray(tags) ? tags : []
     });
 
     return res.status(201).json({
@@ -88,8 +85,8 @@ const createProductReview = (req, res) => {
 // @route   GET /api/reviews
 const getAllReviews = (req, res) => {
   try {
-    const { search, rating, productId, visibility } = req.query;
-    const data = dbStore.getAllReviews({ search, rating, productId, visibility });
+    const { search, rating, productId, visibility, verified } = req.query;
+    const data = dbStore.getAllReviews({ search, rating, productId, visibility, verified });
     return res.status(200).json({
       success: true,
       data: data.reviews,

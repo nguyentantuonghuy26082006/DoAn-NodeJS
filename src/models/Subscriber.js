@@ -44,6 +44,10 @@ const subscriberSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  lastEmailSentAt: {
+    type: Date,
+    default: null
+  },
   ip: {
     type: String,
     default: ''

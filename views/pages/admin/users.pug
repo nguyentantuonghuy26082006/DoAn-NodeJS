@@ -2,6 +2,8 @@ extends ../../layouts/main
 
 block content
   .admin-layout
+    - const totalCustomers = stats ? stats.total : users.length
+    - const googleCustomers = stats ? stats.googleUsers : 0
     //- Admin Sidebar
     include ../../partials/admin-sidebar
 
@@ -46,7 +48,7 @@ block content
               i(data-lucide="users", style="width: 18px; height: 18px;")
             span.kpi-trend-pill.trend-up(style="font-size: 0.7rem; padding: 2px 8px;") CRM
           .kpi-title-sub(style="font-size: 0.72rem;") Tổng Khách Hàng
-          .kpi-main-number#statTotalUsers(style="font-size: 1.5rem; color: #1E293B;")= stats ? `${stats.total} Khách hàng` : `${users.length} Khách hàng`
+          .kpi-main-number#statTotalUsers(data-count=totalCustomers, style="font-size: 1.5rem; color: #1E293B;")= `${totalCustomers} Khách hàng`
           .kpi-footnote(style="font-size: 0.7rem;") Đăng ký tài khoản mua sắm
 
         //- Card 2: Hội viên thân thiết
@@ -76,7 +78,7 @@ block content
               i(data-lucide="globe", style="width: 18px; height: 18px;")
             span.kpi-trend-pill.trend-neutral(style="font-size: 0.7rem; padding: 2px 8px; background: #FEF2F2; color: #DC2626;") Google OAuth
           .kpi-title-sub(style="font-size: 0.72rem;") Đăng Nhập Google
-          .kpi-main-number#statGoogleUsers(style="font-size: 1.5rem; color: #DC2626;")= stats ? `${stats.googleUsers} Khách hàng` : '0 Khách hàng'
+          .kpi-main-number#statGoogleUsers(data-count=googleCustomers, style="font-size: 1.5rem; color: #DC2626;")= `${googleCustomers} Khách hàng`
           .kpi-footnote(style="font-size: 0.7rem;") Đã liên kết Google Account
 
         //- Card 5: Tài khoản bị khóa
@@ -198,6 +200,7 @@ block content
                 th(style="width: 120px; text-align: right; padding: 12px 14px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569;") Thao Tác
             tbody#usersTableBody
               each u in users
+                - const loginProvider = getCustomerLoginProvider(u)
                 tr.user-row(
                   id=`user-row-${u.id}`,
                   data-id=u.id,
@@ -206,7 +209,7 @@ block content
                   data-phone=(u.phone || ""),
                   data-tier=(u.tier ? u.tier.level : "new"),
                   data-status=(u.status || 'active'),
-                  data-provider=(u.authProvider || 'local'),
+                  data-provider=loginProvider,
                   data-is-deleted="false",
                   style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
                 )
@@ -220,7 +223,7 @@ block content
                         onerror="this.onerror=null; this.src='/images/default-avatar.svg';",
                         style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1.5px solid #E2E8F0; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"
                       )
-                      if u.authProvider === 'google' || u.googleId
+                      if loginProvider === 'google'
                         span.google-indicator(
                           title="Tài khoản Google SSO",
                           style="position: absolute; bottom: -2px; right: -2px; width: 14px; height: 14px; background: #FFFFFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.25); border: 1px solid #E2E8F0;"
@@ -271,7 +274,7 @@ block content
 
                   //- 7. Phương thức đăng nhập
                   td(style="padding: 10px 6px; text-align: center;")
-                    if u.authProvider === 'google' || u.googleId
+                    if loginProvider === 'google'
                       span(
                         style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; background: #FEF2F2; color: #DC2626; border: 1px solid #FCA5A5; padding: 3px 8px; border-radius: 20px; white-space: nowrap;"
                       )
@@ -343,6 +346,7 @@ block content
 
               if trashUsers && trashUsers.length
                 each u in trashUsers
+                  - const loginProvider = getCustomerLoginProvider(u)
                   tr.user-row.trash-row(
                     id=`user-row-${u.id}`,
                     data-id=u.id,
@@ -351,7 +355,7 @@ block content
                     data-phone=(u.phone || ""),
                     data-tier=(u.tier ? u.tier.level : "new"),
                     data-status=(u.status || 'active'),
-                    data-provider=(u.authProvider || 'local'),
+                    data-provider=loginProvider,
                     data-is-deleted="true",
                     style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
                   )
@@ -386,7 +390,7 @@ block content
                       div(style="font-size: 0.7rem;")= (u.totalSpent ? new Intl.NumberFormat('vi-VN').format(u.totalSpent) + 'đ' : '0đ')
                     //- 7. Phương Thức
                     td(style="padding: 10px 6px; text-align: center;")
-                      span(style="font-size: 0.72rem; color: #94A3B8;")= (u.authProvider === 'google' || u.googleId) ? 'Google SSO' : 'Local Account'
+                      span(style="font-size: 0.72rem; color: #94A3B8;")= loginProvider === 'google' ? 'Google SSO' : 'Local Account'
                     //- 8. Trạng Thái
                     td(style="padding: 10px 6px; text-align: center;")
                       span(style="background: #FEE2E2; color: #991B1B; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 1px solid #FECACA; display: inline-flex; align-items: center; gap: 4px;")
@@ -1262,7 +1266,7 @@ block content
 
     function transformUserRowToTrashMode(row, id, name) {
       if (!row) return;
-      row.setAttribute('data-is-deleted', 'true');
+      setCustomerRowDeleted(row, true);
       row.classList.add('trash-row');
       row.style.background = '#FFF5F5';
       row.style.borderBottom = '1px solid #FECACA';
@@ -1310,7 +1314,7 @@ block content
 
     function transformUserRowToActiveMode(row, id, name, user = {}) {
       if (!row) return;
-      row.setAttribute('data-is-deleted', 'false');
+      setCustomerRowDeleted(row, false);
       row.classList.remove('trash-row');
       row.style.background = '#FFFFFF';
       row.style.borderBottom = '1px solid #F1F5F9';
@@ -1358,6 +1362,21 @@ block content
       }
       if (window.lucide) lucide.createIcons();
       updateUserPillCounts();
+    }
+
+    function setCustomerRowDeleted(row, isDeleted) {
+      if ((row.getAttribute('data-is-deleted') === 'true') === isDeleted) return;
+      row.setAttribute('data-is-deleted', String(isDeleted));
+
+      const delta = isDeleted ? -1 : 1;
+      const statIds = ['statTotalUsers'];
+      if (row.getAttribute('data-provider') === 'google') statIds.push('statGoogleUsers');
+      statIds.forEach(id => {
+        const stat = document.getElementById(id);
+        const count = Number(stat.dataset.count) + delta;
+        stat.dataset.count = String(count);
+        stat.textContent = `${count} Khách hàng`;
+      });
     }
 
     function updateUserPillCounts() {

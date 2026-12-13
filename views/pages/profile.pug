@@ -106,6 +106,17 @@ block content
               span Sản Phẩm Yêu Thích
             - const _pwCount = (wishlist && Number(wishlist.count)) || 0
             span#profileWishlistNavBadge(style=(_pwCount > 0 ? "background: #FFE4E6; color: #E11D48; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;" : "display: none; background: #FFE4E6; color: #E11D48; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;"))= _pwCount
+          button.profile-tab-btn#menu-stock-alerts(
+            type="button",
+            data-tab="stock-alerts",
+            onclick="switchTab('stock-alerts')",
+            style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.875rem; text-align: left; width: 100%; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-main);"
+          )
+            span(style="display: inline-flex; align-items: center; gap: 10px;")
+              i(data-lucide="bell-ring", style="width: 18px; height: 18px;")
+              span Thông Báo Có Hàng
+            - const _pendingAlertCount = Array.isArray(stockAlerts) ? stockAlerts.filter(a => a && a.status === 'pending').length : 0
+            span#profileStockAlertsNavBadge(style=(_pendingAlertCount > 0 ? "background: #FEF3C7; color: #B45309; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;" : "display: none; background: #FEF3C7; color: #B45309; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;"))= _pendingAlertCount
           button.profile-tab-btn#menu-returns(
             type="button",
             data-tab="returns",
@@ -293,12 +304,31 @@ block content
                   if ord.items
                     .order-card-items(style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;")
                       each item in ord.items
-                        .order-item-row(style="display: flex; align-items: center; gap: 14px; font-size: 0.875rem;")
+                        - const revAct = item.reviewAction || {}
+                        .order-item-row(style="display: flex; align-items: center; gap: 12px 14px; font-size: 0.875rem; flex-wrap: wrap;")
                           img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #E2E8F0;")
-                          .item-name-info(style="flex: 1;")
+                          .item-name-info(style="flex: 1; min-width: 180px;")
                             strong(style="color: #1E293B;")= item.productName
                             div(style="color: var(--text-muted); font-size: 0.75rem; margin-top: 2px;")= `Phân loại: ${item.color || 'Tiêu chuẩn'}${item.size ? ` • Size ${item.size}` : ''} | Số lượng: ${item.quantity}`
-                          strong(style="color: #0F172A;")= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
+                          .order-item-right
+                            strong(style="color: #0F172A;")= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
+                            if revAct.eligible
+                              if revAct.hasVerifiedReview
+                                if revAct.productAvailable && !revAct.reviewHidden
+                                  a.btn.btn-sm.profile-review-cta.is-viewed(href=revAct.viewUrl)
+                                    i(data-lucide="check-circle", style="width: 13px; height: 13px;")
+                                    span Xem đánh giá của tôi
+                                else if revAct.reviewHidden
+                                  span.profile-review-muted Đã đánh giá (đang tạm ẩn)
+                                else
+                                  span.profile-review-muted Đã đánh giá
+                              else
+                                if revAct.productAvailable
+                                  a.btn.btn-sm.profile-review-cta.is-write(href=revAct.writeUrl)
+                                    i(data-lucide="star", style="width: 13px; height: 13px;")
+                                    span Viết đánh giá
+                                else
+                                  span.profile-review-muted Sản phẩm ngừng kinh doanh
 
                   if (eff === 'cancelled' || eff === 'expired') && (ord.cancelReason || ord.paymentErrorMessage)
                     div(style="font-size: 0.78rem; color: #991B1B; background: #FEF2F2; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px;")
@@ -669,6 +699,53 @@ block content
                             i(data-lucide="heart-off", style="width: 13px; height: 13px;")
                             span Bỏ tim
 
+        //- ----------------------------------------------------
+        //- TAB 6: BACK-IN-STOCK ALERTS (Thông báo có hàng lại)
+        //- ----------------------------------------------------
+        - const _profileStockAlerts = Array.isArray(stockAlerts) ? stockAlerts : []
+        #tab-stock-alerts.tab-content(style="display: none;")
+          div(style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;")
+            div
+              h2(style="font-size: 1.4rem; font-weight: 800; margin: 0; color: #0F172A; display: flex; align-items: center; gap: 10px;")
+                i(data-lucide="bell-ring", style="width: 24px; height: 24px; color: #D97706;")
+                | Thông Báo Khi Có Hàng Lại
+              p(style="color: var(--text-muted); font-size: 0.83rem; margin: 4px 0 0;")
+                | Danh sách phiên bản (màu sắc / kích thước) bạn đã đăng ký nhận email thông báo 1 lần khi nhập kho lại.
+            a.btn.btn-sm(href="/shop", style="display: inline-flex; align-items: center; gap: 5px; background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; text-decoration: none;")
+              | + Xem Cửa Hàng
+
+          #profileStockAlertsContainer(style="display: flex; flex-direction: column; gap: 12px;")
+            if _profileStockAlerts.length === 0
+              div(style="text-align: center; padding: 48px 20px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px;")
+                i(data-lucide="bell", style="width: 40px; height: 40px; color: #CBD5E1; margin-bottom: 10px;")
+                h3(style="font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;") Bạn chưa đăng ký thông báo có hàng nào
+                p(style="font-size: 0.85rem; color: #64748B; margin: 0 0 16px;") Khi chọn một màu hoặc size đang hết hàng ở trang sản phẩm, bạn có thể đăng ký nhận email báo ngay khi có hàng lại.
+                a.btn.btn-primary(href="/shop", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;") Khám Phá Sản Phẩm
+            else
+              each sa in _profileStockAlerts
+                .stock-alert-row(data-alert-id=sa.id, data-status=sa.status, style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);")
+                  div(style="display: flex; align-items: center; gap: 14px; min-width: 240px; flex: 1;")
+                    img(src=(sa.productImage || '/images/placeholder-accessory.svg'), alt=sa.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 60px; height: 60px; border-radius: 10px; object-fit: cover; border: 1px solid #E2E8F0; flex-shrink: 0;")
+                    div(style="display: flex; flex-direction: column; gap: 5px;")
+                      a(href=(sa.deepLinkUrl || '/shop'), style="font-size: 0.94rem; font-weight: 700; color: #0F172A; text-decoration: none;")= sa.productName
+                      div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                        span(style="background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 0.74rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;")= sa.variantLabel || 'Mặc định'
+                        if sa.status === 'pending'
+                          span.sa-status-badge(style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 0.73rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;") Đang chờ có hàng
+                        else if sa.status === 'notified'
+                          span.sa-status-badge(style="background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; font-size: 0.73rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;") Đã gửi thông báo (1 lần)
+                        else
+                          span.sa-status-badge(style="background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; font-size: 0.73rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;") Gửi email thất bại
+                      div(style="font-size: 0.76rem; color: #64748B;")
+                        | Email: <strong>#{sa.email}</strong>
+                        if sa.status === 'notified' && sa.notifiedAt
+                          |  • Đã báo lúc #{formatVnDateTime(sa.notifiedAt)}
+                  div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
+                    if sa.productAvailable
+                      a.btn.btn-sm(href=(sa.deepLinkUrl || '/shop'), style="padding: 7px 12px; border-radius: 8px; background: #0F172A; color: #FFF; font-size: 0.78rem; font-weight: 700; text-decoration: none;") Xem phiên bản
+                    if sa.status === 'pending'
+                      button.btn.btn-sm(type="button", onclick=`cancelProfileStockAlert('${sa.id}', this)`, style="padding: 7px 12px; border-radius: 8px; border: 1px solid #FECACA; background: #FFF1F2; color: #DC2626; font-size: 0.78rem; font-weight: 700; cursor: pointer;") Hủy đăng ký
+
   //- Wishlist Add-To-Cart Modal (Single SKU Quick-Picker & Bulk Add All)
   #wishlistCartModal(
     style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); z-index: 9990; align-items: center; justify-content: center; padding: 16px;",
@@ -724,6 +801,49 @@ block content
     .profile-ord-tab:hover:not(.active) {
       background: #E2E8F0;
       color: #0F172A;
+    }
+    .order-item-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .profile-review-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .profile-review-cta:hover {
+      transform: translateY(-1px);
+      filter: brightness(0.97);
+    }
+    .profile-review-cta.is-write {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+    .profile-review-cta.is-viewed {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+    .profile-review-muted {
+      font-size: 0.72rem;
+      color: #64748B;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
     }
     @keyframes tabFadeIn {
       from { opacity: 0; transform: translateY(6px); }
@@ -1782,6 +1902,34 @@ block content
       }
     }
 
+    async function cancelProfileStockAlert(alertId, btn) {
+      if (!alertId) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`/api/stock-alerts/${encodeURIComponent(alertId)}`, { method: 'DELETE' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) {
+          throw new Error(payload.message || 'Không thể hủy đăng ký thông báo.');
+        }
+        const row = btn ? btn.closest('.stock-alert-row') : null;
+        if (row) row.remove();
+        const remainingPending = document.querySelectorAll('#profileStockAlertsContainer .stock-alert-row[data-status="pending"]').length;
+        const badge = document.getElementById('profileStockAlertsNavBadge');
+        if (badge) {
+          badge.textContent = String(remainingPending);
+          badge.style.display = remainingPending > 0 ? 'inline-block' : 'none';
+        }
+        const container = document.getElementById('profileStockAlertsContainer');
+        if (container && container.querySelectorAll('.stock-alert-row').length === 0) {
+          container.innerHTML = '<div style="text-align: center; padding: 48px 20px; background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px;"><h3 style="font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;">Bạn chưa đăng ký thông báo có hàng nào</h3><p style="font-size: 0.85rem; color: #64748B; margin: 0 0 16px;">Khi chọn một màu hoặc size đang hết hàng ở trang sản phẩm, bạn có thể đăng ký nhận email báo ngay khi có hàng lại.</p><a class="btn btn-primary" href="/shop" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;">Khám Phá Sản Phẩm</a></div>';
+        }
+        if (typeof showToast === 'function') showToast(payload.message || 'Đã hủy đăng ký thông báo.', 'info');
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        if (typeof showToast === 'function') showToast(err.message || 'Lỗi kết nối máy chủ.', 'error');
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       renderProfileReturnsList();
       renderProfileWishlist();
@@ -1792,5 +1940,7 @@ block content
       } else if (tabParam === 'wishlist' || window.location.hash === '#wishlist') {
         switchTab('wishlist');
         refreshProfileWishlist();
+      } else if (tabParam === 'stock-alerts' || window.location.hash === '#stock-alerts') {
+        switchTab('stock-alerts');
       }
     });

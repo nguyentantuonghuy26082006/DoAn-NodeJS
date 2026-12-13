@@ -5,6 +5,7 @@ const checkoutGuardService = require('../../services/checkoutGuardService');
 const sizeCatalog = require('../../utils/sizeCatalog');
 const returnRequestStore = require('../../services/returnRequestStore');
 const wishlistStore = require('../../services/wishlistStore');
+const stockAlertStore = require('../../services/stockAlertStore');
 const { getClearAuthCookieOptions } = require('../../utils/runtimeEnv');
 
 // @desc    Render Homepage
@@ -394,15 +395,71 @@ const renderForgotPassword = (req, res) => {
 const renderProfile = async (req, res) => {
   const { getMembershipTier } = require('../../utils/membershipHelper');
   const rawOrders = dbStore.getOrdersByUserId(req.user.id);
+  const verifiedReviewMap = dbStore.getVerifiedReviewMapForUser(req.user.id);
+  const isStaffViewer = ['admin', 'manager', 'support'].includes(req.user.role);
   const seenCodes = new Set();
   const orders = [];
   for (const o of rawOrders) {
     const key = String(o.orderCode || o.id || '');
     if (key && seenCodes.has(key)) continue;
     if (key) seenCodes.add(key);
+
+    const wf = orderWorkflow.classifyOrder(o);
+    const canReviewOrder = wf.effectiveStatus === 'completed' && o.paymentStatus === 'paid';
+    const items = (o.items || []).map(item => {
+      if (!item || typeof item !== 'object') return item;
+      const pidRaw = String(item.productId || item.product || '').trim();
+      const prod = (pidRaw ? (dbStore.getProductById(pidRaw) || dbStore.getProductBySlug(pidRaw)) : null) ||
+        (item.productSlug ? dbStore.getProductBySlug(item.productSlug) : null);
+      const cat = prod
+        ? (dbStore.getCategoryById(prod.category) || dbStore.getCategoryBySlug(prod.categorySlug || prod.category))
+        : null;
+      const productAvailable = Boolean(
+        prod &&
+        !prod.isDeleted &&
+        ((!prod.isHidden && !(cat && (cat.isHidden || cat.isDeleted))) || isStaffViewer)
+      );
+
+      let existingReview = null;
+      if (canReviewOrder) {
+        const lookupKeys = [pidRaw, String(item.product || '').trim(), String(item.productSlug || '').trim(), String(prod?.id || '').trim(), String(prod?._id || '').trim(), String(prod?.slug || '').trim()].filter(Boolean);
+        for (const k of lookupKeys) {
+          if (verifiedReviewMap.has(k)) {
+            existingReview = verifiedReviewMap.get(k);
+            break;
+          }
+        }
+      }
+
+      const productPath = prod ? `/product/${encodeURIComponent(prod.slug || prod.id)}` : '';
+      const writeUrl = productAvailable
+        ? `${productPath}?review=write&order=${encodeURIComponent(o.orderCode || '')}#write-review`
+        : '';
+      const viewUrl = productAvailable
+        ? ((existingReview && !existingReview.isHidden)
+            ? `${productPath}?reviewId=${encodeURIComponent(existingReview.id)}#review-${encodeURIComponent(existingReview.id)}`
+            : `${productPath}#reviews`)
+        : '';
+
+      return {
+        ...item,
+        reviewAction: {
+          eligible: canReviewOrder,
+          productAvailable,
+          hasVerifiedReview: Boolean(existingReview),
+          reviewId: existingReview ? String(existingReview.id) : '',
+          reviewRating: existingReview ? (Number(existingReview.rating) || 0) : 0,
+          reviewHidden: Boolean(existingReview && existingReview.isHidden),
+          writeUrl,
+          viewUrl
+        }
+      };
+    });
+
     orders.push({
       ...o,
-      workflow: orderWorkflow.classifyOrder(o)
+      items,
+      workflow: wf
     });
   }
   const customerOrderCounts = orderWorkflow.computeCustomerOrderCounts(orders);
@@ -429,6 +486,8 @@ const renderProfile = async (req, res) => {
     .catch(() => ({ userId: req.user.id, count: 0, productIds: [], items: [] }));
   res.locals.initialWishlistIds = wishlist.productIds || [];
 
+  const stockAlerts = await stockAlertStore.listAlertsForUser(req.user).catch(() => []);
+
   res.render('pages/profile', {
     title: 'Hồ Sơ Của Tôi | Atelier Accessories',
     user: req.user,
@@ -439,6 +498,7 @@ const renderProfile = async (req, res) => {
     returnRequests,
     returnsByOrderCode,
     wishlist,
+    stockAlerts,
     currentPath: '/profile'
   });
 };

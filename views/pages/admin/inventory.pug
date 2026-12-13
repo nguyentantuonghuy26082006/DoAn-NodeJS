@@ -23,6 +23,10 @@ block content
             i(data-lucide="arrow-left", style="width: 15px; height: 15px;")
             span Quản lý sản phẩm
           if canAdjustStock
+            button#btnOpenStockAlerts(type="button", onclick="openStockAlertsModal()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #FDE68A; background: #FFFBEB; color: #92400E; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
+              i(data-lucide="bell-ring", style="width: 15px; height: 15px;")
+              span Khách Chờ Có Hàng
+              span#pendingStockAlertBadge(style="display: none; background: #D97706; color: #FFF; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;") 0
             button#btnScanExpired(type="button", onclick="scanExpiredOrdersNow()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #FDE68A; background: #FFFBEB; color: #B45309; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
               i(data-lucide="clock", style="width: 15px; height: 15px;")
               span Quét đơn hết hạn
@@ -159,6 +163,37 @@ block content
               button(type="button", onclick="closeAdjustStockModal()", style="padding: 9px 16px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #334155; font-weight: 700; font-size: 0.84rem; cursor: pointer;") Hủy
               button#btnSubmitAdjust(type="submit", style="padding: 9px 18px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.84rem; cursor: pointer;") Lưu Biến Động Kho
 
+      //- Modal: Back-in-Stock Variant Waitlist
+      #stockAlertsModal(onclick="if(event.target === this) closeStockAlertsModal()", style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.56); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px;")
+        .modal-card(style="background: #FFF; border-radius: 14px; width: 100%; max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);")
+          .modal-head(style="padding: 16px 22px; background: #0F172A; color: #FFF; display: flex; justify-content: space-between; align-items: center;")
+            div
+              strong(style="font-size: 1rem; display: flex; align-items: center; gap: 8px;")
+                i(data-lucide="bell-ring", style="width: 18px; height: 18px; color: #F59E0B;")
+                span Khách Đăng Ký Thông Báo Có Hàng Theo Màu / Size
+              div(style="font-size: 0.76rem; color: #94A3B8; margin-top: 2px;") Hệ thống tự động gửi email 1 lần duy nhất ngay khi bạn nhập kho đúng phiên bản khách đang chờ.
+            button(type="button", onclick="closeStockAlertsModal()", style="background: rgba(255,255,255,0.14); color: #FFF; border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 1.1rem;") &times;
+          div(style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;")
+            #stockAlertsSummaryRow(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;")
+            div(style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;")
+              div(style="display: flex; gap: 6px; flex-wrap: wrap;")
+                button.sa-admin-pill.active(type="button", data-sa-status="pending", onclick="setStockAlertStatusFilter(this, 'pending')", style="padding: 6px 12px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 0.78rem; font-weight: 700; cursor: pointer;") Đang chờ có hàng
+                button.sa-admin-pill(type="button", data-sa-status="notified", onclick="setStockAlertStatusFilter(this, 'notified')", style="padding: 6px 12px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 0.78rem; font-weight: 700; cursor: pointer;") Đã gửi 1 lần
+                button.sa-admin-pill(type="button", data-sa-status="all", onclick="setStockAlertStatusFilter(this, 'all')", style="padding: 6px 12px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 0.78rem; font-weight: 700; cursor: pointer;") Tất cả
+              input#saAdminSearch(type="text", placeholder="Tìm tên SP, màu, size, email...", oninput="loadStockAlertsAdmin()", style="height: 36px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.82rem; min-width: 220px;")
+            .table-responsive(style="border: 1px solid #E2E8F0; border-radius: 10px; overflow: auto;")
+              table.data-table(style="width: 100%; border-collapse: collapse;")
+                thead
+                  tr(style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0;")
+                    th(style="padding: 10px 12px; text-align: left; font-size: 0.72rem; color: #64748B; text-transform: uppercase;") Sản Phẩm &amp; Phiên Bản
+                    th(style="padding: 10px 12px; text-align: left; font-size: 0.72rem; color: #64748B; text-transform: uppercase;") Email Khách Hàng
+                    th(style="padding: 10px 12px; text-align: left; font-size: 0.72rem; color: #64748B; text-transform: uppercase;") Tồn Hiện Tại
+                    th(style="padding: 10px 12px; text-align: left; font-size: 0.72rem; color: #64748B; text-transform: uppercase;") Trạng Thái
+                    th(style="padding: 10px 12px; text-align: right; font-size: 0.72rem; color: #64748B; text-transform: uppercase;") Thao Tác
+                tbody#stockAlertsAdminTbody
+                  tr
+                    td(colspan="5", style="text-align: center; padding: 28px; color: #64748B;") Đang tải dữ liệu...
+
   style.
     .inv-filter-pill {
       padding: 6px 13px;
@@ -174,6 +209,15 @@ block content
       background: #0F172A;
       color: #FFFFFF;
       border-color: #0F172A;
+    }
+    .sa-admin-pill {
+      background: #F8FAFC;
+      color: #475569;
+    }
+    .sa-admin-pill.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A !important;
     }
 
   script.
@@ -503,6 +547,7 @@ block content
         if (!res.ok || !data.success) throw new Error(data.message || 'Không thể quét đơn hết hạn');
         notify(data.message, data.expiredCount > 0 ? 'success' : 'info');
         await loadInventoryLogs(1);
+        refreshPendingStockAlertBadge();
       } catch (err) {
         notify(err.message || 'Lỗi quét đơn hết hạn', 'error');
       } finally {
@@ -655,11 +700,126 @@ block content
         notify(data.message || 'Đã cập nhật tồn kho!', 'success');
         closeAdjustStockModal();
         await loadInventoryLogs(1);
+        refreshPendingStockAlertBadge();
       } catch (err) {
         notify(err.message || 'Lỗi cập nhật tồn kho', 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Lưu Biến Động Kho';
+      }
+    }
+
+    let currentStockAlertStatus = 'pending';
+
+    async function refreshPendingStockAlertBadge() {
+      const badge = document.getElementById('pendingStockAlertBadge');
+      if (!badge) return;
+      try {
+        const res = await fetch('/api/stock-alerts/admin?status=pending&limit=1', { cache: 'no-store' });
+        const payload = await res.json();
+        if (res.ok && payload.success && payload.stats) {
+          const cnt = Number(payload.stats.pending) || 0;
+          badge.textContent = String(cnt);
+          badge.style.display = cnt > 0 ? 'inline-block' : 'none';
+        }
+      } catch (e) {}
+    }
+
+    function openStockAlertsModal() {
+      const modal = document.getElementById('stockAlertsModal');
+      if (modal) modal.style.display = 'flex';
+      loadStockAlertsAdmin();
+    }
+
+    function closeStockAlertsModal() {
+      const modal = document.getElementById('stockAlertsModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function setStockAlertStatusFilter(btn, st) {
+      currentStockAlertStatus = st || 'pending';
+      document.querySelectorAll('.sa-admin-pill').forEach(p => {
+        p.classList.toggle('active', p === btn);
+      });
+      loadStockAlertsAdmin();
+    }
+
+    async function loadStockAlertsAdmin() {
+      const tbody = document.getElementById('stockAlertsAdminTbody');
+      const sumRow = document.getElementById('stockAlertsSummaryRow');
+      const search = (document.getElementById('saAdminSearch') || {}).value || '';
+      if (!tbody) return;
+      try {
+        const qs = new URLSearchParams({
+          status: currentStockAlertStatus,
+          search: search.trim(),
+          limit: '100'
+        });
+        const res = await fetch(`/api/stock-alerts/admin?${qs.toString()}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) throw new Error(payload.message || 'Lỗi tải dữ liệu');
+
+        const st = payload.stats || {};
+        if (sumRow) {
+          sumRow.innerHTML = `
+            <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:10px 14px;">
+              <div style="font-size:0.7rem;font-weight:700;color:#B45309;text-transform:uppercase;">Đang chờ có hàng</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#92400E;">${Number(st.pending) || 0} lượt</div>
+            </div>
+            <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:9px;padding:10px 14px;">
+              <div style="font-size:0.7rem;font-weight:700;color:#047857;text-transform:uppercase;">Đã gửi email (1 lần)</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#065F46;">${Number(st.notified) || 0} lượt</div>
+            </div>
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;padding:10px 14px;">
+              <div style="font-size:0.7rem;font-weight:700;color:#475569;text-transform:uppercase;">Số biến thể đang hot</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#0F172A;">${Number(st.uniqueWaitingSkus) || 0} SKU</div>
+            </div>
+          `;
+        }
+
+        const badge = document.getElementById('pendingStockAlertBadge');
+        if (badge) {
+          const cnt = Number(st.pending) || 0;
+          badge.textContent = String(cnt);
+          badge.style.display = cnt > 0 ? 'inline-block' : 'none';
+        }
+
+        const rows = Array.isArray(payload.data) ? payload.data : [];
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748B;">Không có đăng ký thông báo nào phù hợp.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+          let stBadge = '<span style="background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">Chờ có hàng</span>';
+          if (r.status === 'notified') {
+            stBadge = '<span style="background:#ECFDF5;color:#047857;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">Đã gửi 1 lần</span>';
+          } else if (r.status === 'cancelled') {
+            stBadge = '<span style="background:#F1F5F9;color:#64748B;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">Đã hủy</span>';
+          } else if (r.status === 'failed') {
+            stBadge = '<span style="background:#FEF2F2;color:#DC2626;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">Lỗi gửi mail</span>';
+          }
+          const pidSafe = esc(r.productId).replace(/'/g, '');
+          return `
+            <tr style="border-bottom:1px solid #F1F5F9;">
+              <td style="padding:10px 12px;">
+                <div style="font-weight:700;color:#0F172A;font-size:0.83rem;">${esc(r.productName)}</div>
+                <div style="display:inline-block;margin-top:3px;background:#FEF3C7;color:#92400E;font-size:0.72rem;font-weight:700;padding:2px 7px;border-radius:6px;">${esc(r.variantLabel)}</div>
+              </td>
+              <td style="padding:10px 12px;font-size:0.81rem;color:#334155;">
+                <div>${esc(r.email)}</div>
+                ${r.customerName ? `<div style="font-size:0.73rem;color:#64748B;">${esc(r.customerName)}</div>` : ''}
+              </td>
+              <td style="padding:10px 12px;font-size:0.82rem;font-weight:700;color:${Number(r.currentStock) > 0 ? '#047857' : '#DC2626'};">${Number(r.currentStock) || 0} chiếc</td>
+              <td style="padding:10px 12px;">${stBadge}</td>
+              <td style="padding:10px 12px;text-align:right;">
+                ${r.status === 'pending' ? `<button type="button" onclick="closeStockAlertsModal(); openAdjustStockModal('${pidSafe}');" style="padding:5px 10px;border-radius:7px;border:none;background:#0F172A;color:#FFF;font-size:0.74rem;font-weight:700;cursor:pointer;">Nhập kho ngay</button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#DC2626;">${esc(err.message || 'Lỗi tải dữ liệu')}</td></tr>`;
       }
     }
 
@@ -674,6 +834,7 @@ block content
       renderSelectedProductContext();
       renderStats(INITIAL_STATS);
       renderTable(INITIAL_LOGS, INITIAL_PAGINATION);
+      refreshPendingStockAlertBadge();
       if (window.lucide) lucide.createIcons();
     });
 
