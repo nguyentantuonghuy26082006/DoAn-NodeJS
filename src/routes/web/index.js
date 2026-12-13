@@ -94,6 +94,7 @@ router.get('/admin', protect, (req, res, next) => {
 // 2. Products: Dynamically checks 'products' permission
 router.get('/admin/products', protect, authorize('admin', 'products'), adminCtrl.renderProducts);
 router.get('/admin/inventory', protect, authorize('admin', 'products'), adminCtrl.renderInventory);
+router.get('/admin/price-history', protect, authorize('admin', 'products'), adminCtrl.renderPriceHistory);
 router.get('/admin/products/new', protect, authorize('admin', 'products'), adminCtrl.renderNewProduct);
 router.get('/admin/products/edit/:id', protect, authorize('admin', 'products'), adminCtrl.renderEditProduct);
 

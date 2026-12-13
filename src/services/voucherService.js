@@ -55,7 +55,7 @@ class VoucherService {
     const rawCode = String(code || '').trim().toUpperCase();
     if (!rawCode) return { usedCount: 0, subscriberUsed: false, subscriberUsedAt: null };
 
-    const { userIds, emails, phones } = this._resolveCustomerIdentities(identityParams);
+    const { resolvedUser, userIds, emails, phones } = this._resolveCustomerIdentities(identityParams);
     let usedCount = 0;
 
     if (userIds.size > 0 || emails.size > 0 || phones.size > 0) {
@@ -77,15 +77,13 @@ class VoucherService {
 
     let subscriberUsed = false;
     let subscriberUsedAt = null;
-    if (rawCode === 'ATELIER100' && emails.size > 0 && dbStore.getSubscriberByEmail) {
-      for (const em of emails) {
-        const sub = dbStore.getSubscriberByEmail(em);
-        if (sub && sub.isVoucherUsed) {
-          subscriberUsed = true;
-          subscriberUsedAt = sub.voucherUsedAt || null;
-          usedCount = Math.max(usedCount, 1);
-          break;
-        }
+    const accountEmail = String((resolvedUser && resolvedUser.email) || '').trim().toLowerCase();
+    if (rawCode === 'ATELIER100' && resolvedUser && accountEmail && dbStore.getSubscriberByEmail) {
+      const sub = dbStore.getSubscriberByEmail(accountEmail);
+      if (sub && sub.isVoucherUsed) {
+        subscriberUsed = true;
+        subscriberUsedAt = sub.voucherUsedAt || null;
+        usedCount = Math.max(usedCount, 1);
       }
     }
 
@@ -98,11 +96,60 @@ class VoucherService {
    */
   getAvailableVouchersForCustomer({ user = null, userId = null, email = '', phone = '' } = {}) {
     const baseList = dbStore.getPublicAvailableVouchers();
-    const { resolvedUser, emails } = this._resolveCustomerIdentities({ user, userId, email, phone });
+    const { resolvedUser } = this._resolveCustomerIdentities({ user, userId, email, phone });
+    const accountEmail = String((resolvedUser && resolvedUser.email) || '').trim().toLowerCase();
 
     const visibleList = [];
     for (const v of baseList) {
       const perUserLimit = Math.max(0, Number(v.perUserLimit) || 0);
+      const audience = v.targetAudience || 'all';
+
+      if (audience === 'subscriber') {
+        if (!resolvedUser) {
+          visibleList.push({
+            ...v,
+            userUsedCount: 0,
+            remainingUserUses: perUserLimit > 0 ? perUserLimit : null,
+            requiresLogin: true,
+            isEligibleSubscriber: false,
+            requiresSubscriber: false
+          });
+          continue;
+        }
+
+        const usage = this.getCustomerVoucherUsage(v.code, {
+          user: resolvedUser,
+          userId,
+          email: accountEmail,
+          phone
+        });
+
+        // Nếu là mã chào mừng ATELIER100 và subscriber đã sử dụng -> ẩn khỏi danh sách
+        if (v.code === 'ATELIER100' && usage.subscriberUsed) {
+          continue;
+        }
+
+        // Nếu giới hạn lượt mỗi khách và khách đã dùng đủ -> ẩn khỏi danh sách
+        if (perUserLimit > 0 && usage.usedCount >= perUserLimit) {
+          continue;
+        }
+
+        const sub = accountEmail && dbStore.getSubscriberByEmail
+          ? dbStore.getSubscriberByEmail(accountEmail)
+          : null;
+        const isEligibleSubscriber = Boolean(sub && sub.status === 'active');
+
+        visibleList.push({
+          ...v,
+          userUsedCount: usage.usedCount,
+          remainingUserUses: perUserLimit > 0 ? Math.max(0, perUserLimit - usage.usedCount) : null,
+          requiresLogin: false,
+          isEligibleSubscriber,
+          requiresSubscriber: !isEligibleSubscriber
+        });
+        continue;
+      }
+
       const usage = this.getCustomerVoucherUsage(v.code, {
         user: resolvedUser,
         userId,
@@ -110,31 +157,18 @@ class VoucherService {
         phone
       });
 
-      // Nếu là mã chào mừng ATELIER100 và subscriber đã sử dụng -> ẩn khỏi danh sách
-      if (v.code === 'ATELIER100' && usage.subscriberUsed) {
-        continue;
-      }
-
       // Nếu giới hạn lượt mỗi khách và khách đã dùng đủ -> ẩn khỏi danh sách
       if (perUserLimit > 0 && usage.usedCount >= perUserLimit) {
         continue;
-      }
-
-      // Nếu mã dành cho subscriber mà khách có email đã biết nhưng không phải subscriber -> vẫn có thể nhập email VIP lúc checkout nên giữ lại hoặc gắn flag
-      let isEligibleSubscriber = true;
-      if (v.targetAudience === 'subscriber' && emails.size > 0 && dbStore.getSubscriberByEmail) {
-        isEligibleSubscriber = Array.from(emails).some(em => {
-          const s = dbStore.getSubscriberByEmail(em);
-          return s && s.status === 'active';
-        });
       }
 
       visibleList.push({
         ...v,
         userUsedCount: usage.usedCount,
         remainingUserUses: perUserLimit > 0 ? Math.max(0, perUserLimit - usage.usedCount) : null,
-        requiresLogin: v.targetAudience === 'logged_in' && !resolvedUser,
-        isEligibleSubscriber
+        requiresLogin: audience === 'logged_in' && !resolvedUser,
+        isEligibleSubscriber: true,
+        requiresSubscriber: false
       });
     }
 
@@ -256,7 +290,8 @@ class VoucherService {
     // TẦNG 6: KIỂM TRA ĐỐI TƯỢNG ÁP DỤNG (targetAudience)
     // -------------------------------------------------------------
     const targetAudience = voucher.targetAudience || 'all';
-    let requiresEmail = false;
+    const requiresEmail = false;
+    const accountEmail = String((resolvedUser && resolvedUser.email) || '').trim().toLowerCase();
 
     if (targetAudience === 'logged_in') {
       if (!resolvedUser && userIds.size === 0) {
@@ -265,48 +300,58 @@ class VoucherService {
           code: rawCode,
           minOrder,
           targetAudience,
+          requiresLogin: true,
           message: `Mã ưu đãi "${rawCode}" chỉ dành riêng cho thành viên đã đăng nhập tài khoản. Vui lòng đăng nhập để áp dụng!`
         };
       }
     }
 
     if (targetAudience === 'subscriber') {
-      if (cleanEmail) {
-        const subscriber = dbStore.getSubscriberByEmail(cleanEmail);
-        if (!subscriber || subscriber.status !== 'active') {
-          return {
-            valid: false,
-            code: rawCode,
-            minOrder,
-            targetAudience,
-            message: `Email "${cleanEmail}" chưa đăng ký nhận Bản tin VIP Atelier. Mã ${rawCode} chỉ dành riêng cho thành viên đã đăng ký bản tin!`
-          };
-        }
+      if (!resolvedUser && userIds.size === 0) {
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          requiresLogin: true,
+          message: `Mã ưu đãi "${rawCode}" chỉ dành cho thành viên đã đăng nhập bằng email đăng ký Bản tin VIP. Vui lòng đăng nhập để sử dụng!`
+        };
+      }
 
-        // Bảo vệ riêng cho trạng thái isVoucherUsed của Subscriber với mã chào mừng ATELIER100
-        if (rawCode === 'ATELIER100' && subscriber.isVoucherUsed) {
-          const usedDate = subscriber.voucherUsedAt
-            ? new Date(subscriber.voucherUsedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-            : 'đơn hàng trước';
-          return {
-            valid: false,
-            code: rawCode,
-            minOrder,
-            targetAudience,
-            message: `Email "${cleanEmail}" đã sử dụng mã ưu đãi chào mừng ATELIER100 (${usedDate}). Mỗi tài khoản chỉ được áp dụng 1 lần duy nhất!`
-          };
-        }
-      } else {
-        if (strict) {
-          return {
-            valid: false,
-            code: rawCode,
-            minOrder,
-            targetAudience,
-            message: `Mã ${rawCode} chỉ dành cho thành viên Bản tin VIP. Vui lòng nhập địa chỉ Email đã đăng ký bản tin để xác thực!`
-          };
-        }
-        requiresEmail = true;
+      if (!accountEmail) {
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          message: `Tài khoản của bạn chưa có địa chỉ email hợp lệ để xác thực quyền lợi Bản tin VIP cho mã "${rawCode}".`
+        };
+      }
+
+      const subscriber = dbStore.getSubscriberByEmail(accountEmail);
+      if (!subscriber || subscriber.status !== 'active') {
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          requiresSubscriber: true,
+          message: `Email tài khoản "${accountEmail}" chưa đăng ký nhận Bản tin VIP Atelier. Vui lòng đăng ký Bản tin VIP bằng chính email này để sử dụng mã ${rawCode}!`
+        };
+      }
+
+      // Bảo vệ riêng cho trạng thái isVoucherUsed của Subscriber với mã chào mừng ATELIER100
+      if (rawCode === 'ATELIER100' && subscriber.isVoucherUsed) {
+        const usedDate = subscriber.voucherUsedAt
+          ? new Date(subscriber.voucherUsedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+          : 'đơn hàng trước';
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          message: `Email "${accountEmail}" đã sử dụng mã ưu đãi chào mừng ATELIER100 (${usedDate}). Mỗi tài khoản chỉ được áp dụng 1 lần duy nhất!`
+        };
       }
     }
 
@@ -330,7 +375,7 @@ class VoucherService {
         const usage = this.getCustomerVoucherUsage(rawCode, {
           user: resolvedUser,
           userId,
-          email: cleanEmail,
+          email: targetAudience === 'subscriber' ? accountEmail : cleanEmail,
           phone
         });
         userUsedCount = usage.usedCount;
@@ -365,9 +410,7 @@ class VoucherService {
       discount = Math.min(numSubtotal, value);
     }
 
-    const successMsg = requiresEmail
-      ? `Áp dụng tạm thời mã ${rawCode} (-${fmt(discount)}₫)! Vui lòng dùng đúng email đã đăng ký Bản tin VIP khi thanh toán.`
-      : `Áp dụng thành công mã ${rawCode}: Giảm ngay ${fmt(discount)}₫!`;
+    const successMsg = `Áp dụng thành công mã ${rawCode}: Giảm ngay ${fmt(discount)}₫!`;
 
     return {
       valid: true,
@@ -380,6 +423,8 @@ class VoucherService {
       minOrder,
       targetAudience,
       requiresEmail,
+      requiresLogin: false,
+      requiresSubscriber: false,
       perUserLimit,
       userUsedCount,
       remainingUserUses: perUserLimit > 0 ? Math.max(0, perUserLimit - userUsedCount) : null,

@@ -291,6 +291,15 @@ block content
                           onclick=`cancelUserOrder('${ord.id}')`
                         ) Hủy đơn hàng
                       if eff === 'completed'
+                        button.btn.btn-sm.profile-reorder-btn(
+                          type="button",
+                          data-order-id=ord.id,
+                          data-order-code=ord.orderCode,
+                          onclick="handleReorderOrder(this)",
+                          style="background: #FEF3C7; color: #92400E; font-weight: 700; border: 1px solid #FDE68A; padding: 6px 12px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem;"
+                        )
+                          i(data-lucide="shopping-cart", style="width: 13px; height: 13px;")
+                          span Mua lại
                         button.btn.btn-sm(
                           type="button",
                           data-order-code=ord.orderCode,
@@ -764,6 +773,25 @@ block content
         ) &times;
       #wishlistCartModalBody(style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px;")
       #wishlistCartModalFooter(style="padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #F8FAFC; display: flex; flex-direction: column; gap: 10px;")
+
+  //- Reorder From Completed Order Result Modal
+  #reorderResultModal(
+    style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); z-index: 9992; align-items: center; justify-content: center; padding: 16px;",
+    onclick="if (event.target === this) closeReorderModal()"
+  )
+    div(style="width: 100%; max-width: 640px; max-height: 90vh; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);")
+      div(style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; background: #0F172A; color: #FFFFFF;")
+        div
+          h3#reorderModalTitle(style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #FFFFFF;") Kết quả mua lại đơn hàng
+          p#reorderModalSub(style="margin: 4px 0 0; font-size: 0.78rem; color: #CBD5E1;") Hệ thống đã đối chiếu từng màu sắc, kích thước và giá hiện tại trước khi đưa vào giỏ hàng.
+        button(
+          type="button",
+          onclick="closeReorderModal()",
+          aria-label="Đóng",
+          style="width: 32px; height: 32px; border-radius: 8px; border: none; background: rgba(255,255,255,0.14); color: #FFFFFF; font-size: 1.1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"
+        ) &times;
+      #reorderModalBody(style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px;")
+      #reorderModalFooter(style="padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #F8FAFC; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;")
 
   include ../partials/return-request-modal
   script(src="/js/vn-banks.js?v=20261201c")
@@ -1859,7 +1887,189 @@ block content
       if (e.key === 'Escape' && wishlistModalState) {
         closeWishlistCartModal();
       }
+      if (e.key === 'Escape') {
+        const rm = document.getElementById('reorderResultModal');
+        if (rm && rm.style.display === 'flex') closeReorderModal();
+      }
     });
+
+    function escReorderHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtReorderVnd(val) {
+      return new Intl.NumberFormat('vi-VN').format(Math.round(Number(val) || 0)) + 'đ';
+    }
+
+    function closeReorderModal() {
+      const modal = document.getElementById('reorderResultModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function openReorderModal(data) {
+      const modal = document.getElementById('reorderResultModal');
+      const titleEl = document.getElementById('reorderModalTitle');
+      const subEl = document.getElementById('reorderModalSub');
+      const bodyEl = document.getElementById('reorderModalBody');
+      const footerEl = document.getElementById('reorderModalFooter');
+      if (!modal || !bodyEl || !footerEl) return;
+
+      const summary = (data && data.summary) || {};
+      const added = (data && Array.isArray(data.added)) ? data.added : [];
+      const unavailable = (data && Array.isArray(data.unavailable)) ? data.unavailable : [];
+      const cart = (data && data.cart) || { totalQuantity: 0, subtotal: 0 };
+
+      if (titleEl) {
+        titleEl.textContent = `Mua lại từ đơn ${data.orderCode || ''}`;
+      }
+      if (subEl) {
+        subEl.textContent = added.length > 0
+          ? 'Các sản phẩm còn hàng đã được thêm vào giỏ theo giá hiện tại — vui lòng xem lại giỏ trước khi đặt đơn mới.'
+          : 'Không có sản phẩm nào đủ điều kiện thêm vào giỏ hàng lúc này.';
+      }
+
+      const pills = [];
+      pills.push(`<span style="background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">Đã thêm ${Number(summary.addedCount) || 0} dòng hàng</span>`);
+      if (Number(summary.priceChangedCount) > 0) {
+        pills.push(`<span style="background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">${summary.priceChangedCount} món thay đổi giá</span>`);
+      }
+      if (Number(summary.quantityAdjustedCount) > 0) {
+        pills.push(`<span style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">${summary.quantityAdjustedCount} món giảm SL theo tồn kho</span>`);
+      }
+      if (Number(summary.unavailableCount) > 0) {
+        pills.push(`<span style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">${summary.unavailableCount} món cần xử lý</span>`);
+      }
+
+      let html = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${pills.join('')}</div>`;
+
+      if (added.length > 0) {
+        const addedRows = added.map(item => {
+          let priceHtml = `<div style="font-size:0.88rem;font-weight:800;color:#0F172A;">${fmtReorderVnd(item.currentPrice)}</div>`;
+          if (item.priceChanged) {
+            const diffSign = item.priceDiff > 0 ? `+${fmtReorderVnd(item.priceDiff)}` : `-${fmtReorderVnd(Math.abs(item.priceDiff))}`;
+            const badgeStyle = item.priceDiff > 0
+              ? 'background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;'
+              : 'background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;';
+            priceHtml += `<div style="margin-top:3px;display:inline-block;padding:2px 7px;border-radius:6px;font-size:0.71rem;font-weight:700;${badgeStyle}">Giá đổi: ${fmtReorderVnd(item.oldPrice)} &rarr; ${fmtReorderVnd(item.currentPrice)} (${diffSign})</div>`;
+          }
+          const qtyNote = item.quantityAdjusted
+            ? `<div style="margin-top:3px;font-size:0.72rem;color:#B45309;font-weight:700;">Chỉ thêm ${item.addedQty}/${item.requestedQty} chiếc (tổng trong giỏ: ${item.cartQtyAfter}/${item.availableStock} còn kho)</div>`
+            : `<div style="margin-top:3px;font-size:0.74rem;color:#475569;">Đã thêm: <strong>x${item.addedQty}</strong> (trong giỏ: ${item.cartQtyAfter})</div>`;
+
+          return `
+            <div style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;">
+              <img src="${escReorderHtml(item.image)}" alt="${escReorderHtml(item.productName)}" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #E2E8F0;flex-shrink:0;">
+              <div style="flex:1;min-width:160px;">
+                <a href="${escReorderHtml(item.productUrl)}" style="font-size:0.86rem;font-weight:700;color:#0F172A;text-decoration:none;">${escReorderHtml(item.productName)}</a>
+                <div style="font-size:0.75rem;color:#64748B;margin-top:2px;">Phân loại: <strong>${escReorderHtml(item.variantLabel)}</strong></div>
+                ${qtyNote}
+              </div>
+              <div style="text-align:right;flex-shrink:0;">${priceHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:0.8rem;font-weight:800;color:#047857;text-transform:uppercase;letter-spacing:0.3px;">Đã thêm vào giỏ hàng (${added.length})</div>
+            ${addedRows}
+          </div>
+        `;
+      }
+
+      if (unavailable.length > 0) {
+        const unavailRows = unavailable.map(item => {
+          const alts = Array.isArray(item.alternatives) ? item.alternatives : [];
+          const altButtons = alts.map(alt =>
+            `<a href="${escReorderHtml(alt.url)}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:0.74rem;font-weight:700;text-decoration:none;">Chọn ${escReorderHtml(alt.label)} (còn ${Number(alt.stock) || 0})</a>`
+          ).join('');
+          const notifyLink = item.canNotifyBackInStock && item.requestedDeepLinkUrl
+            ? `<a href="${escReorderHtml(item.requestedDeepLinkUrl)}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:0.74rem;font-weight:700;text-decoration:none;">Đăng ký báo khi có ${escReorderHtml(item.variantLabel)}</a>`
+            : '';
+
+          return `
+            <div style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid #FECACA;border-radius:10px;background:#FEF2F2;">
+              <img src="${escReorderHtml(item.image)}" alt="${escReorderHtml(item.productName)}" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #FECACA;flex-shrink:0;">
+              <div style="flex:1;min-width:180px;">
+                <div style="font-size:0.86rem;font-weight:700;color:#0F172A;">${escReorderHtml(item.productName)}</div>
+                <div style="font-size:0.75rem;color:#64748B;margin-top:2px;">Đơn cũ: <strong>${escReorderHtml(item.variantLabel)}</strong> &bull; SL: ${item.requestedQty}</div>
+                <div style="font-size:0.77rem;color:#B91C1C;font-weight:700;margin-top:4px;line-height:1.4;">${escReorderHtml(item.reason)}</div>
+                ${(altButtons || notifyLink) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${altButtons}${notifyLink}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:0.8rem;font-weight:800;color:#DC2626;text-transform:uppercase;letter-spacing:0.3px;">Chưa thể tự động thêm (${unavailable.length})</div>
+            ${unavailRows}
+          </div>
+        `;
+      }
+
+      bodyEl.innerHTML = html;
+
+      const cartSubtotalTxt = fmtReorderVnd(cart.subtotal || 0);
+      footerEl.innerHTML = `
+        <div style="margin-right:auto;font-size:0.8rem;color:#475569;">
+          Giỏ hàng hiện tại: <strong>${Number(cart.totalQuantity) || 0} sản phẩm</strong> (${cartSubtotalTxt})
+        </div>
+        <button type="button" onclick="closeReorderModal()" style="padding:9px 15px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;font-weight:700;font-size:0.82rem;cursor:pointer;">Đóng</button>
+        ${(added.length > 0 || Number(cart.totalQuantity) > 0)
+          ? '<a href="/cart" style="padding:9px 18px;border-radius:8px;background:#0F172A;color:#FFFFFF;font-weight:700;font-size:0.82rem;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">Xem &amp; Xác Nhận Giỏ Hàng &rarr;</a>'
+          : ''}
+      `;
+
+      modal.style.display = 'flex';
+    }
+
+    async function handleReorderOrder(btn) {
+      if (!btn) return;
+      const orderId = btn.dataset.orderId || '';
+      if (!orderId) return;
+
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang kiểm tra kho...</span>';
+
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/reorder`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) {
+          throw new Error(payload.message || 'Không thể mua lại đơn hàng này.');
+        }
+
+        const cartData = payload.data.cart;
+        if (cartData && Array.isArray(cartData.items) && typeof window.syncCartItemsFromPayload === 'function') {
+          window.syncCartItemsFromPayload(cartData.items);
+        } else if (typeof window.refreshCartFromServer === 'function') {
+          await window.refreshCartFromServer();
+        }
+
+        openReorderModal(payload.data);
+        if (typeof showToast === 'function') {
+          const hasUnavail = payload.data.unavailable && payload.data.unavailable.length > 0;
+          showToast(payload.message, hasUnavail ? 'info' : 'success');
+        }
+      } catch (err) {
+        if (typeof showToast === 'function') {
+          showToast(err.message || 'Lỗi kết nối máy chủ khi mua lại.', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
 
     async function refreshProfileWishlist() {
       try {

@@ -599,12 +599,12 @@ block content
 
       // Kiểm tra nghiệp vụ Voucher trước khi gửi đơn hàng
       if (appliedVoucher && appliedVoucher.code) {
-        if ((appliedVoucher.targetAudience === 'subscriber' || appliedVoucher.requiresEmail || appliedVoucher.code === 'ATELIER100') && !customerEmail) {
+        if ((appliedVoucher.targetAudience === 'subscriber' || appliedVoucher.code === 'ATELIER100') && !CURRENT_USER_EMAIL) {
+          setAppliedVoucher(null);
+          renderCheckoutSummary();
+          loadCheckoutAvailableVouchers();
           unlockSubmit();
-          showToast(`Voucher ${appliedVoucher.code} yêu cầu bạn phải nhập Địa chỉ email để xác thực quyền lợi!`, 'error');
-          const emailInput = document.getElementById('customerEmail');
-          emailInput.focus();
-          emailInput.style.borderColor = 'var(--accent-coral)';
+          showToast(`Voucher ${appliedVoucher.code} chỉ áp dụng khi bạn đăng nhập tài khoản có email đã đăng ký Bản tin VIP!`, 'error');
           return;
         }
 
@@ -807,7 +807,12 @@ block content
           const limitTag = limitLabel
             ? `<span style="background:#F1F5F9;color:#475569;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:600;">${limitLabel}</span>`
             : '';
-          const actionText = v.requiresLogin ? 'Cần đăng nhập' : 'Áp dụng';
+          const actionText = v.requiresLogin
+            ? 'Cần đăng nhập'
+            : (v.requiresSubscriber ? 'Cần ĐK VIP Mail' : 'Áp dụng');
+          const actionColor = v.requiresLogin
+            ? '#64748B'
+            : (v.requiresSubscriber ? '#B45309' : '#2563EB');
 
           return `
             <div onclick="pickCheckoutVoucher('${v.code}', ${Boolean(v.requiresLogin)})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#0F172A';this.style.background='#F1F5F9';" onmouseout="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';">
@@ -819,7 +824,7 @@ block content
                 </div>
                 <div style="font-size:0.72rem;color:#475569;">${valLabel} &bull; ${minLabel}</div>
               </div>
-              <span style="font-size:0.72rem;font-weight:700;color:${v.requiresLogin ? '#64748B' : '#2563EB'};white-space:nowrap;">${actionText}</span>
+              <span style="font-size:0.72rem;font-weight:700;color:${actionColor};white-space:nowrap;">${actionText}</span>
             </div>
           `;
         }).join('');

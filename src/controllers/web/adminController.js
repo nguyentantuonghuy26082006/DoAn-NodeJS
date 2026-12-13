@@ -3,6 +3,7 @@ const chatConfigStore = require('../../services/chatConfigStore');
 const supportChatStore = require('../../services/supportChatStore');
 const returnRequestStore = require('../../services/returnRequestStore');
 const inventoryLogStore = require('../../services/inventoryLogStore');
+const priceHistoryStore = require('../../services/priceHistoryStore');
 const { buildActiveProductCatalog } = require('../api/inventoryController');
 const { getMembershipTier } = require('../../utils/membershipHelper');
 const orderWorkflow = require('../../utils/orderWorkflow');
@@ -875,6 +876,52 @@ const renderInventory = async (req, res) => {
   }
 };
 
+// @desc    Admin Price Change Audit Ledger
+// @route   GET /admin/price-history
+const renderPriceHistory = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  try {
+    const {
+      productId = '',
+      variantKey = '',
+      changeType = '',
+      search = '',
+      dateFrom = '',
+      dateTo = '',
+      page = 1
+    } = req.query || {};
+
+    const result = await priceHistoryStore.listLogs({
+      productId,
+      variantKey,
+      changeType,
+      search,
+      dateFrom,
+      dateTo,
+      page: Number(page) || 1,
+      limit: 30
+    });
+
+    const activeProducts = buildActiveProductCatalog();
+
+    res.render('pages/admin/price-history', {
+      title: 'Lịch Sử Thay Đổi Giá | Atelier Admin',
+      logs: result.logs,
+      stats: result.stats,
+      pagination: result.pagination,
+      products: activeProducts,
+      query: req.query || {},
+      currentPath: '/admin/price-history'
+    });
+  } catch (error) {
+    console.error('Error rendering admin price history page:', error);
+    res.status(500).render('pages/404', {
+      title: 'Lỗi Tải Lịch Sử Thay Đổi Giá',
+      message: 'Đã xảy ra lỗi khi tải lịch sử thay đổi giá sản phẩm.'
+    });
+  }
+};
+
 module.exports = {
   renderDashboard,
   renderProducts,
@@ -884,6 +931,7 @@ module.exports = {
   renderOrders,
   renderReturns,
   renderInventory,
+  renderPriceHistory,
   renderVouchers,
   renderUsers,
   renderRoles,

@@ -4,6 +4,8 @@ const dbStore = require('../../services/dbStore');
 const pricingPolicy = require('../../utils/pricingPolicy');
 const sizeCatalog = require('../../utils/sizeCatalog');
 const stockAlertStore = require('../../services/stockAlertStore');
+const inventoryLogStore = require('../../services/inventoryLogStore');
+const priceHistoryStore = require('../../services/priceHistoryStore');
 const { resolveUploadedFileUrl } = require('../../middleware/upload');
 
 /**
@@ -198,7 +200,7 @@ const getProductById = (req, res) => {
 
 // @desc    Create new product (Admin only)
 // @route   POST /api/products
-const createProduct = (req, res) => {
+const createProduct = async (req, res) => {
   try {
     const cleanName = String(req.body.name || '').trim();
     if (!cleanName) {
@@ -243,8 +245,16 @@ const createProduct = (req, res) => {
         categoryName,
         categorySlug
       },
-      { actor: req.user }
+      {
+        actor: req.user,
+        priceChangeReason: req.body?.priceChangeReason || ''
+      }
     );
+
+    await Promise.allSettled([
+      inventoryLogStore.flushPendingWrites(),
+      priceHistoryStore.flushPendingWrites()
+    ]);
 
     return res.status(201).json({
       success: true,
@@ -281,7 +291,8 @@ const updateProduct = async (req, res) => {
 
     const updated = dbStore.updateProduct(id, updatePayload, {
       actor: req.user,
-      stockChangeReason: req.body?.stockChangeReason || ''
+      stockChangeReason: req.body?.stockChangeReason || '',
+      priceChangeReason: req.body?.priceChangeReason || ''
     });
 
     if (!updated) {
@@ -291,9 +302,15 @@ const updateProduct = async (req, res) => {
       });
     }
 
-    const notifyRes = await stockAlertStore
-      .flushPendingNotifications(8000)
-      .catch(() => ({ sentCount: 0, failedCount: 0 }));
+    const [, , notifySettled] = await Promise.allSettled([
+      inventoryLogStore.flushPendingWrites(),
+      priceHistoryStore.flushPendingWrites(),
+      stockAlertStore.flushPendingNotifications(8000)
+    ]);
+    const notifyRes =
+      notifySettled && notifySettled.status === 'fulfilled' && notifySettled.value
+        ? notifySettled.value
+        : { sentCount: 0, failedCount: 0 };
     const sentCount = Number(notifyRes && notifyRes.sentCount) || 0;
 
     return res.status(200).json({

@@ -1,0 +1,359 @@
+extends ../../layouts/main
+
+block content
+  .admin-layout
+    include ../../partials/admin-sidebar
+
+    main.admin-content(style="padding: 28px 36px 60px; min-width: 0; background: #F8FAFC;")
+      .admin-page-header(style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;")
+        div
+          .breadcrumb-trail(style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 6px;")
+            span Atelier System
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            a(href="/admin/products", style="color: inherit; text-decoration: none; font-weight: 600;") Quản Lý Sản Phẩm
+            span.breadcrumb-separator(style="margin: 0 6px;") /
+            span.current(style="color: var(--text-main); font-weight: 600;") Lịch Sử Thay Đổi Giá
+          h1(style="font-size: 1.625rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px;")
+            i(data-lucide="trending-up", style="width: 26px; height: 26px; color: #C5A059;")
+            | Lịch Sử Thay Đổi Giá Sản Phẩm
+          p(style="color: var(--text-muted); font-size: 0.85rem; margin: 6px 0 0;")
+            | Theo dõi chi tiết giá bán trước &rarr; sau, giá niêm yết, % chênh lệch, người chỉnh sửa, thời điểm và từng phiên bản màu/size được áp dụng.
+        div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+          a(href="/admin/products", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #334155; font-weight: 700; font-size: 0.83rem; text-decoration: none;")
+            i(data-lucide="arrow-left", style="width: 15px; height: 15px;")
+            span Quản lý sản phẩm
+          a(href="/admin/inventory", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #FDE68A; background: #FFFBEB; color: #92400E; font-weight: 700; font-size: 0.83rem; text-decoration: none;")
+            i(data-lucide="history", style="width: 15px; height: 15px;")
+            span Lịch sử tồn kho
+          button#btnExportPriceCsv(type="button", onclick="exportPriceHistoryCsv()", style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #0F172A; font-weight: 700; font-size: 0.83rem; cursor: pointer;")
+            i(data-lucide="download", style="width: 15px; height: 15px;")
+            span Xuất CSV
+
+      //- 4 KPI Cards
+      - const st = stats || { totalChanges: 0, increaseCount: 0, decreaseCount: 0, originalOnlyCount: 0, affectedProductsCount: 0 }
+      .kpi-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px;")
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #0F172A; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #64748B; text-transform: uppercase;") Tổng Lượt Ghi Nhận Giá
+          #kpiPriceTotal(style="font-size: 1.55rem; font-weight: 800; color: #0F172A; margin-top: 6px; font-variant-numeric: tabular-nums;")= st.totalChanges
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Bao gồm khởi tạo, tăng/giảm &amp; đổi niêm yết
+        .kpi-card(role="button", tabindex="0", onclick="quickFilterPriceType('price_increase')", title="Bấm để lọc các lượt tăng giá bán", style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #DC2626; border-radius: 10px; padding: 18px 20px; cursor: pointer;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #B91C1C; text-transform: uppercase;") Lượt Tăng Giá (+)
+          #kpiPriceIncrease(style="font-size: 1.55rem; font-weight: 800; color: #DC2626; margin-top: 6px; font-variant-numeric: tabular-nums;")= st.increaseCount
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Điều chỉnh tăng giá bán thực tế
+        .kpi-card(role="button", tabindex="0", onclick="quickFilterPriceType('price_decrease')", title="Bấm để lọc các lượt giảm giá bán", style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #059669; border-radius: 10px; padding: 18px 20px; cursor: pointer;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #047857; text-transform: uppercase;") Lượt Giảm Giá (-)
+          #kpiPriceDecrease(style="font-size: 1.55rem; font-weight: 800; color: #059669; margin-top: 6px; font-variant-numeric: tabular-nums;")= st.decreaseCount
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Điều chỉnh hạ giá hoặc khuyến mãi
+        .kpi-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-left: 4px solid #D97706; border-radius: 10px; padding: 18px 20px;")
+          div(style="font-size: 0.75rem; font-weight: 700; color: #B45309; text-transform: uppercase;") Sản Phẩm Đã Có Log Giá
+          #kpiPriceProducts(style="font-size: 1.55rem; font-weight: 800; color: #D97706; margin-top: 6px; font-variant-numeric: tabular-nums;")= `${st.affectedProductsCount} mẫu`
+          div(style="font-size: 0.73rem; color: #64748B; margin-top: 4px;") Đổi giá niêm yết riêng: #{st.originalOnlyCount} lượt
+
+      //- Filters Card
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 14px;")
+        .status-filter-pills(style="display: flex; gap: 6px; flex-wrap: wrap;")
+          button.price-filter-pill.active(type="button", data-type="", onclick="setPriceTypeFilter(this, '')") Tất cả
+          button.price-filter-pill(type="button", data-type="price_increase", onclick="setPriceTypeFilter(this, 'price_increase')") Tăng giá (+)
+          button.price-filter-pill(type="button", data-type="price_decrease", onclick="setPriceTypeFilter(this, 'price_decrease')") Giảm giá (-)
+          button.price-filter-pill(type="button", data-type="original_price_change", onclick="setPriceTypeFilter(this, 'original_price_change')") Đổi giá niêm yết
+          button.price-filter-pill(type="button", data-type="variant_added", onclick="setPriceTypeFilter(this, 'variant_added')") Thêm phiên bản
+          button.price-filter-pill(type="button", data-type="mode_change", onclick="setPriceTypeFilter(this, 'mode_change')") Đổi cấu trúc giá
+          button.price-filter-pill(type="button", data-type="initial_price", onclick="setPriceTypeFilter(this, 'initial_price')") Khởi tạo giá
+
+        div(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end;")
+          div
+            label(for="phFilterProduct", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Sản phẩm
+            select#phFilterProduct(onchange="onPriceFilterProductChange()", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              option(value="") Tất cả sản phẩm
+              each p in (products || [])
+                option(value=p.id, selected=(query && query.productId === p.id))= p.name
+          div
+            label(for="phFilterVariant", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Phiên bản Màu / Size
+            select#phFilterVariant(onchange="loadPriceHistoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              option(value="") Tất cả phiên bản
+          div
+            label(for="phFilterDateFrom", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Từ ngày
+            input#phFilterDateFrom(type="date", value=(query && query.dateFrom) || '', onchange="loadPriceHistoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+          div
+            label(for="phFilterDateTo", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Đến ngày
+            input#phFilterDateTo(type="date", value=(query && query.dateTo) || '', onchange="loadPriceHistoryLogs(1)", style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+          div(style="grid-column: span 2;")
+            label(for="phFilterSearch", style="display: block; font-size: 0.73rem; font-weight: 700; color: #475569; margin-bottom: 4px;") Tìm kiếm nhanh
+            div(style="display: flex; gap: 8px;")
+              input#phFilterSearch(type="text", value=(query && query.search) || '', placeholder="Nhập tên SP, phiên bản màu/size, người sửa, lý do...", onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadPriceHistoryLogs(1); }", style="flex: 1; height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.83rem; background: #FFF;")
+              button.btn(type="button", onclick="loadPriceHistoryLogs(1)", style="height: 38px; padding: 0 16px; border-radius: 8px; border: none; background: #0F172A; color: #FFF; font-weight: 700; font-size: 0.83rem; cursor: pointer;") Lọc
+              button.btn(type="button", onclick="resetPriceHistoryFilters()", title="Xóa bộ lọc", style="height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; color: #475569; font-weight: 700; font-size: 0.83rem; cursor: pointer;") Đặt lại
+
+      //- Ledger Table
+      .admin-card(style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden;")
+        .table-responsive
+          table.data-table(style="width: 100%; border-collapse: collapse;")
+            thead
+              tr(style="background: #F8FAFC; border-bottom: 1px solid var(--border-subtle);")
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Thời Điểm
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Sản Phẩm &amp; Phiên Bản
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Loại Thay Đổi
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Giá Bán (Trước &rarr; Sau)
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Niêm Yết &amp; % Giảm
+                th(style="padding: 13px 16px; text-align: left; font-size: 0.74rem; color: #64748B; text-transform: uppercase;") Người Sửa &amp; Lý Do
+            tbody#phLogsTbody
+              tr
+                td(colspan="6", style="text-align: center; padding: 36px; color: #64748B;") Đang tải lịch sử thay đổi giá...
+        #phPagination(style="padding: 14px 20px; border-top: 1px solid #F1F5F9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;")
+
+  style.
+    .price-filter-pill {
+      padding: 6px 13px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .price-filter-pill.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+  script.
+    const INITIAL_PRICE_LOGS = !{JSON.stringify(logs || []).replace(/</g, '\\u003c')};
+    const INITIAL_PRICE_STATS = !{JSON.stringify(stats || {}).replace(/</g, '\\u003c')};
+    const INITIAL_PRICE_PAGINATION = !{JSON.stringify(pagination || { page: 1, totalPages: 1, totalItems: 0 }).replace(/</g, '\\u003c')};
+    const PRICE_PRODUCTS_CATALOG = !{JSON.stringify(products || []).replace(/</g, '\\u003c')};
+    let currentChangeType = !{JSON.stringify((query && query.changeType) || '').replace(/</g, '\\u003c')};
+    let currentPricePage = Number((INITIAL_PRICE_PAGINATION && INITIAL_PRICE_PAGINATION.page) || 1);
+
+    function esc(v) {
+      return String(v || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour12: false
+      });
+    }
+
+    function fmtVnd(val) {
+      return new Intl.NumberFormat('vi-VN').format(Math.round(Number(val) || 0)) + 'đ';
+    }
+
+    function populatePriceFilterVariants(productId, selectedKey = '') {
+      const sel = document.getElementById('phFilterVariant');
+      if (!sel) return;
+      const prod = PRICE_PRODUCTS_CATALOG.find(p => p.id === productId);
+      if (!prod || !Array.isArray(prod.skus) || prod.skus.length <= 1) {
+        sel.innerHTML = '<option value="">Tất cả phiên bản</option>';
+        return;
+      }
+      sel.innerHTML = ['<option value="">Tất cả phiên bản</option>']
+        .concat(
+          prod.skus.map(s => {
+            const val = s.variantId || s.sizeName || '';
+            const selected = selectedKey && val === selectedKey ? 'selected' : '';
+            return `<option value="${esc(val)}" ${selected}>${esc(s.label)}</option>`;
+          })
+        )
+        .join('');
+    }
+
+    function onPriceFilterProductChange() {
+      const pid = (document.getElementById('phFilterProduct') || {}).value || '';
+      populatePriceFilterVariants(pid, '');
+      loadPriceHistoryLogs(1);
+    }
+
+    function setPriceTypeFilter(btn, typeVal) {
+      currentChangeType = typeVal || '';
+      document.querySelectorAll('.price-filter-pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadPriceHistoryLogs(1);
+    }
+
+    function quickFilterPriceType(typeVal) {
+      const pill = document.querySelector(`.price-filter-pill[data-type="${typeVal}"]`);
+      if (pill) setPriceTypeFilter(pill, typeVal);
+    }
+
+    function resetPriceHistoryFilters() {
+      const pSel = document.getElementById('phFilterProduct');
+      const vSel = document.getElementById('phFilterVariant');
+      const df = document.getElementById('phFilterDateFrom');
+      const dt = document.getElementById('phFilterDateTo');
+      const sr = document.getElementById('phFilterSearch');
+      if (pSel) pSel.value = '';
+      if (vSel) vSel.innerHTML = '<option value="">Tất cả phiên bản</option>';
+      if (df) df.value = '';
+      if (dt) dt.value = '';
+      if (sr) sr.value = '';
+      const allBtn = document.querySelector('.price-filter-pill[data-type=""]');
+      setPriceTypeFilter(allBtn, '');
+    }
+
+    function buildPriceQueryParams(page = 1) {
+      const qs = new URLSearchParams();
+      qs.set('page', String(page));
+      qs.set('limit', '30');
+      const pid = (document.getElementById('phFilterProduct') || {}).value || '';
+      const vk = (document.getElementById('phFilterVariant') || {}).value || '';
+      const df = (document.getElementById('phFilterDateFrom') || {}).value || '';
+      const dt = (document.getElementById('phFilterDateTo') || {}).value || '';
+      const sr = ((document.getElementById('phFilterSearch') || {}).value || '').trim();
+      if (pid) qs.set('productId', pid);
+      if (vk) qs.set('variantKey', vk);
+      if (currentChangeType) qs.set('changeType', currentChangeType);
+      if (df) qs.set('dateFrom', df);
+      if (dt) qs.set('dateTo', dt);
+      if (sr) qs.set('search', sr);
+      return qs;
+    }
+
+    function exportPriceHistoryCsv() {
+      const qs = buildPriceQueryParams(1);
+      qs.delete('page');
+      qs.delete('limit');
+      window.location.href = `/api/price-history/export?${qs.toString()}`;
+    }
+
+    function renderPriceStats(st) {
+      if (!st) return;
+      const elTotal = document.getElementById('kpiPriceTotal');
+      const elInc = document.getElementById('kpiPriceIncrease');
+      const elDec = document.getElementById('kpiPriceDecrease');
+      const elProd = document.getElementById('kpiPriceProducts');
+      if (elTotal) elTotal.textContent = Number(st.totalChanges) || 0;
+      if (elInc) elInc.textContent = Number(st.increaseCount) || 0;
+      if (elDec) elDec.textContent = Number(st.decreaseCount) || 0;
+      if (elProd) elProd.textContent = `${Number(st.affectedProductsCount) || 0} mẫu`;
+    }
+
+    function renderPriceTable(rows, pagination) {
+      const tbody = document.getElementById('phLogsTbody');
+      const pagEl = document.getElementById('phPagination');
+      if (!tbody || !pagEl) return;
+
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:42px;color:#64748B;">Chưa có bản ghi thay đổi giá nào khớp với bộ lọc hiện tại.</td></tr>';
+      } else {
+        tbody.innerHTML = rows.map(r => {
+          const delta = Number(r.priceDelta) || 0;
+          const pct = r.priceDeltaPercent !== null && r.priceDeltaPercent !== undefined ? Number(r.priceDeltaPercent) : null;
+          let deltaBadge = '<span style="color:#64748B;font-weight:700;font-size:0.76rem;">Không đổi giá bán</span>';
+          if (delta > 0) {
+            deltaBadge = `<span style="background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:800;">+${fmtVnd(delta)}${pct !== null ? ` (+${pct}%)` : ''}</span>`;
+          } else if (delta < 0) {
+            deltaBadge = `<span style="background:#ECFDF5;color:#047857;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:800;">-${fmtVnd(Math.abs(delta))}${pct !== null ? ` (${pct}%)` : ''}</span>`;
+          }
+
+          const origBefore = Number(r.originalPriceBefore) || 0;
+          const origAfter = Number(r.originalPriceAfter) || 0;
+          const origHtml = origBefore === origAfter
+            ? `<div style="font-size:0.8rem;color:#475569;font-weight:600;">${fmtVnd(origAfter)}</div>`
+            : `<div style="font-size:0.8rem;font-weight:700;color:#0F172A;">${fmtVnd(origBefore)} &rarr; ${fmtVnd(origAfter)}</div>`;
+
+          const discChanged = (Number(r.discountBefore) || 0) !== (Number(r.discountAfter) || 0);
+          const discHtml = discChanged
+            ? `<div style="font-size:0.72rem;color:#B45309;font-weight:700;margin-top:3px;">Giảm giá: ${Number(r.discountBefore) || 0}% &rarr; ${Number(r.discountAfter) || 0}%</div>`
+            : (Number(r.discountAfter) > 0 ? `<div style="font-size:0.72rem;color:#64748B;margin-top:3px;">Giảm ${Number(r.discountAfter)}%</div>` : '');
+
+          const scopeHint = r.priceScope === 'product' ? 'Cấp sản phẩm' : (r.priceScope === 'size' ? 'Cấp size' : 'Cấp biến thể');
+
+          return `
+            <tr style="border-bottom:1px solid #F1F5F9;">
+              <td style="padding:13px 16px;vertical-align:top;white-space:nowrap;">
+                <div style="font-weight:700;color:#0F172A;font-size:0.82rem;">${esc(fmtDate(r.createdAt))}</div>
+                <div style="font-family:monospace;font-size:0.71rem;color:#94A3B8;margin-top:3px;">${esc(r.id)}</div>
+              </td>
+              <td style="padding:13px 16px;vertical-align:top;">
+                <div style="display:flex;align-items:flex-start;gap:10px;">
+                  <img src="${esc(r.productImage || '/images/placeholder-accessory.svg')}" alt="" onerror="this.onerror=null;this.src='/images/placeholder-accessory.svg';" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid #E2E8F0;flex-shrink:0;">
+                  <div>
+                    <a href="/admin/products/edit/${encodeURIComponent(r.productId)}" style="font-weight:700;color:#0F172A;font-size:0.84rem;text-decoration:none;">${esc(r.productName)}</a>
+                    <div style="margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span style="background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;padding:2px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;">${esc(r.variantLabel)}</span>
+                      <span style="font-size:0.7rem;color:#64748B;">${esc(scopeHint)}</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td style="padding:13px 16px;vertical-align:top;white-space:nowrap;">
+                <span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;background:${esc(r.badgeBg)};color:${esc(r.badgeColor)};border:1px solid ${esc(r.badgeBorder)};">${esc(r.changeShortLabel || r.changeLabel)}</span>
+              </td>
+              <td style="padding:13px 16px;vertical-align:top;white-space:nowrap;">
+                <div style="font-size:0.86rem;font-weight:800;color:#0F172A;">
+                  <span style="color:#64748B;font-weight:600;">${fmtVnd(r.priceBefore)}</span>
+                  <span style="margin:0 5px;color:#94A3B8;">&rarr;</span>
+                  <span>${fmtVnd(r.priceAfter)}</span>
+                </div>
+                <div style="margin-top:4px;">${deltaBadge}</div>
+              </td>
+              <td style="padding:13px 16px;vertical-align:top;white-space:nowrap;">
+                ${origHtml}
+                ${discHtml}
+              </td>
+              <td style="padding:13px 16px;vertical-align:top;max-width:290px;">
+                <div style="font-size:0.81rem;color:#1E293B;line-height:1.4;">${esc(r.reason)}</div>
+                <div style="font-size:0.73rem;color:#64748B;margin-top:4px;">
+                  Người sửa: <strong style="color:#0F172A;">${esc(r.actorName || 'Quản trị viên')}</strong>
+                  ${r.actorRole ? ` <span style="background:#F1F5F9;color:#475569;padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">${esc(r.actorRole)}</span>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (pagination) {
+        currentPricePage = pagination.page || 1;
+        pagEl.innerHTML = `
+          <div style="font-size:0.8rem;color:#64748B;">Trang ${pagination.page}/${pagination.totalPages} &bull; Tổng ${pagination.totalItems} lượt ghi nhận</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" ${pagination.page <= 1 ? 'disabled' : ''} onclick="loadPriceHistoryLogs(${pagination.page - 1})" style="padding:6px 12px;border-radius:7px;border:1px solid #CBD5E1;background:#FFF;font-size:0.8rem;font-weight:700;cursor:pointer;">Trước</button>
+            <button type="button" ${pagination.page >= pagination.totalPages ? 'disabled' : ''} onclick="loadPriceHistoryLogs(${pagination.page + 1})" style="padding:6px 12px;border-radius:7px;border:1px solid #CBD5E1;background:#FFF;font-size:0.8rem;font-weight:700;cursor:pointer;">Sau</button>
+          </div>
+        `;
+      }
+    }
+
+    async function loadPriceHistoryLogs(page = 1) {
+      const qs = buildPriceQueryParams(page);
+      try {
+        const res = await fetch(`/api/price-history/logs?${qs.toString()}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success) throw new Error(payload.message || 'Lỗi tải lịch sử giá');
+        renderPriceStats(payload.stats);
+        renderPriceTable(payload.data || [], payload.pagination);
+      } catch (err) {
+        if (typeof window.showToast === 'function') window.showToast(err.message || 'Không thể tải lịch sử giá.', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.price-filter-pill').forEach(p => {
+        p.classList.toggle('active', (p.getAttribute('data-type') || '') === currentChangeType);
+      });
+      const initialPid = (document.getElementById('phFilterProduct') || {}).value || '';
+      const initialVar = !{JSON.stringify((query && query.variantKey) || '').replace(/</g, '\\u003c')};
+      populatePriceFilterVariants(initialPid, initialVar);
+      renderPriceStats(INITIAL_PRICE_STATS);
+      renderPriceTable(INITIAL_PRICE_LOGS, INITIAL_PRICE_PAGINATION);
+      if (window.lucide) lucide.createIcons();
+    });
+

@@ -344,7 +344,12 @@ block content
           const limitTag = limitLabel
             ? `<span style="background:#F1F5F9;color:#475569;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:600;">${limitLabel}</span>`
             : '';
-          const actionText = v.requiresLogin ? 'Đăng nhập để dùng' : 'Dùng ngay';
+          const actionText = v.requiresLogin
+            ? 'Đăng nhập để dùng'
+            : (v.requiresSubscriber ? 'Cần ĐK VIP Mail' : 'Dùng ngay');
+          const actionColor = v.requiresLogin
+            ? '#64748B'
+            : (v.requiresSubscriber ? '#B45309' : '#2563EB');
 
           return `
             <div onclick="pickCartVoucher('${v.code}', ${Boolean(v.requiresLogin)})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#0F172A';this.style.background='#F1F5F9';" onmouseout="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';">
@@ -356,7 +361,7 @@ block content
                 </div>
                 <div style="font-size:0.72rem;color:#475569;">${valLabel} &bull; ${minLabel}</div>
               </div>
-              <span style="font-size:0.72rem;font-weight:700;color:${v.requiresLogin ? '#64748B' : '#2563EB'};white-space:nowrap;">${actionText}</span>
+              <span style="font-size:0.72rem;font-weight:700;color:${actionColor};white-space:nowrap;">${actionText}</span>
             </div>
           `;
         }).join('');

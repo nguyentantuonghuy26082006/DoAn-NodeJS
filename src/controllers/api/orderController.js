@@ -9,6 +9,7 @@ const storePolicy = require('../../utils/storePolicy');
 const { resolveAndVerifyTrackedOrder } = require('../../utils/orderTrackingHelper');
 const sizeCatalog = require('../../utils/sizeCatalog');
 const stockAlertStore = require('../../services/stockAlertStore');
+const reorderService = require('../../services/reorderService');
 
 const TRACK_RATE_WINDOW_MS = 5 * 60 * 1000;
 const TRACK_RATE_MAX_ATTEMPTS = 15;
@@ -109,7 +110,9 @@ const verifyVoucher = (req, res) => {
         success: false,
         valid: false,
         message: result.message,
-        minOrder: result.minOrder
+        minOrder: result.minOrder,
+        requiresLogin: Boolean(result.requiresLogin),
+        requiresSubscriber: Boolean(result.requiresSubscriber)
       });
     }
 
@@ -412,7 +415,7 @@ const createOrder = async (req, res) => {
         if (verifiedVoucherCode) {
           voucherService.markVoucherAsUsed(
             verifiedVoucherCode,
-            customerEmail || (req.user ? req.user.email : ''),
+            (req.user && req.user.email) || customerEmail || '',
             newOrder.orderCode
           );
         }
@@ -1123,6 +1126,38 @@ const unlockCheckoutTarget = (req, res) => {
   }
 };
 
+// @desc    Reorder items from a completed order into user's cart with live stock/price check
+// @route   POST /api/orders/:id/reorder
+const reorderOrder = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  try {
+    const result = reorderService.reorderFromOrder({
+      orderId: req.params.id,
+      user: req.user || null
+    });
+
+    if (!result.ok) {
+      return res.status(result.statusCode || 400).json({
+        success: false,
+        code: result.code || 'REORDER_FAILED',
+        message: result.message
+      });
+    }
+
+    return res.status(result.statusCode || 200).json({
+      success: true,
+      message: result.message,
+      data: result.data
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi xử lý mua lại đơn hàng.',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   getOrders,
   getOrderById,
@@ -1143,5 +1178,6 @@ module.exports = {
   getCheckoutPolicy,
   getCheckoutRestrictions,
   lockCheckoutTarget,
-  unlockCheckoutTarget
+  unlockCheckoutTarget,
+  reorderOrder
 };

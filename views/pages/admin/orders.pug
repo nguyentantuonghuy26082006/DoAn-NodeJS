@@ -96,6 +96,10 @@ block content
           .kpi-footnote(style="font-size: 0.72rem;") Đơn giao thành công
 
       //- Clean 2-Tier Filter & Search Toolbar
+      - const allowedOrderStatuses = ['all', 'actionable', 'pending', 'confirmed', 'shipping', 'awaiting_payment', 'reconciling', 'completed', 'cancelled', 'expired', 'trash']
+      - const rawQueryStatus = (query && query.status) ? String(query.status).trim().toLowerCase() : ''
+      - const initialStatusFilter = allowedOrderStatuses.includes(rawQueryStatus) ? rawQueryStatus : 'all'
+      - const isActionableGroupInit = ['actionable', 'pending', 'confirmed', 'shipping'].includes(initialStatusFilter)
       .orders-toolbar
         .orders-toolbar-top
           .orders-search-wrap
@@ -109,13 +113,13 @@ block content
             button#adminSearchClearBtn.orders-search-clear(type="button", onclick="clearAdminOrderSearch()", title="Xóa tìm kiếm") &times;
 
           .orders-toolbar-utils#ordersUtilityTabs
-            button.orders-util-btn(type="button", data-status="all", onclick="selectOrderFilter('all')")
+            button.orders-util-btn(type="button", data-status="all", onclick="selectOrderFilter('all')", class=(initialStatusFilter === 'all' ? 'active' : ''))
               span Tất cả
               span.orders-tab-count
                 | (
                 span(data-count-for="all")= allOrders.length
                 | )
-            button.orders-util-btn.util-trash(type="button", data-status="trash", onclick="selectOrderFilter('trash')")
+            button.orders-util-btn.util-trash(type="button", data-status="trash", onclick="selectOrderFilter('trash')", class=(initialStatusFilter === 'trash' ? 'active' : ''))
               i(data-lucide="trash-2", style="width: 14px; height: 14px;")
               span Thùng rác
               span.orders-tab-count#tabTrashCount
@@ -125,37 +129,37 @@ block content
 
         //- Primary Workflow Stage Tabs (6 clean underline tabs)
         .orders-primary-tabs#primaryOrderTabs
-          button.orders-tab-btn.active(type="button", data-status="actionable", onclick="selectOrderFilter('actionable')")
+          button.orders-tab-btn(type="button", data-status="actionable", onclick="selectOrderFilter('actionable')", class=(isActionableGroupInit ? 'active' : ''))
             span Cần xử lý
             span.orders-tab-count
               | (
               span(data-count-for="actionable")= actionableCount
               | )
-          button.orders-tab-btn(type="button", data-status="awaiting_payment", onclick="selectOrderFilter('awaiting_payment')")
+          button.orders-tab-btn(type="button", data-status="awaiting_payment", onclick="selectOrderFilter('awaiting_payment')", class=(initialStatusFilter === 'awaiting_payment' ? 'active' : ''))
             span Chờ thanh toán
             span.orders-tab-count
               | (
               span(data-count-for="awaiting_payment")= awaitingPayCount
               | )
-          button.orders-tab-btn(type="button", data-status="reconciling", onclick="selectOrderFilter('reconciling')", class=(reconcilingCount > 0 ? 'has-alert' : ''))
+          button.orders-tab-btn(type="button", data-status="reconciling", onclick="selectOrderFilter('reconciling')", class=[initialStatusFilter === 'reconciling' ? 'active' : '', reconcilingCount > 0 ? 'has-alert' : ''])
             span Chờ đối soát
             span.orders-tab-count
               | (
               span(data-count-for="reconciling")= reconcilingCount
               | )
-          button.orders-tab-btn(type="button", data-status="completed", onclick="selectOrderFilter('completed')")
+          button.orders-tab-btn(type="button", data-status="completed", onclick="selectOrderFilter('completed')", class=(initialStatusFilter === 'completed' ? 'active' : ''))
             span Hoàn thành
             span.orders-tab-count
               | (
               span(data-count-for="completed")= completedCount
               | )
-          button.orders-tab-btn(type="button", data-status="cancelled", onclick="selectOrderFilter('cancelled')")
+          button.orders-tab-btn(type="button", data-status="cancelled", onclick="selectOrderFilter('cancelled')", class=(initialStatusFilter === 'cancelled' ? 'active' : ''))
             span Đã hủy
             span.orders-tab-count
               | (
               span(data-count-for="cancelled")= cancelledCount
               | )
-          button.orders-tab-btn(type="button", data-status="expired", onclick="selectOrderFilter('expired')")
+          button.orders-tab-btn(type="button", data-status="expired", onclick="selectOrderFilter('expired')", class=(initialStatusFilter === 'expired' ? 'active' : ''))
             span Hết hạn
             span.orders-tab-count
               | (
@@ -163,27 +167,27 @@ block content
               | )
 
         //- Contextual Sub-Filter Strip for Operational Stages
-        .orders-subfilter-bar#actionableSubTabs
+        .orders-subfilter-bar#actionableSubTabs(style=(isActionableGroupInit ? '' : 'display: none;'))
           span.orders-subfilter-label Lọc nhanh:
-          button.orders-subchip.active(type="button", data-status="actionable", onclick="selectOrderFilter('actionable')")
+          button.orders-subchip(type="button", data-status="actionable", onclick="selectOrderFilter('actionable')", class=(initialStatusFilter === 'actionable' ? 'active' : ''))
             span Tất cả
             span.orders-tab-count
               | (
               span(data-count-for="actionable")= actionableCount
               | )
-          button.orders-subchip(type="button", data-status="pending", onclick="selectOrderFilter('pending')")
+          button.orders-subchip(type="button", data-status="pending", onclick="selectOrderFilter('pending')", class=(initialStatusFilter === 'pending' ? 'active' : ''))
             span Chờ duyệt
             span.orders-tab-count
               | (
               span(data-count-for="pending")= pendingCount
               | )
-          button.orders-subchip(type="button", data-status="confirmed", onclick="selectOrderFilter('confirmed')")
+          button.orders-subchip(type="button", data-status="confirmed", onclick="selectOrderFilter('confirmed')", class=(initialStatusFilter === 'confirmed' ? 'active' : ''))
             span Đã xác nhận
             span.orders-tab-count
               | (
               span(data-count-for="confirmed")= confirmedCount
               | )
-          button.orders-subchip(type="button", data-status="shipping", onclick="selectOrderFilter('shipping')")
+          button.orders-subchip(type="button", data-status="shipping", onclick="selectOrderFilter('shipping')", class=(initialStatusFilter === 'shipping' ? 'active' : ''))
             span Đang giao
             span.orders-tab-count
               | (
@@ -227,7 +231,7 @@ block content
                   - const isDeletable = ['completed', 'cancelled', 'expired'].includes(effStatus)
                   tr.order-clean-row(
                     id=`order-row-${ord.id}`,
-                    data-code=ord.orderCode.toLowerCase(),
+                    data-code=(ord.orderCode || '').toLowerCase(),
                     data-phone=(ord.customerPhone || '').replace(/[^\d]/g, ''),
                     data-name=(ord.customerName || '').toLowerCase(),
                     data-txno=(ord.paymentTransactionNo || '').toLowerCase(),
@@ -407,7 +411,7 @@ block content
                   - const extraItemsCount = (ord.items && ord.items.length > 1) ? ord.items.length - 1 : 0
                   tr.order-clean-row.trash-row(
                     id=`order-row-${ord.id}`,
-                    data-code=ord.orderCode.toLowerCase(),
+                    data-code=(ord.orderCode || '').toLowerCase(),
                     data-phone=(ord.customerPhone || '').replace(/[^\d]/g, ''),
                     data-name=(ord.customerName || '').toLowerCase(),
                     data-status="trash",
@@ -819,7 +823,7 @@ block content
     // Client-side cache of active & trash orders
     const initialOrders = !{JSON.stringify(allOrders)};
     const initialTrashOrders = !{JSON.stringify(allTrashOrders)};
-    let currentStatusFilter = 'actionable';
+    let currentStatusFilter = !{JSON.stringify(initialStatusFilter)};
     const savedOrderUpdates = new Map();
     const savingOrders = new Set();
     let currentModalOrder = null;
@@ -900,7 +904,7 @@ block content
     }
 
     function selectOrderFilter(status) {
-      currentStatusFilter = status || 'actionable';
+      currentStatusFilter = status || 'all';
       syncFilterToolbarUI(currentStatusFilter);
       clearSelectedOrders();
       filterAdminOrders();

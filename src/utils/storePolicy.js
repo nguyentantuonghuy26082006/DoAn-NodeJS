@@ -162,6 +162,13 @@ function getPublicFaqs() {
       question: 'Làm sao để gửi yêu cầu đổi trả 30 ngày hoặc bảo hành 24 tháng?',
       answer:
         'Sau khi đơn hàng giao thành công (Hoàn thành), bạn vào Chi tiết đơn hàng tại **Hồ sơ cá nhân** (hoặc trang **Tra Cứu Đơn** đối với khách đặt không đăng nhập) và bấm **Đổi trả / Bảo hành** để chọn sản phẩm, lý do và đính kèm ảnh ngay trên hệ thống. Ngoài ra bạn vẫn có thể nhắn khung "Chat với Shop", gửi tại trang Liên hệ, email cskh@atelier.vn hoặc gọi Hotline 1900 8888 (08:00-22:00).'
+    },
+    {
+      id: 'back_in_stock_alert',
+      topic: 'Đăng ký thông báo khi có hàng lại theo màu / size',
+      question: 'Màu hoặc size muốn mua đang hết hàng, làm sao nhận thông báo khi có hàng lại?',
+      answer:
+        'Trên trang chi tiết sản phẩm, bạn bấm chọn đúng màu sắc hoặc size đang tạm hết hàng -> khung "Nhận thông báo khi có hàng lại" sẽ xuất hiện ngay bên dưới nút mua hàng -> nhập email và bấm "Báo tôi khi có hàng". Hệ thống chỉ gửi email thông báo tự động 1 lần duy nhất ngay khi đúng phiên bản đó có hàng trở lại (kèm link mở thẳng đúng màu/size). Nếu đã đăng nhập tài khoản, bạn có thể theo dõi trạng thái hoặc hủy đăng ký tại Hồ sơ cá nhân → Thông Báo Có Hàng.'
     }
   ];
 }

@@ -22,6 +22,7 @@ const checkoutGuardService = require('./checkoutGuardService');
 const pricingPolicy = require('../utils/pricingPolicy');
 const sizeCatalog = require('../utils/sizeCatalog');
 const inventoryLogStore = require('./inventoryLogStore');
+const priceHistoryStore = require('./priceHistoryStore');
 const { isServerless } = require('../utils/runtimeEnv');
 const mongoWriteTracker = require('../utils/mongoWriteTracker');
 const { isValidOrderCode, generateSecureOrderCode } = require('../utils/orderCodeHelper');
@@ -1793,25 +1794,39 @@ class DBStore {
       images: Array.isArray(prod.images) ? [...prod.images] : [],
       image: prod.image || '',
       isHidden: Boolean(prod.isHidden),
+      price: Math.max(0, Math.round(Number(prod.price) || 0)),
+      originalPrice: Math.max(0, Math.round(Number(prod.originalPrice || prod.price) || 0)),
       stock: Math.max(0, Math.round(Number(prod.stock) || 0)),
       hasVariants: Boolean(prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0),
       hasSizes: Boolean(prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0),
       variants: Array.isArray(prod.variants)
-        ? prod.variants.map(v => ({
-            id: String(v.id || ''),
-            sku: String(v.sku || ''),
-            name: String(v.name || ''),
-            colorName: String(v.colorName || ''),
-            size: String(v.size || ''),
-            stock: Math.max(0, Math.round(Number(v.stock) || 0))
-          }))
+        ? prod.variants.map(v => {
+            const vp = Math.max(0, Math.round(Number(v.price) || 0));
+            const vo = Math.max(vp, Math.round(Number(v.originalPrice || vp) || 0));
+            return {
+              id: String(v.id || ''),
+              sku: String(v.sku || ''),
+              name: String(v.name || ''),
+              colorName: String(v.colorName || ''),
+              size: String(v.size || ''),
+              price: vp,
+              originalPrice: vo,
+              stock: Math.max(0, Math.round(Number(v.stock) || 0))
+            };
+          })
         : [],
       sizes: Array.isArray(prod.sizes)
-        ? prod.sizes.map(s => ({
-            name: String((s && s.name) || ''),
-            sku: String((s && s.sku) || ''),
-            stock: Math.max(0, Math.round(Number((s && s.stock) || 0)))
-          }))
+        ? prod.sizes.map(s => {
+            const sp = Number(s && s.price) > 0 ? Math.round(Number(s.price)) : 0;
+            const so = Number(s && s.originalPrice) > 0 ? Math.round(Number(s.originalPrice)) : sp;
+            return {
+              name: String((s && s.name) || ''),
+              sku: String((s && s.sku) || ''),
+              price: sp,
+              originalPrice: so,
+              stock: Math.max(0, Math.round(Number((s && s.stock) || 0)))
+            };
+          })
         : []
     };
   }
@@ -2077,6 +2092,351 @@ class DBStore {
     }
   }
 
+  _logInitialProductPrice(prod, { actor = null, reason = '' } = {}) {
+    if (!prod) return;
+    const actorInfo = this._resolveInventoryActor(actor, {
+      actorType: 'admin',
+      actorName: 'Quản trị viên',
+      actorRole: 'admin'
+    });
+    const baseImg = this._getProductPrimaryImage(prod);
+    const initReason = String(reason || '').trim() || 'Khởi tạo giá bán khi tạo sản phẩm mới.';
+
+    if (prod.hasVariants && Array.isArray(prod.variants) && prod.variants.length > 0) {
+      for (const v of prod.variants) {
+        const vp = Math.max(0, Math.round(Number(v && v.price) || 0));
+        const vo = Math.max(vp, Math.round(Number((v && v.originalPrice) || vp) || 0));
+        const desc = this._buildVariantDescriptor(v);
+        priceHistoryStore.recordChange({
+          productId: String(prod.id || ''),
+          productName: prod.name,
+          productSlug: prod.slug || '',
+          productImage: baseImg,
+          priceScope: 'variant',
+          variantId: desc.variantId,
+          variantSku: desc.variantSku,
+          colorName: desc.colorName,
+          sizeName: desc.sizeName,
+          variantLabel: desc.variantLabel,
+          changeType: 'initial_price',
+          priceBefore: vp,
+          priceAfter: vp,
+          originalPriceBefore: vo,
+          originalPriceAfter: vo,
+          reason: initReason,
+          ...actorInfo
+        });
+      }
+      return;
+    }
+
+    const baseP = Math.max(0, Math.round(Number(prod.price) || 0));
+    const baseO = Math.max(baseP, Math.round(Number(prod.originalPrice || baseP) || 0));
+    priceHistoryStore.recordChange({
+      productId: String(prod.id || ''),
+      productName: prod.name,
+      productSlug: prod.slug || '',
+      productImage: baseImg,
+      priceScope: 'product',
+      variantId: '',
+      variantSku: '',
+      colorName: '',
+      sizeName: '',
+      variantLabel: prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0
+        ? 'Giá chung (Các size mặc định)'
+        : 'Mặc định',
+      changeType: 'initial_price',
+      priceBefore: baseP,
+      priceAfter: baseP,
+      originalPriceBefore: baseO,
+      originalPriceAfter: baseO,
+      reason: initReason,
+      ...actorInfo
+    });
+
+    if (prod.hasSizes && Array.isArray(prod.sizes) && prod.sizes.length > 0) {
+      for (const s of prod.sizes) {
+        const sp = Number(s && s.price) > 0 ? Math.round(Number(s.price)) : 0;
+        if (sp <= 0) continue;
+        const so = Number(s && s.originalPrice) > 0 ? Math.max(sp, Math.round(Number(s.originalPrice))) : sp;
+        const sName = String((s && s.name) || '').trim();
+        priceHistoryStore.recordChange({
+          productId: String(prod.id || ''),
+          productName: prod.name,
+          productSlug: prod.slug || '',
+          productImage: baseImg,
+          priceScope: 'size',
+          variantId: '',
+          variantSku: String((s && s.sku) || ''),
+          colorName: '',
+          sizeName: sName,
+          variantLabel: sName ? `Size ${sName}` : 'Size mặc định',
+          changeType: 'initial_price',
+          priceBefore: sp,
+          priceAfter: sp,
+          originalPriceBefore: so,
+          originalPriceAfter: so,
+          reason: initReason,
+          ...actorInfo
+        });
+      }
+    }
+  }
+
+  _logProductPriceDiff(oldSnap, newProd, { actor = null, reason = '' } = {}) {
+    if (!oldSnap || !newProd) return;
+    const actorInfo = this._resolveInventoryActor(actor, {
+      actorType: 'admin',
+      actorName: 'Quản trị viên',
+      actorRole: 'admin'
+    });
+    const baseImg = this._getProductPrimaryImage(newProd);
+    const oldHasVar = Boolean(oldSnap.hasVariants && oldSnap.variants.length > 0);
+    const newHasVar = Boolean(newProd.hasVariants && Array.isArray(newProd.variants) && newProd.variants.length > 0);
+    const oldHasSize = !oldHasVar && Boolean(oldSnap.hasSizes && oldSnap.sizes.length > 0);
+    const newHasSize = !newHasVar && Boolean(newProd.hasSizes && Array.isArray(newProd.sizes) && newProd.sizes.length > 0);
+
+    const emitPrice = (descriptor, pBefore, pAfter, origBefore, origAfter, forcedType = '') => {
+      const pb = Math.max(0, Math.round(Number(pBefore) || 0));
+      const pa = Math.max(0, Math.round(Number(pAfter) || 0));
+      const rawOb = Math.max(0, Math.round(Number(origBefore !== undefined ? origBefore : pb) || 0));
+      const rawOa = Math.max(0, Math.round(Number(origAfter !== undefined ? origAfter : pa) || 0));
+      const ob = pb > 0 ? Math.max(pb, rawOb) : rawOb;
+      const oa = pa > 0 ? Math.max(pa, rawOa) : rawOa;
+      if (!forcedType && pb === pa && ob === oa) return;
+
+      let changeType = forcedType;
+      if (!changeType) {
+        if (pa > pb) changeType = 'price_increase';
+        else if (pa < pb) changeType = 'price_decrease';
+        else changeType = 'original_price_change';
+      }
+
+      const defaultReasonMap = {
+        price_increase: 'Điều chỉnh tăng giá bán khi cập nhật sản phẩm.',
+        price_decrease: 'Điều chỉnh giảm giá bán khi cập nhật sản phẩm.',
+        original_price_change: 'Cập nhật giá niêm yết khi chỉnh sửa sản phẩm.',
+        variant_added: 'Thêm phiên bản mới khi chỉnh sửa sản phẩm.',
+        mode_change: 'Chuyển cấu trúc phân loại giá bán sản phẩm.'
+      };
+
+      priceHistoryStore.recordChange({
+        productId: String(newProd.id || ''),
+        productName: newProd.name,
+        productSlug: newProd.slug || '',
+        productImage: baseImg,
+        ...descriptor,
+        changeType,
+        priceBefore: pb,
+        priceAfter: pa,
+        originalPriceBefore: ob,
+        originalPriceAfter: oa,
+        reason: String(reason || '').trim() || defaultReasonMap[changeType] || 'Cập nhật giá sản phẩm.',
+        ...actorInfo
+      });
+    };
+
+    if (oldHasVar && newHasVar) {
+      const matchedOldIdx = new Set();
+      for (const nv of newProd.variants) {
+        const nDesc = this._buildVariantDescriptor(nv);
+        const nKey = `${sizeCatalog.normalizeKey(nDesc.colorName)}::${sizeCatalog.normalizeKey(nDesc.sizeName)}`;
+        let oldIdx = nv.id ? oldSnap.variants.findIndex((ov, i) => !matchedOldIdx.has(i) && ov.id && ov.id === nv.id) : -1;
+        if (oldIdx === -1) {
+          oldIdx = oldSnap.variants.findIndex((ov, i) => {
+            if (matchedOldIdx.has(i)) return false;
+            const oDesc = this._buildVariantDescriptor(ov);
+            const oKey = `${sizeCatalog.normalizeKey(oDesc.colorName)}::${sizeCatalog.normalizeKey(oDesc.sizeName)}`;
+            return oKey === nKey;
+          });
+        }
+        const desc = {
+          priceScope: 'variant',
+          variantId: nDesc.variantId,
+          variantSku: nDesc.variantSku,
+          colorName: nDesc.colorName,
+          sizeName: nDesc.sizeName,
+          variantLabel: nDesc.variantLabel
+        };
+        if (oldIdx !== -1) {
+          matchedOldIdx.add(oldIdx);
+          const ov = oldSnap.variants[oldIdx];
+          emitPrice(desc, ov.price, nv.price, ov.originalPrice, nv.originalPrice || nv.price);
+        } else if (Number(nv.price) > 0) {
+          emitPrice(desc, 0, nv.price, 0, nv.originalPrice || nv.price, 'variant_added');
+        }
+      }
+      return;
+    }
+
+    const oldBaseP = Math.max(0, Math.round(Number(oldSnap.price) || 0));
+    const oldBaseO = Math.max(oldBaseP, Math.round(Number(oldSnap.originalPrice || oldBaseP) || 0));
+    const newBaseP = Math.max(0, Math.round(Number(newProd.price) || 0));
+    const newBaseO = Math.max(newBaseP, Math.round(Number(newProd.originalPrice || newBaseP) || 0));
+
+    if (oldHasSize && newHasSize) {
+      emitPrice(
+        {
+          priceScope: 'product',
+          variantId: '',
+          variantSku: '',
+          colorName: '',
+          sizeName: '',
+          variantLabel: 'Giá chung (Các size mặc định)'
+        },
+        oldBaseP,
+        newBaseP,
+        oldBaseO,
+        newBaseO
+      );
+
+      const matchedOldIdx = new Set();
+      for (const ns of newProd.sizes) {
+        const sName = String((ns && ns.name) || '').trim();
+        const nKey = sizeCatalog.normalizeKey(sName);
+        const oldIdx = oldSnap.sizes.findIndex((os, i) => !matchedOldIdx.has(i) && sizeCatalog.normalizeKey(os.name) === nKey);
+        const os = oldIdx !== -1 ? oldSnap.sizes[oldIdx] : null;
+        if (oldIdx !== -1) matchedOldIdx.add(oldIdx);
+
+        const osCustomP = Number(os && os.price) > 0 ? Math.round(Number(os.price)) : 0;
+        const nsCustomP = Number(ns && ns.price) > 0 ? Math.round(Number(ns.price)) : 0;
+        const osCustomO = Number(os && os.originalPrice) > 0 ? Math.max(osCustomP, Math.round(Number(os.originalPrice))) : osCustomP;
+        const nsCustomO = Number(ns && ns.originalPrice) > 0 ? Math.max(nsCustomP, Math.round(Number(ns.originalPrice))) : nsCustomP;
+
+        if (oldIdx === -1 && nsCustomP > 0) {
+          emitPrice(
+            {
+              priceScope: 'size',
+              variantId: '',
+              variantSku: String((ns && ns.sku) || ''),
+              colorName: '',
+              sizeName: sName,
+              variantLabel: sName ? `Size ${sName}` : 'Size mặc định'
+            },
+            0,
+            nsCustomP,
+            0,
+            nsCustomO,
+            'variant_added'
+          );
+        } else if (osCustomP > 0 || nsCustomP > 0 || osCustomO > 0 || nsCustomO > 0) {
+          const effBefore = osCustomP > 0 ? osCustomP : oldBaseP;
+          const effAfter = nsCustomP > 0 ? nsCustomP : newBaseP;
+          const effOrigBefore = osCustomP > 0 ? osCustomO : (osCustomO > 0 ? osCustomO : oldBaseO);
+          const effOrigAfter = nsCustomP > 0 ? nsCustomO : (nsCustomO > 0 ? nsCustomO : newBaseO);
+          emitPrice(
+            {
+              priceScope: 'size',
+              variantId: '',
+              variantSku: String((ns && ns.sku) || ''),
+              colorName: '',
+              sizeName: sName,
+              variantLabel: sName ? `Size ${sName}` : 'Size mặc định'
+            },
+            effBefore,
+            effAfter,
+            effOrigBefore,
+            effOrigAfter
+          );
+        }
+      }
+      return;
+    }
+
+    if (!oldHasVar && !oldHasSize && !newHasVar && !newHasSize) {
+      emitPrice(
+        {
+          priceScope: 'product',
+          variantId: '',
+          variantSku: '',
+          colorName: '',
+          sizeName: '',
+          variantLabel: 'Mặc định'
+        },
+        oldBaseP,
+        newBaseP,
+        oldBaseO,
+        newBaseO
+      );
+      return;
+    }
+
+    // Structural SKU mode switch: compare new SKUs against prior base price
+    if (newHasVar) {
+      for (const nv of newProd.variants) {
+        const nDesc = this._buildVariantDescriptor(nv);
+        emitPrice(
+          {
+            priceScope: 'variant',
+            variantId: nDesc.variantId,
+            variantSku: nDesc.variantSku,
+            colorName: nDesc.colorName,
+            sizeName: nDesc.sizeName,
+            variantLabel: nDesc.variantLabel
+          },
+          oldBaseP,
+          nv.price,
+          oldBaseO,
+          nv.originalPrice || nv.price,
+          'mode_change'
+        );
+      }
+    } else if (newHasSize) {
+      emitPrice(
+        {
+          priceScope: 'product',
+          variantId: '',
+          variantSku: '',
+          colorName: '',
+          sizeName: '',
+          variantLabel: 'Giá chung (Các size mặc định)'
+        },
+        oldBaseP,
+        newBaseP,
+        oldBaseO,
+        newBaseO,
+        'mode_change'
+      );
+      for (const ns of newProd.sizes) {
+        const nsCustomP = Number(ns && ns.price) > 0 ? Math.round(Number(ns.price)) : 0;
+        if (nsCustomP <= 0) continue;
+        const sName = String((ns && ns.name) || '').trim();
+        const nsCustomO = Number(ns && ns.originalPrice) > 0 ? Math.round(Number(ns.originalPrice)) : nsCustomP;
+        emitPrice(
+          {
+            priceScope: 'size',
+            variantId: '',
+            variantSku: String((ns && ns.sku) || ''),
+            colorName: '',
+            sizeName: sName,
+            variantLabel: sName ? `Size ${sName}` : 'Size mặc định'
+          },
+          oldBaseP,
+          nsCustomP,
+          oldBaseO,
+          nsCustomO,
+          'mode_change'
+        );
+      }
+    } else {
+      emitPrice(
+        {
+          priceScope: 'product',
+          variantId: '',
+          variantSku: '',
+          colorName: '',
+          sizeName: '',
+          variantLabel: 'Mặc định'
+        },
+        oldBaseP,
+        newBaseP,
+        oldBaseO,
+        newBaseO,
+        'mode_change'
+      );
+    }
+  }
+
   createProduct(productData, opts = {}) {
     let catObj = null;
     if (productData.category) {
@@ -2181,6 +2541,10 @@ class DBStore {
     this._logInitialProductStock(newProduct, {
       actor: opts.actor,
       reason: opts.reason || productData.stockChangeReason || ''
+    });
+    this._logInitialProductPrice(newProduct, {
+      actor: opts.actor,
+      reason: opts.priceChangeReason || productData.priceChangeReason || ''
     });
 
     // MongoDB Atlas CRUD
@@ -2298,6 +2662,10 @@ class DBStore {
     this._logProductStockDiff(oldSkuSnapshot, updatedProd, {
       actor: opts.actor,
       reason: opts.stockChangeReason || ''
+    });
+    this._logProductPriceDiff(oldSkuSnapshot, updatedProd, {
+      actor: opts.actor,
+      reason: opts.priceChangeReason || ''
     });
 
     // MongoDB Atlas CRUD (match by _id, slug, or id so legacy seed docs also update cleanly)
@@ -3590,7 +3958,7 @@ class DBStore {
   getAllOrders(includeDeleted = false) {
     this.expireStaleUnpaidOrders();
     const list = includeDeleted ? this.data.orders : this.data.orders.filter(o => !o.isDeleted);
-    return [...list].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return [...list].sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   }
 
   getTrashOrders() {
@@ -3773,9 +4141,14 @@ class DBStore {
     const safePaymentMethod = allowedMethods.includes(orderData.paymentMethod) ? orderData.paymentMethod : 'cod';
     const ttlMin = checkoutGuardService.getCheckoutGuardConfig().reservationTtlMin;
     const initialOrderStatus = orderData.orderStatus || (safePaymentMethod === 'cod' ? 'pending' : 'awaiting_payment');
+    const baseOrderId = `ord_${Date.now()}`;
+    const orderId = this.data.orders.some(o => o.id === baseOrderId)
+      ? `${baseOrderId}_${randomUUID().slice(0, 4)}`
+      : baseOrderId;
+    const normalizedUserId = orderData.userId ? String(orderData.userId).trim() : null;
 
     const newOrder = {
-      id: `ord_${Date.now()}`,
+      id: orderId,
       shippingFee,
       subtotal,
       discountAmount,
@@ -3794,6 +4167,8 @@ class DBStore {
       clientIp: orderData.clientIp ? String(orderData.clientIp).trim() : '',
       createdAt: new Date(),
       ...orderData,
+      id: orderId,
+      userId: normalizedUserId,
       orderCode,
       paymentMethod: safePaymentMethod,
       paymentStatus: 'unpaid',
@@ -3814,7 +4189,9 @@ class DBStore {
         ? (orderData.paymentExpiresAt || new Date(Date.now() + ttlMin * 60 * 1000).toISOString())
         : null,
       paymentErrorMessage: '',
-      totalAmount
+      totalAmount,
+      isDeleted: false,
+      deletedAt: null
     };
     delete newOrder.reservedOrderCode;
     this.data.orders.unshift(newOrder);
@@ -4524,22 +4901,37 @@ class DBStore {
     if (order.voucherCode) {
       this.decrementVoucherUsage(order.voucherCode);
       const cleanCode = String(order.voucherCode).trim().toUpperCase();
-      if (cleanCode === 'ATELIER100' && order.customerEmail) {
-        const cleanEmail = String(order.customerEmail).trim().toLowerCase();
-        const sub = this.getSubscriberByEmail(cleanEmail);
-        if (sub && sub.isVoucherUsed) {
-          const otherActiveOrderUsed = (this.data.orders || []).some(o =>
-            o.id !== order.id &&
-            !['cancelled', 'expired'].includes(o.orderStatus) &&
-            String(o.voucherCode || '').trim().toUpperCase() === 'ATELIER100' &&
-            String(o.customerEmail || '').trim().toLowerCase() === cleanEmail
-          );
-          if (!otherActiveOrderUsed) {
-            this.updateSubscriber(sub.id, {
-              isVoucherUsed: false,
-              voucherUsedAt: null,
-              voucherOrderId: ''
+      if (cleanCode === 'ATELIER100') {
+        const orderOwner = order.userId && this.findUserByIdExact ? this.findUserByIdExact(order.userId) : null;
+        const candidateEmails = new Set();
+        if (orderOwner && orderOwner.email) {
+          const ue = String(orderOwner.email).trim().toLowerCase();
+          if (ue) candidateEmails.add(ue);
+        }
+        if (order.customerEmail) {
+          const ce = String(order.customerEmail).trim().toLowerCase();
+          if (ce) candidateEmails.add(ce);
+        }
+        for (const cleanEmail of candidateEmails) {
+          const sub = this.getSubscriberByEmail(cleanEmail);
+          if (sub && sub.isVoucherUsed) {
+            const otherActiveOrderUsed = (this.data.orders || []).some(o => {
+              if (o.id === order.id || ['cancelled', 'expired'].includes(o.orderStatus)) return false;
+              if (String(o.voucherCode || '').trim().toUpperCase() !== 'ATELIER100') return false;
+              if (order.userId && o.userId && String(o.userId).trim() === String(order.userId).trim()) return true;
+              const oCustEmail = String(o.customerEmail || '').trim().toLowerCase();
+              if (oCustEmail && oCustEmail === cleanEmail) return true;
+              const oOwner = o.userId && this.findUserByIdExact ? this.findUserByIdExact(o.userId) : null;
+              const oOwnerEmail = oOwner && oOwner.email ? String(oOwner.email).trim().toLowerCase() : '';
+              return Boolean(oOwnerEmail && oOwnerEmail === cleanEmail);
             });
+            if (!otherActiveOrderUsed) {
+              this.updateSubscriber(sub.id, {
+                isVoucherUsed: false,
+                voucherUsedAt: null,
+                voucherOrderId: ''
+              });
+            }
           }
         }
       }

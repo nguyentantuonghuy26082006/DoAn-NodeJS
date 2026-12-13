@@ -30,6 +30,7 @@ const returnCtrl = require("../../controllers/api/returnRequestController");
 const inventoryCtrl = require("../../controllers/api/inventoryController");
 const wishlistCtrl = require("../../controllers/api/wishlistController");
 const stockAlertCtrl = require("../../controllers/api/stockAlertController");
+const priceHistoryCtrl = require("../../controllers/api/priceHistoryController");
 
 // 1. AUTH ROUTES (8 endpoints)
 router.post("/auth/register", validateRegister, authCtrl.register);
@@ -301,6 +302,7 @@ router.patch(
   orderCtrl.confirmOrder,
 );
 router.patch("/orders/:id/cancel", protect, orderCtrl.cancelOrder);
+router.post("/orders/:id/reorder", protect, orderCtrl.reorderOrder);
 router.patch(
   "/orders/:id/status",
   protect,
@@ -624,6 +626,10 @@ router.get("/stock-alerts/check", optionalAuth, stockAlertCtrl.checkProductStock
 router.get("/stock-alerts/my", protect, stockAlertCtrl.getMyStockAlerts);
 router.get("/stock-alerts/admin", protect, authorize("admin", "products"), stockAlertCtrl.listAdminStockAlerts);
 router.delete("/stock-alerts/:id", optionalAuth, stockAlertCtrl.cancelStockAlert);
+
+// 11g. PRICE CHANGE AUDIT LEDGER ROUTES
+router.get("/price-history/logs", protect, authorize("admin", "products"), priceHistoryCtrl.listPriceHistoryLogs);
+router.get("/price-history/export", protect, authorize("admin", "products"), priceHistoryCtrl.exportPriceHistoryCsv);
 
 // 12. SYSTEM STATUS & LIVE DATABASE VERIFICATION
 router.get("/system/status", (req, res) => {

@@ -14,7 +14,8 @@ aside.admin-sidebar
     if !currentUser || hasPermission('products')
       - const isProductsRoute = Boolean(currentPath && currentPath.startsWith('/admin/products'))
       - const isInventoryRoute = Boolean(currentPath && currentPath.startsWith('/admin/inventory'))
-      - const isProductsGroupOpen = isProductsRoute || isInventoryRoute
+      - const isPriceHistoryRoute = Boolean(currentPath && currentPath.startsWith('/admin/price-history'))
+      - const isProductsGroupOpen = isProductsRoute || isInventoryRoute || isPriceHistoryRoute
       .admin-nav-group#navGroupProducts(class=(isProductsGroupOpen ? 'is-open' : ''))
         button.admin-nav-toggle(
           type="button",
@@ -45,6 +46,14 @@ aside.admin-sidebar
           )
             i(data-lucide="history", style="width: 15px; height: 15px;")
             span.nav-text Lịch Sử Tồn Kho
+          a.admin-nav-sub-link(
+            href="/admin/price-history",
+            class=(isPriceHistoryRoute ? 'active' : ''),
+            data-tooltip="Sản phẩm › Lịch Sử Thay Đổi Giá",
+            title="Lịch Sử Thay Đổi Giá"
+          )
+            i(data-lucide="trending-up", style="width: 15px; height: 15px;")
+            span.nav-text Lịch Sử Thay Đổi Giá
       script.
         if (typeof window.toggleAdminNavGroup !== 'function') {
           window.toggleAdminNavGroup = function (groupId, btn) {
