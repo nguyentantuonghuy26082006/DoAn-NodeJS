@@ -664,6 +664,9 @@ block content
                 .order-summary-row
                   span(style="color: #64748B;") Phí vận chuyển:
                   span#modalShippingFee(style="color: #059669; font-weight: 600;") Miễn phí
+                #modalMemberDiscountRow.order-summary-row(style="display: none;")
+                  span#modalMemberDiscountLabel(style="color: #64748B;") Ưu đãi hội viên:
+                  span#modalMemberDiscountAmount(style="color: #B45309; font-weight: 700;") -0đ
                 #modalDiscountRow.order-summary-row(style="display: none;")
                   span(style="color: #64748B;") Giảm voucher:
                   span#modalDiscountAmount(style="color: #059669; font-weight: 700;") -0đ
@@ -1011,7 +1014,11 @@ block content
       const items = ord.items || [];
       const subtotal = ord.subtotal || items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
       const shippingFee = (ord.shippingFee !== undefined) ? Number(ord.shippingFee) : (subtotal >= 299000 ? 0 : 25000);
-      const total = Number(ord.totalAmount) || (subtotal + shippingFee);
+      const memberDiscount = Math.max(0, Number(ord.memberDiscountAmount) || 0);
+      const voucherDiscount = Math.max(0, Number(ord.discountAmount) || 0);
+      const total = (ord.totalAmount !== undefined && ord.totalAmount !== null)
+        ? Number(ord.totalAmount)
+        : Math.max(0, subtotal - memberDiscount - voucherDiscount) + shippingFee;
 
       const paymentMap = {
         'cod': 'Tiền mặt khi nhận hàng (COD)',
@@ -1126,6 +1133,18 @@ block content
                 <span style="color: #64748B;">Phí giao hàng:</span>
                 <strong style="color: ${shippingFee === 0 ? '#059669' : '#0F172A'};">${shippingFee === 0 ? 'Miễn phí' : formatVND(shippingFee)}</strong>
               </div>
+              ${memberDiscount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #B45309;">
+                  <span>Ưu đãi ${ord.membershipTierName || 'Hội viên'}${Number(ord.memberDiscountPercent) > 0 ? ` (-${Number(ord.memberDiscountPercent)}%)` : ''}:</span>
+                  <strong>-${formatVND(memberDiscount)}</strong>
+                </div>
+              ` : ''}
+              ${voucherDiscount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #059669;">
+                  <span>Giảm voucher${ord.voucherCode ? ` (${ord.voucherCode})` : ''}:</span>
+                  <strong>-${formatVND(voucherDiscount)}</strong>
+                </div>
+              ` : ''}
               <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
                 <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">TỔNG THU (COD):</span>
                 <strong style="font-weight: 900; font-size: 15px; color: #DC2626;">${formatVND(total)}</strong>
@@ -2061,6 +2080,17 @@ block content
       const subtotalVal = ord.subtotal !== undefined ? Number(ord.subtotal) : computedSub;
       document.getElementById('modalSubtotalAmount').textContent = formatVND(subtotalVal);
       document.getElementById('modalShippingFee').textContent = (ord.shippingFee === 0 || !ord.shippingFee) ? 'Miễn phí' : formatVND(ord.shippingFee);
+      const memberDiscountRow = document.getElementById('modalMemberDiscountRow');
+      if (memberDiscountRow) {
+        if (ord.memberDiscountAmount && Number(ord.memberDiscountAmount) > 0) {
+          memberDiscountRow.style.display = 'flex';
+          const memLabel = document.getElementById('modalMemberDiscountLabel');
+          if (memLabel) memLabel.textContent = `Ưu đãi ${ord.membershipTierName || 'Hội viên'}${Number(ord.memberDiscountPercent) > 0 ? ` (-${Number(ord.memberDiscountPercent)}%)` : ''}:`;
+          document.getElementById('modalMemberDiscountAmount').textContent = `-${formatVND(ord.memberDiscountAmount)}`;
+        } else {
+          memberDiscountRow.style.display = 'none';
+        }
+      }
       const discountRow = document.getElementById('modalDiscountRow');
       if (ord.discountAmount && ord.discountAmount > 0) {
         discountRow.style.display = 'flex';

@@ -521,6 +521,10 @@ class DBStore {
               shippingFee: Number(o.shippingFee) || 0,
               discountAmount: Number(o.discountAmount) || 0,
               voucherCode: o.voucherCode || '',
+              membershipTierLevel: o.membershipTierLevel || '',
+              membershipTierName: o.membershipTierName || '',
+              memberDiscountPercent: Number(o.memberDiscountPercent) || 0,
+              memberDiscountAmount: Number(o.memberDiscountAmount) || 0,
               note: o.note || '',
               items: o.items || [],
               createdAt: o.createdAt || new Date()
@@ -625,6 +629,7 @@ class DBStore {
               usedCount: Number(v.usedCount) || 0,
               perUserLimit: (v.perUserLimit !== undefined && v.perUserLimit !== null) ? Number(v.perUserLimit) : 1,
               targetAudience: v.targetAudience || 'all',
+              minTier: ['none', 'silver', 'gold', 'vip'].includes(v.minTier) ? v.minTier : 'none',
               startDate: v.startDate || new Date(),
               endDate: v.endDate || null,
               isActive: v.isActive !== false,
@@ -4128,9 +4133,13 @@ class DBStore {
     );
     const shippingFee = Number(orderData.shippingFee) || 0;
     const discountAmount = Math.max(0, Number(orderData.discountAmount) || 0);
+    const memberDiscountAmount = Math.max(0, Number(orderData.memberDiscountAmount) || 0);
+    const memberDiscountPercent = Math.max(0, Number(orderData.memberDiscountPercent) || 0);
+    const membershipTierLevel = String(orderData.membershipTierLevel || '').trim();
+    const membershipTierName = String(orderData.membershipTierName || '').trim();
     const totalAmount = orderData.totalAmount !== undefined 
       ? Number(orderData.totalAmount) 
-      : Math.max(0, subtotal - discountAmount + shippingFee);
+      : Math.max(0, subtotal - memberDiscountAmount - discountAmount) + shippingFee;
 
     const candidate = typeof orderData.reservedOrderCode === 'string' ? orderData.reservedOrderCode.trim().toUpperCase() : '';
     const orderCode = isValidOrderCode(candidate) && !this.data.orders.some(o => o.orderCode === candidate)
@@ -4153,6 +4162,10 @@ class DBStore {
       subtotal,
       discountAmount,
       voucherCode: orderData.voucherCode || '',
+      membershipTierLevel,
+      membershipTierName,
+      memberDiscountPercent,
+      memberDiscountAmount,
       idempotencyKey: orderData.idempotencyKey ? String(orderData.idempotencyKey).trim() : '',
       paymentAttempts: Array.isArray(orderData.paymentAttempts) ? orderData.paymentAttempts : [],
       paymentReviewFlag: '',
@@ -6325,7 +6338,7 @@ class DBStore {
 
   getAllVouchers(options = {}) {
     if (!this.data.vouchers) this.data.vouchers = [];
-    const { search, type, targetAudience, status, includeDeleted = false } = options;
+    const { search, type, targetAudience, minTier, status, includeDeleted = false } = options;
 
     let list = this.data.vouchers.filter(v => includeDeleted ? true : !v.isDeleted);
 
@@ -6335,6 +6348,10 @@ class DBStore {
 
     if (targetAudience && targetAudience !== 'all') {
       list = list.filter(v => (v.targetAudience || 'all') === targetAudience);
+    }
+
+    if (minTier && minTier !== 'all_filter') {
+      list = list.filter(v => (v.minTier || 'none') === minTier);
     }
 
     if (status && status !== 'all') {
@@ -6383,6 +6400,7 @@ class DBStore {
         maxDiscount: Number(v.maxDiscount) || 0,
         minOrderValue: Number(v.minOrderValue) || 0,
         targetAudience: v.targetAudience || 'all',
+        minTier: ['none', 'silver', 'gold', 'vip'].includes(v.minTier) ? v.minTier : 'none',
         perUserLimit: Number(v.perUserLimit) || 0,
         usageLimit: Number(v.usageLimit) || 0,
         usedCount: Number(v.usedCount) || 0,
@@ -6479,6 +6497,7 @@ class DBStore {
       usedCount: 0,
       perUserLimit,
       targetAudience: ['all', 'subscriber', 'logged_in'].includes(data.targetAudience) ? data.targetAudience : 'all',
+      minTier: ['none', 'silver', 'gold', 'vip'].includes(data.minTier) ? data.minTier : 'none',
       startDate,
       endDate,
       isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
@@ -6554,6 +6573,9 @@ class DBStore {
     if (data.targetAudience !== undefined && ['all', 'subscriber', 'logged_in'].includes(data.targetAudience)) {
       voucher.targetAudience = data.targetAudience;
     }
+    if (data.minTier !== undefined && ['none', 'silver', 'gold', 'vip'].includes(data.minTier)) {
+      voucher.minTier = data.minTier;
+    }
     voucher.startDate = nextStart;
     voucher.endDate = nextEnd;
     if (data.isActive !== undefined) voucher.isActive = Boolean(data.isActive);
@@ -6573,6 +6595,7 @@ class DBStore {
         usageLimit: voucher.usageLimit,
         perUserLimit: voucher.perUserLimit,
         targetAudience: voucher.targetAudience,
+        minTier: ['none', 'silver', 'gold', 'vip'].includes(voucher.minTier) ? voucher.minTier : 'none',
         startDate: voucher.startDate,
         endDate: voucher.endDate,
         isActive: voucher.isActive,

@@ -182,6 +182,10 @@ block content
                 .info-item
                   span(style="color: var(--text-muted); width: 140px; display: inline-block;") Tạm tính:
                   span= new Intl.NumberFormat('vi-VN').format(initialOrder.subtotal || 0) + 'đ'
+                if initialOrder.memberDiscountAmount && initialOrder.memberDiscountAmount > 0
+                  .info-item
+                    span(style="color: var(--text-muted); width: 140px; display: inline-block;")= `Ưu đãi ${initialOrder.membershipTierName || 'Hội viên'}${initialOrder.memberDiscountPercent ? ` (-${initialOrder.memberDiscountPercent}%)` : ''}:`
+                    span(style="color: #B45309; font-weight: 600;") -#{new Intl.NumberFormat('vi-VN').format(initialOrder.memberDiscountAmount)}đ
                 if initialOrder.discountAmount && initialOrder.discountAmount > 0
                   .info-item
                     span(style="color: var(--text-muted); width: 140px; display: inline-block;") Giảm giá#{initialOrder.voucherCode ? ` (${initialOrder.voucherCode})` : ''}:
@@ -422,6 +426,7 @@ block content
                   ${Number(order.refundedAmount) > 0 ? `<span style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 6px;">${order.refundStatus === 'full' ? 'Đã hoàn tiền' : 'Đã hoàn một phần'}: ${formatCurrency(order.refundedAmount)}</span>` : ''}
                 </div>
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Tạm tính:</span> <span>${formatCurrency(subtotal)}</span></div>
+                ${Number(order.memberDiscountAmount) > 0 ? `<div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Ưu đãi ${escapeHtml(order.membershipTierName || 'Hội viên')}${Number(order.memberDiscountPercent) > 0 ? ` (-${Number(order.memberDiscountPercent)}%)` : ''}:</span> <span style="color: #B45309; font-weight: 600;">-${formatCurrency(order.memberDiscountAmount)}</span></div>` : ''}
                 ${Number(order.discountAmount) > 0 ? `<div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Giảm giá${order.voucherCode ? ` (${escapeHtml(order.voucherCode)})` : ''}:</span> <span style="color: var(--accent-emerald); font-weight: 600;">-${formatCurrency(order.discountAmount)}</span></div>` : ''}
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Phí vận chuyển:</span> <span style="color: var(--accent-emerald); font-weight: 600;">${shippingText}</span></div>
                 <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 4px;">

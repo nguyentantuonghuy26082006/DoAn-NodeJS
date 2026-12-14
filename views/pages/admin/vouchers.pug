@@ -105,6 +105,16 @@ block content
               option(value="subscriber") Hội viên Bản tin VIP
               option(value="logged_in") Thành viên đã đăng nhập
 
+            select#filterVoucherMinTier.form-control(
+              onchange="filterVouchers()",
+              style="width: 170px; height: 40px; padding: 0 10px; font-size: 0.8125rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #CBD5E1; background: #FFF;"
+            )
+              option(value="all_filter") Tất cả hạng TV
+              option(value="none") Mọi hạng (Không khóa)
+              option(value="silver") 🥈 Từ Hạng Bạc+
+              option(value="gold") 🌟 Từ Hạng Vàng+
+              option(value="vip") 👑 Chỉ Hạng VIP
+
           //- 4 Status Tabs
           .filter-tabs(style="display: flex; gap: 6px; background: #F1F5F9; padding: 4px; border-radius: 8px; flex-wrap: wrap;")
             button.status-pill.active#tabAll(type="button", onclick="setVoucherTab('all')", style="border: none; background: #FFFFFF; color: #0F172A; font-weight: 700; font-size: 0.8125rem; padding: 7px 13px; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06);")
@@ -171,6 +181,7 @@ block content
                   data-desc=(v.description || '').toLowerCase(),
                   data-type=v.type,
                   data-audience=(v.targetAudience || 'all'),
+                  data-min-tier=(v.minTier || 'none'),
                   data-running=(isRunning ? 'true' : 'false'),
                   data-is-deleted="false",
                   style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s;"
@@ -188,13 +199,19 @@ block content
                         style="background: none; border: none; color: #64748B; cursor: pointer; padding: 2px; display: inline-flex;"
                       )
                         i(data-lucide="copy", style="width: 13px; height: 13px;")
-                    div
+                    div(style="display: flex; gap: 4px; flex-wrap: wrap;")
                       if v.targetAudience === 'subscriber'
                         span.badge(style="background: #FEF3C7; color: #92400E; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") ✉️ Hội viên VIP Mail
                       else if v.targetAudience === 'logged_in'
                         span.badge(style="background: #EEF2FF; color: #4338CA; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 👤 Thành viên Login
                       else
                         span.badge(style="background: #EFF6FF; color: #1D4ED8; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 🌐 Toàn bộ khách hàng
+                      if v.minTier === 'vip'
+                        span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 👑 Chỉ VIP
+                      else if v.minTier === 'gold'
+                        span.badge(style="background: #FEF3C7; color: #B45309; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 🌟 Từ Vàng+
+                      else if v.minTier === 'silver'
+                        span.badge(style="background: #EFF6FF; color: #1D4ED8; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;") 🥈 Từ Bạc+
 
                   //- 2. Name, Description & Min Order
                   td(style="padding: 14px 14px; vertical-align: middle;")
@@ -301,6 +318,7 @@ block content
                     data-desc=(v.description || '').toLowerCase(),
                     data-type=v.type,
                     data-audience=(v.targetAudience || 'all'),
+                    data-min-tier=(v.minTier || 'none'),
                     data-running="false",
                     data-is-deleted="true",
                     style="border-bottom: 1px solid #FECACA; background: #FFF5F5; display: none;"
@@ -448,14 +466,24 @@ block content
                 style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 12px; box-sizing: border-box;"
               )
 
-          .form-group(style="margin-bottom: 16px;")
-            label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Đối tượng áp dụng
-            select#vchAudience.form-control(
-              style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-weight: 600; box-sizing: border-box;"
-            )
-              option(value="all") Tất cả khách hàng
-              option(value="subscriber") Chỉ Email Bản tin VIP
-              option(value="logged_in") Chỉ Thành viên đã Đăng nhập
+          .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 16px;")
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Đối tượng áp dụng
+              select#vchAudience.form-control(
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-weight: 600; box-sizing: border-box;"
+              )
+                option(value="all") Tất cả khách hàng
+                option(value="subscriber") Chỉ Email Bản tin VIP
+                option(value="logged_in") Chỉ Thành viên đã Đăng nhập
+            .form-group(style="margin-bottom: 0; min-width: 0;")
+              label.form-label(style="font-weight: 700; font-size: 0.8125rem; margin-bottom: 6px; display: block;") Hạng thành viên tối thiểu
+              select#vchMinTier.form-control(
+                style="width: 100%; height: 40px; border-radius: 6px; border: 1.5px solid #CBD5E1; padding: 0 10px; font-weight: 600; box-sizing: border-box;"
+              )
+                option(value="none") Mọi hạng (Không giới hạn)
+                option(value="silver") 🥈 Từ Thành Viên Bạc trở lên
+                option(value="gold") 🌟 Từ Thành Viên Vàng trở lên
+                option(value="vip") 👑 Chỉ Thành Viên VIP
 
           .form-row(style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; margin-bottom: 18px;")
             .form-group(style="margin-bottom: 0; min-width: 0;")
@@ -526,6 +554,7 @@ block content
       const q = (document.getElementById('voucherSearchInput').value || '').trim().toLowerCase();
       const typeFilter = document.getElementById('filterVoucherType').value;
       const audFilter = document.getElementById('filterVoucherAudience').value;
+      const tierFilter = (document.getElementById('filterVoucherMinTier') && document.getElementById('filterVoucherMinTier').value) || 'all_filter';
       const clearBtn = document.getElementById('btnSearchClear');
       if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
 
@@ -540,6 +569,7 @@ block content
         const desc = r.getAttribute('data-desc') || '';
         const type = r.getAttribute('data-type') || '';
         const aud = r.getAttribute('data-audience') || 'all';
+        const minTierAttr = r.getAttribute('data-min-tier') || 'none';
 
         let matchTab = false;
         if (currentTab === 'trash') {
@@ -553,8 +583,9 @@ block content
         const matchQ = !q || code.includes(q) || name.includes(q) || desc.includes(q);
         const matchType = typeFilter === 'all' || type === typeFilter;
         const matchAud = audFilter === 'all_filter' || aud === audFilter;
+        const matchTier = tierFilter === 'all_filter' || minTierAttr === tierFilter;
 
-        if (matchTab && matchQ && matchType && matchAud) {
+        if (matchTab && matchQ && matchType && matchAud && matchTier) {
           r.style.display = '';
           visibleCount++;
         } else {
@@ -662,6 +693,7 @@ block content
       document.getElementById('voucherModalTitle').querySelector('span').textContent = 'Tạo Mã Voucher Khuyến Mãi Mới';
       document.getElementById('vchStartDate').value = toDateTimeLocalValue(new Date());
       document.getElementById('vchEndDate').value = '';
+      document.getElementById('vchMinTier').value = 'none';
       document.getElementById('vchIsActive').checked = true;
       onVoucherTypeChange();
       document.getElementById('voucherModalBackdrop').style.display = 'flex';
@@ -692,6 +724,7 @@ block content
       document.getElementById('vchUsageLimit').value = v.usageLimit || 0;
       document.getElementById('vchPerUserLimit').value = v.perUserLimit !== undefined ? v.perUserLimit : 1;
       document.getElementById('vchAudience').value = v.targetAudience || 'all';
+      document.getElementById('vchMinTier').value = v.minTier || 'none';
       document.getElementById('vchStartDate').value = toDateTimeLocalValue(v.startDate);
       document.getElementById('vchEndDate').value = toDateTimeLocalValue(v.endDate);
       document.getElementById('vchIsActive').checked = v.isActive !== false;
@@ -731,6 +764,7 @@ block content
         usageLimit: Number(document.getElementById('vchUsageLimit').value || 0),
         perUserLimit: Number(document.getElementById('vchPerUserLimit').value || 0),
         targetAudience: document.getElementById('vchAudience').value,
+        minTier: document.getElementById('vchMinTier').value || 'none',
         startDate: startIso,
         endDate: endIso,
         isActive: document.getElementById('vchIsActive').checked

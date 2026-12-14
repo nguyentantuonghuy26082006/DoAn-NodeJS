@@ -32,8 +32,8 @@ const getAvailableVouchers = (req, res) => {
 // @route   GET /api/vouchers
 const getVouchers = (req, res) => {
   try {
-    const { search, type, targetAudience, status } = req.query;
-    const vouchers = dbStore.getAllVouchers({ search, type, targetAudience, status, includeDeleted: false });
+    const { search, type, targetAudience, minTier, status } = req.query;
+    const vouchers = dbStore.getAllVouchers({ search, type, targetAudience, minTier, status, includeDeleted: false });
     const stats = dbStore.getVoucherStats();
 
     return res.status(200).json({
@@ -109,6 +109,7 @@ const createVoucher = (req, res) => {
       usageLimit,
       perUserLimit,
       targetAudience,
+      minTier,
       startDate,
       endDate,
       isActive
@@ -132,6 +133,7 @@ const createVoucher = (req, res) => {
       usageLimit,
       perUserLimit,
       targetAudience,
+      minTier,
       startDate,
       endDate,
       isActive

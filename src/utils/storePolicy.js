@@ -1,7 +1,9 @@
 const paymentService = require('../services/paymentService');
+const { calculateMembershipCheckoutBenefits } = require('./membershipHelper');
 
 const FREE_SHIPPING_THRESHOLD = 299000;
 const STANDARD_SHIPPING_FEE = 25000;
+const VIETQR_MIN_AMOUNT = 2000;
 const VNPAY_MIN_AMOUNT = 5000;
 const ONLINE_PAYMENT_HOLD_MINUTES = 15;
 const RETURN_WINDOW_DAYS = 30;
@@ -12,14 +14,12 @@ const SUPPORT_EMAIL = 'cskh@atelier.vn';
 const SHIPPING_ETA_SUMMARY =
   'Giao hàng toàn quốc 1-3 ngày làm việc (nội thành TP.HCM & Hà Nội giao nhanh trong 24h)';
 
-function calcShippingFee(subtotal = 0) {
-  const num = Math.max(0, Number(subtotal) || 0);
-  return num >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+function calcShippingFee(subtotal = 0, tierOrLevel = null) {
+  return calculateMembershipCheckoutBenefits(tierOrLevel, subtotal).shippingFee;
 }
 
-function calcRemainingForFreeShipping(subtotal = 0) {
-  const num = Math.max(0, Number(subtotal) || 0);
-  return Math.max(0, FREE_SHIPPING_THRESHOLD - num);
+function calcRemainingForFreeShipping(subtotal = 0, tierOrLevel = null) {
+  return calculateMembershipCheckoutBenefits(tierOrLevel, subtotal).remainingForFreeShipping;
 }
 
 function getEnabledPaymentMethods() {
@@ -55,35 +55,35 @@ function getEnabledPaymentMethods() {
 
 function getPublicMembershipPolicy() {
   return {
-    calculationRule: 'Tự động tính theo số đơn hàng hoàn tất (không bị hủy/hết hạn) và tổng chi tiêu hợp lệ của tài khoản.',
+    calculationRule: 'Tự động tính theo các đơn hàng đã hoàn thành & thanh toán thực tế (trừ phần tiền hoàn trả nếu có).',
     tiers: [
       {
         level: 'new',
         name: 'Thành Viên Mới',
-        condition: 'Tài khoản mới hoặc dưới 2 đơn hoàn tất / dưới 1.000.000đ chi tiêu',
-        benefit: 'Sử dụng các mã ưu đãi công khai & chào mừng khi còn hiệu lực'
+        condition: 'Tài khoản mới hoặc dưới 2 đơn hợp lệ / dưới 1.000.000đ chi tiêu',
+        benefit: 'Sử dụng các mã ưu đãi công khai & Freeship từ 299.000đ'
       },
       {
         level: 'silver',
         name: 'Thành Viên Bạc',
         condition: 'Từ 2 đơn hàng hợp lệ VÀ tổng chi tiêu từ 1.000.000đ trở lên',
-        benefit: 'Nhận huy hiệu Thành Viên Bạc và ưu tiên CSKH'
+        benefit: 'Giảm tự động 3% (tối đa 100.000đ/đơn) • Freeship từ 199.000đ • Mở khóa voucher dành cho hạng Bạc+'
       },
       {
         level: 'gold',
         name: 'Thành Viên Vàng',
         condition: 'Từ 4 đơn hàng hợp lệ VÀ tổng chi tiêu từ 3.000.000đ trở lên',
-        benefit: 'Nhận huy hiệu Thành Viên Vàng và các voucher dành riêng theo đợt'
+        benefit: 'Giảm tự động 5% (tối đa 200.000đ/đơn) • Miễn phí vận chuyển mọi đơn hàng • Mở khóa voucher hạng Vàng+'
       },
       {
         level: 'vip',
         name: 'Thành Viên VIP',
         condition: 'Từ 6 đơn hàng hợp lệ VÀ tổng chi tiêu từ 6.000.000đ (hoặc tổng chi tiêu từ 8.000.000đ)',
-        benefit: 'Huy hiệu Thành Viên VIP và ưu tiên xử lý đơn/hậu mãi tại showroom'
+        benefit: 'Giảm tự động 8% (tối đa 350.000đ/đơn) • Miễn phí vận chuyển mọi đơn hàng • Voucher đặc quyền VIP & ưu tiên xử lý đơn'
       }
     ],
     checkoutNote:
-      'Tại bước Thanh toán hiện tại, hệ thống tự động miễn phí vận chuyển từ 299.000đ tiền hàng (trước voucher) và áp dụng giảm giá theo mã voucher hợp lệ; chưa tự động trừ phần trăm theo hạng thành viên.'
+      'Tại bước Thanh toán, hệ thống tự động trừ ưu đãi phần trăm theo hạng thành viên, áp dụng ngưỡng Freeship theo hạng và cộng dồn giảm giá từ mã voucher hợp lệ.'
   };
 }
 
@@ -181,7 +181,7 @@ function getCanonicalPoliciesSummary(stores = []) {
       freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
       standardFee: STANDARD_SHIPPING_FEE,
       ruleSummary:
-        'Miễn phí vận chuyển toàn quốc cho đơn hàng có tạm tính tiền hàng (trước khi áp dụng voucher) từ 299.000đ; đơn dưới 299.000đ phí vận chuyển tiêu chuẩn 25.000đ.',
+        'Miễn phí vận chuyển toàn quốc cho đơn hàng có tạm tính tiền hàng từ 299.000đ (dưới 299.000đ phí tiêu chuẩn 25.000đ). Thành Viên Bạc được freeship từ 199.000đ + giảm 3% (tối đa 100K); Thành Viên Vàng (giảm 5%, tối đa 200K) và VIP (giảm 8%, tối đa 350K) được miễn phí vận chuyển mọi đơn hàng.',
       eta: SHIPPING_ETA_SUMMARY
     },
     payment: {
@@ -242,7 +242,7 @@ function buildDefaultStoreKnowledge(stores = []) {
       : 'Hệ thống showroom ATELIER tại TP.HCM (Quận 1, Quận 10) & Hà Nội (Hoàn Kiếm, Hai Bà Trưng) — mở cửa 08:30 đến 22:30 tất cả các ngày trong tuần.';
 
   return [
-    'Miễn phí vận chuyển toàn quốc cho đơn hàng từ 299.000đ tiền hàng (trước voucher); đơn dưới 299.000đ phí ship tiêu chuẩn 25.000đ.',
+    'Miễn phí vận chuyển toàn quốc cho đơn hàng từ 299.000đ (phí tiêu chuẩn 25.000đ); Thành Viên Bạc freeship từ 199.000đ + giảm tự động 3% (tối đa 100K); Thành Viên Vàng (giảm 5%, tối đa 200K) & VIP (giảm 8%, tối đa 350K) được freeship mọi đơn hàng.',
     `${SHIPPING_ETA_SUMMARY}.`,
     `Chính sách đổi trả miễn phí tận nơi trong ${RETURN_WINDOW_DAYS} ngày nếu sản phẩm còn nguyên tem, hộp và chưa qua sử dụng (gửi yêu cầu trực tiếp tại Chi tiết đơn hàng sau khi đơn hoàn thành).`,
     `Bảo hành chính hãng ${DEFAULT_WARRANTY_MONTHS} tháng 1 đổi 1 đối với lỗi sản xuất (hoặc theo thời hạn ghi riêng trong thông số từng sản phẩm) và hỗ trợ làm mới tại showroom.`,
@@ -356,7 +356,7 @@ function calculateRefundBreakdown({ order, items = [], alreadyRefundedAmount = n
     0
   );
   const orderItemsSubtotal = Number(order.subtotal) > 0 ? Number(order.subtotal) : rawItemsSubtotal;
-  const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
+  const discountAmount = Math.max(0, Number(order.discountAmount) || 0) + Math.max(0, Number(order.memberDiscountAmount) || 0);
   const orderTotalPaid = Math.max(0, Math.round(Number(order.totalAmount) || 0));
   const priorRefunded =
     alreadyRefundedAmount != null
@@ -395,6 +395,7 @@ function calculateRefundBreakdown({ order, items = [], alreadyRefundedAmount = n
 module.exports = {
   FREE_SHIPPING_THRESHOLD,
   STANDARD_SHIPPING_FEE,
+  VIETQR_MIN_AMOUNT,
   VNPAY_MIN_AMOUNT,
   ONLINE_PAYMENT_HOLD_MINUTES,
   RETURN_WINDOW_DAYS,

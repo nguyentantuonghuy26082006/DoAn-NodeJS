@@ -163,6 +163,24 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  membershipTierLevel: {
+    type: String,
+    default: ''
+  },
+  membershipTierName: {
+    type: String,
+    default: ''
+  },
+  memberDiscountPercent: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  memberDiscountAmount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   note: {
     type: String,
     default: ''

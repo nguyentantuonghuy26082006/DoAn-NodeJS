@@ -1,4 +1,5 @@
 const dbStore = require('./dbStore');
+const { getMembershipTier, getTierRank, normalizeMinTier, MIN_TIER_LABELS } = require('../utils/membershipHelper');
 
 /**
  * Service Quản Lý & Xác Thực Mã Giảm Giá / Voucher Độc Lập (8 Tầng Nghiệp Vụ)
@@ -45,6 +46,14 @@ class VoucherService {
     }
 
     return { resolvedUser, cleanEmail, cleanPhone, userIds, emails, phones };
+  }
+
+  _resolveUserTier(resolvedUser) {
+    if (!resolvedUser || !resolvedUser.id) return null;
+    const userOrders = typeof dbStore.getOrdersByUserId === 'function'
+      ? dbStore.getOrdersByUserId(resolvedUser.id)
+      : [];
+    return getMembershipTier(resolvedUser, userOrders);
   }
 
   /**
@@ -98,16 +107,25 @@ class VoucherService {
     const baseList = dbStore.getPublicAvailableVouchers();
     const { resolvedUser } = this._resolveCustomerIdentities({ user, userId, email, phone });
     const accountEmail = String((resolvedUser && resolvedUser.email) || '').trim().toLowerCase();
+    const userTier = this._resolveUserTier(resolvedUser);
+    const userTierRank = getTierRank(userTier && userTier.level);
 
     const visibleList = [];
     for (const v of baseList) {
       const perUserLimit = Math.max(0, Number(v.perUserLimit) || 0);
       const audience = v.targetAudience || 'all';
+      const minTier = normalizeMinTier(v.minTier);
+      const minTierLabel = MIN_TIER_LABELS[minTier] || '';
+      const tierLocked = minTier !== 'none' && (!resolvedUser || userTierRank < getTierRank(minTier));
+      const requiresTier = tierLocked ? minTier : '';
 
       if (audience === 'subscriber') {
         if (!resolvedUser) {
           visibleList.push({
             ...v,
+            minTier,
+            minTierLabel,
+            requiresTier,
             userUsedCount: 0,
             remainingUserUses: perUserLimit > 0 ? perUserLimit : null,
             requiresLogin: true,
@@ -141,6 +159,9 @@ class VoucherService {
 
         visibleList.push({
           ...v,
+          minTier,
+          minTierLabel,
+          requiresTier,
           userUsedCount: usage.usedCount,
           remainingUserUses: perUserLimit > 0 ? Math.max(0, perUserLimit - usage.usedCount) : null,
           requiresLogin: false,
@@ -164,9 +185,12 @@ class VoucherService {
 
       visibleList.push({
         ...v,
+        minTier,
+        minTierLabel,
+        requiresTier,
         userUsedCount: usage.usedCount,
         remainingUserUses: perUserLimit > 0 ? Math.max(0, perUserLimit - usage.usedCount) : null,
-        requiresLogin: audience === 'logged_in' && !resolvedUser,
+        requiresLogin: (audience === 'logged_in' || minTier !== 'none') && !resolvedUser,
         isEligibleSubscriber: true,
         requiresSubscriber: false
       });
@@ -356,6 +380,39 @@ class VoucherService {
     }
 
     // -------------------------------------------------------------
+    // TẦNG 6B: KIỂM TRA HẠNG THÀNH VIÊN TỐI THIỂU (minTier)
+    // -------------------------------------------------------------
+    const minTier = normalizeMinTier(voucher.minTier);
+    if (minTier !== 'none') {
+      if (!resolvedUser && userIds.size === 0) {
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          minTier,
+          requiresLogin: true,
+          requiresTier: minTier,
+          message: `Mã ưu đãi "${rawCode}" chỉ dành cho ${MIN_TIER_LABELS[minTier]}. Vui lòng đăng nhập tài khoản để xác thực hạng thành viên!`
+        };
+      }
+      const userTier = this._resolveUserTier(resolvedUser);
+      const currentLevel = userTier ? userTier.level : 'new';
+      if (getTierRank(currentLevel) < getTierRank(minTier)) {
+        return {
+          valid: false,
+          code: rawCode,
+          minOrder,
+          targetAudience,
+          minTier,
+          requiresTier: minTier,
+          currentTier: currentLevel,
+          message: `Mã ưu đãi "${rawCode}" chỉ áp dụng cho ${MIN_TIER_LABELS[minTier]} (hạng hiện tại của bạn: ${(userTier && userTier.name) || 'Thành Viên Mới'}).`
+        };
+      }
+    }
+
+    // -------------------------------------------------------------
     // TẦNG 7: KIỂM TRA GIỚI HẠN LƯỢT DÙNG MỖI TÀI KHOẢN / EMAIL / SĐT (perUserLimit)
     // -------------------------------------------------------------
     const perUserLimit = Math.max(0, Number(voucher.perUserLimit) || 0);
@@ -422,6 +479,8 @@ class VoucherService {
       discount,
       minOrder,
       targetAudience,
+      minTier,
+      requiresTier: '',
       requiresEmail,
       requiresLogin: false,
       requiresSubscriber: false,

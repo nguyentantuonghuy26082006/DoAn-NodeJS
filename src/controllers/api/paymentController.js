@@ -2,6 +2,7 @@ const dbStore = require('../../services/dbStore');
 const paymentService = require('../../services/paymentService');
 const checkoutGuardService = require('../../services/checkoutGuardService');
 const emailService = require('../../services/emailService');
+const storePolicy = require('../../utils/storePolicy');
 
 async function resolveExpiredOrderOnAccess(order, req) {
   if (!order) return { expired: false, reconciling: false, order: null };
@@ -913,6 +914,16 @@ const switchPaymentMethod = async (req, res) => {
       return res.status(200).json({
         success: true,
         redirectUrl: `/order-success?orderCode=${encodeURIComponent(order.orderCode)}`
+      });
+    }
+
+    if (Math.round(Number(order.totalAmount) || 0) < storePolicy.VIETQR_MIN_AMOUNT) {
+      const orderAmt = Math.round(Number(order.totalAmount) || 0);
+      return res.status(400).json({
+        success: false,
+        message: orderAmt === 0
+          ? 'Đơn hàng có tổng thanh toán 0đ sau ưu đãi, không cần chuyển khoản VietQR. Vui lòng chọn COD để xác nhận đơn 0đ.'
+          : `Chuyển khoản VietQR yêu cầu số tiền tối thiểu ${new Intl.NumberFormat('vi-VN').format(storePolicy.VIETQR_MIN_AMOUNT)}đ. Vui lòng chọn COD cho đơn hàng này.`
       });
     }
 

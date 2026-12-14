@@ -10,6 +10,7 @@ const { resolveAndVerifyTrackedOrder } = require('../../utils/orderTrackingHelpe
 const sizeCatalog = require('../../utils/sizeCatalog');
 const stockAlertStore = require('../../services/stockAlertStore');
 const reorderService = require('../../services/reorderService');
+const { getMembershipTier, calculateMembershipCheckoutBenefits } = require('../../utils/membershipHelper');
 
 const TRACK_RATE_WINDOW_MS = 5 * 60 * 1000;
 const TRACK_RATE_MAX_ATTEMPTS = 15;
@@ -144,10 +145,25 @@ const verifyVoucher = (req, res) => {
         valid: false,
         message: result.message,
         minOrder: result.minOrder,
+        minTier: result.minTier || 'none',
+        requiresTier: result.requiresTier || '',
         requiresLogin: Boolean(result.requiresLogin),
         requiresSubscriber: Boolean(result.requiresSubscriber)
       });
     }
+
+    const numSubtotal = Math.max(0, Math.round(Number(subtotal) || 0));
+    const userTier = (req.user && req.user.id)
+      ? getMembershipTier(req.user, dbStore.getOrdersByUserId(req.user.id))
+      : null;
+    const memberCalc = calculateMembershipCheckoutBenefits(userTier, numSubtotal);
+    const maxVoucherAfterMember = Math.max(0, numSubtotal - memberCalc.memberDiscountAmount);
+    const rawVoucherDiscount = Math.max(0, Number(result.discount) || 0);
+    const effectiveDiscount = Math.min(maxVoucherAfterMember, rawVoucherDiscount);
+    const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n);
+    const finalMessage = effectiveDiscount < rawVoucherDiscount
+      ? `Áp dụng thành công mã ${result.code}: Giảm thêm ${fmt(effectiveDiscount)}₫ (đã tối ưu cùng ưu đãi ${memberCalc.tierName})!`
+      : result.message;
 
     return res.status(200).json({
       success: true,
@@ -157,14 +173,17 @@ const verifyVoucher = (req, res) => {
       type: result.type,
       value: result.value,
       maxDiscount: result.maxDiscount,
-      discount: result.discount,
+      discount: effectiveDiscount,
+      rawDiscount: rawVoucherDiscount,
       minOrder: result.minOrder,
       targetAudience: result.targetAudience,
+      minTier: result.minTier || 'none',
+      requiresTier: '',
       requiresEmail: result.requiresEmail || false,
       perUserLimit: result.perUserLimit || 0,
       userUsedCount: result.userUsedCount || 0,
       remainingUserUses: result.remainingUserUses,
-      message: result.message
+      message: finalMessage
     });
   } catch (error) {
     return res.status(500).json({
@@ -336,7 +355,19 @@ const createOrder = async (req, res) => {
         }
 
         const subtotal = verifiedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        const shippingFee = storePolicy.calcShippingFee(subtotal);
+        const userTier = (req.user && req.user.id)
+          ? getMembershipTier(req.user, dbStore.getOrdersByUserId(req.user.id))
+          : null;
+        const memberCalc = calculateMembershipCheckoutBenefits(userTier, subtotal);
+        const shippingFee = memberCalc.shippingFee;
+        const memberDiscountAmount = memberCalc.memberDiscountAmount;
+        const memberDiscountPercent = memberCalc.memberDiscountPercent;
+        const membershipTierLevel = (memberDiscountAmount > 0 || memberCalc.shippingFreeByTier)
+          ? memberCalc.level
+          : (userTier && ['silver', 'gold', 'vip'].includes(userTier.level) ? userTier.level : '');
+        const membershipTierName = membershipTierLevel
+          ? (userTier ? userTier.name : memberCalc.tierName)
+          : '';
 
         let discountAmount = 0;
         let verifiedVoucherCode = '';
@@ -355,11 +386,23 @@ const createOrder = async (req, res) => {
           if (!voucherCheck.valid) {
             return { statusCode: 400, body: { success: false, message: voucherCheck.message } };
           }
-          discountAmount = voucherCheck.discount || 0;
+          const remainingSubtotalAfterMember = Math.max(0, subtotal - memberDiscountAmount);
+          discountAmount = Math.min(remainingSubtotalAfterMember, voucherCheck.discount || 0);
           verifiedVoucherCode = voucherCheck.code;
         }
 
-        const totalAmount = Math.max(0, subtotal - discountAmount) + shippingFee;
+        const totalAmount = Math.max(0, subtotal - memberDiscountAmount - discountAmount) + shippingFee;
+        if (paymentMethod === 'bank_transfer' && totalAmount < storePolicy.VIETQR_MIN_AMOUNT) {
+          return {
+            statusCode: 400,
+            body: {
+              success: false,
+              message: totalAmount === 0
+                ? 'Đơn hàng có tổng thanh toán 0đ sau ưu đãi, không cần chuyển khoản VietQR. Vui lòng chọn COD để hệ thống ghi nhận đơn 0đ.'
+                : `Chuyển khoản VietQR yêu cầu số tiền tối thiểu ${new Intl.NumberFormat('vi-VN').format(storePolicy.VIETQR_MIN_AMOUNT)}đ. Vui lòng chọn COD cho đơn hàng này.`
+            }
+          };
+        }
         if (paymentMethod === 'vnpay' && totalAmount < 5000) {
           return {
             statusCode: 400,
@@ -441,6 +484,10 @@ const createOrder = async (req, res) => {
           shippingFee,
           discountAmount,
           voucherCode: verifiedVoucherCode,
+          membershipTierLevel,
+          membershipTierName,
+          memberDiscountPercent,
+          memberDiscountAmount,
           totalAmount,
           note: note || ''
         });

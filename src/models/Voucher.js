@@ -65,6 +65,11 @@ const voucherSchema = new mongoose.Schema({
     enum: ['all', 'subscriber', 'logged_in'],
     default: 'all'
   },
+  minTier: {
+    type: String,
+    enum: ['none', 'silver', 'gold', 'vip'],
+    default: 'none'
+  },
   startDate: {
     type: Date,
     default: Date.now

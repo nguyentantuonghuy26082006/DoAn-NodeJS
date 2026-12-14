@@ -64,6 +64,9 @@ block content
         .summary-row
           span Phí vận chuyển:
           span#summary-shipping(style="font-weight: 700; color: var(--accent-emerald);") Miễn phí
+        .summary-row#member-discount-row(style="display: none; color: #B45309;")
+          span#summary-member-label Ưu đãi thành viên:
+          span#summary-member-discount(style="font-weight: 700;") -0đ
         .summary-row#discount-row(style="display: none; color: var(--accent-coral);")
           span Giảm giá voucher (<span id="summary-voucher-name"></span>):
           span#summary-discount -0đ
@@ -81,6 +84,29 @@ block content
 
   script.
     const CURRENT_USER_EMAIL = '#{currentUser ? currentUser.email : ""}';
+    const MEMBER_TIER = !{JSON.stringify(membershipTier ? { level: membershipTier.level, name: membershipTier.name, shortName: membershipTier.shortName, benefits: membershipTier.benefits || { discountPercent: 0, maxDiscount: 0, freeShipThreshold: 299000, standardShippingFee: 25000 } } : null).replace(/</g, '\\u003c')};
+
+    function calcMemberSummaryForSubtotal(subtotal) {
+      const sub = Math.max(0, Math.round(Number(subtotal) || 0));
+      const b = (MEMBER_TIER && MEMBER_TIER.benefits) || { discountPercent: 0, maxDiscount: 0, freeShipThreshold: 299000, standardShippingFee: 25000 };
+      const pct = Math.max(0, Number(b.discountPercent) || 0);
+      const maxD = Math.max(0, Number(b.maxDiscount) || 0);
+      const freeThresh = Math.max(0, Number(b.freeShipThreshold ?? 299000));
+      const stdFee = Math.max(0, Number(b.standardShippingFee ?? 25000));
+      let memberDisc = pct > 0 ? Math.round((sub * pct) / 100) : 0;
+      if (maxD > 0) memberDisc = Math.min(memberDisc, maxD);
+      memberDisc = Math.min(sub, memberDisc);
+      const shippingFee = (sub === 0 || freeThresh === 0 || sub >= freeThresh) ? 0 : stdFee;
+      return {
+        tierName: (MEMBER_TIER && MEMBER_TIER.name) || 'Thành Viên Mới',
+        shortName: (MEMBER_TIER && MEMBER_TIER.shortName) || '',
+        discountPercent: pct,
+        maxDiscount: maxD,
+        memberDiscountAmount: memberDisc,
+        freeShipThreshold: freeThresh,
+        shippingFee
+      };
+    }
 
     function getCartVoucherKey() {
       return typeof getVoucherStorageKey === 'function' ? getVoucherStorageKey() : 'atelier_voucher_guest';
@@ -168,17 +194,35 @@ block content
 
       summarySubtotal.textContent = new Intl.NumberFormat('vi-VN').format(subtotal) + 'đ';
 
-      let shippingFee = 0;
-      if (subtotal >= 299000) {
+      const mCalc = calcMemberSummaryForSubtotal(subtotal);
+      const freeThresh = mCalc.freeShipThreshold;
+      const shippingFee = mCalc.shippingFee;
+
+      if (freeThresh === 0) {
+        shippingAlert.innerHTML = `🌟 Đặc quyền <strong>${mCalc.tierName}</strong>: Bạn luôn được <strong>MIỄN PHÍ VẬN CHUYỂN</strong> mọi đơn hàng!`;
+        shippingFill.style.width = '100%';
+        summaryShipping.textContent = subtotal < 299000 ? `Miễn phí (Đặc quyền ${mCalc.shortName || mCalc.tierName})` : 'Miễn phí';
+      } else if (subtotal >= freeThresh) {
         shippingAlert.innerHTML = '🎉 Chúc mừng! Bạn đã đủ điều kiện được <strong>MIỄN PHÍ VẬN CHUYỂN</strong>!';
         shippingFill.style.width = '100%';
         summaryShipping.textContent = 'Miễn phí';
       } else {
-        const remaining = 299000 - subtotal;
-        shippingAlert.innerHTML = `Mua thêm <strong>${new Intl.NumberFormat('vi-VN').format(remaining)}đ</strong> để được MIỄN PHÍ VẬN CHUYỂN toàn quốc!`;
-        shippingFill.style.width = `${Math.min(100, Math.floor((subtotal / 299000) * 100))}%`;
-        shippingFee = 25000;
+        const remaining = freeThresh - subtotal;
+        shippingAlert.innerHTML = `Mua thêm <strong>${new Intl.NumberFormat('vi-VN').format(remaining)}đ</strong> để được MIỄN PHÍ VẬN CHUYỂN${freeThresh < 299000 ? ` (Ưu đãi ${mCalc.tierName})` : ' toàn quốc'}!`;
+        shippingFill.style.width = `${Math.min(100, Math.floor((subtotal / freeThresh) * 100))}%`;
         summaryShipping.textContent = new Intl.NumberFormat('vi-VN').format(shippingFee) + 'đ';
+      }
+
+      const memberDiscountRow = document.getElementById('member-discount-row');
+      const memberLabelEl = document.getElementById('summary-member-label');
+      const memberDiscountEl = document.getElementById('summary-member-discount');
+      const memberDiscountAmount = mCalc.memberDiscountAmount;
+      if (memberDiscountRow && memberDiscountAmount > 0) {
+        memberDiscountRow.style.display = 'flex';
+        if (memberLabelEl) memberLabelEl.textContent = `Ưu đãi ${mCalc.tierName} (-${mCalc.discountPercent}%):`;
+        if (memberDiscountEl) memberDiscountEl.textContent = '-' + new Intl.NumberFormat('vi-VN').format(memberDiscountAmount) + 'đ';
+      } else if (memberDiscountRow) {
+        memberDiscountRow.style.display = 'none';
       }
 
       // Check applied voucher from localStorage
@@ -218,22 +262,23 @@ block content
         }
       }
 
-      if (appliedVoucher && discountAmount > 0) {
+      const effectiveVoucherDiscount = Math.min(discountAmount, Math.max(0, subtotal - memberDiscountAmount));
+      if (appliedVoucher && effectiveVoucherDiscount > 0) {
         discountRow.style.display = 'flex';
         summaryVoucherName.textContent = appliedVoucher.code;
-        summaryDiscount.textContent = '-' + new Intl.NumberFormat('vi-VN').format(discountAmount) + 'đ';
+        summaryDiscount.textContent = '-' + new Intl.NumberFormat('vi-VN').format(effectiveVoucherDiscount) + 'đ';
 
         if (voucherBadge) {
           voucherBadge.style.display = 'flex';
           badgeCode.textContent = appliedVoucher.code;
-          badgeDiscount.textContent = new Intl.NumberFormat('vi-VN').format(discountAmount);
+          badgeDiscount.textContent = new Intl.NumberFormat('vi-VN').format(effectiveVoucherDiscount);
         }
       } else {
         discountRow.style.display = 'none';
         if (voucherBadge) voucherBadge.style.display = 'none';
       }
 
-      const total = Math.max(0, subtotal + shippingFee - discountAmount);
+      const total = Math.max(0, subtotal - memberDiscountAmount - effectiveVoucherDiscount) + shippingFee;
       summaryTotal.textContent = new Intl.NumberFormat('vi-VN').format(total) + 'đ';
 
       lucide.createIcons();
@@ -344,12 +389,20 @@ block content
           const limitTag = limitLabel
             ? `<span style="background:#F1F5F9;color:#475569;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:600;">${limitLabel}</span>`
             : '';
+          const tierTag = v.minTier === 'vip'
+            ? '<span style="background:#FEF3C7;color:#B45309;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">👑 VIP</span>'
+            : (v.minTier === 'gold'
+              ? '<span style="background:#FEF3C7;color:#B45309;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">🌟 Vàng+</span>'
+              : (v.minTier === 'silver'
+                ? '<span style="background:#EFF6FF;color:#1D4ED8;padding:1px 5px;border-radius:3px;font-size:0.65rem;font-weight:700;">🥈 Bạc+</span>'
+                : ''));
+          const tierShortNeed = v.requiresTier === 'vip' ? 'Cần VIP' : (v.requiresTier === 'gold' ? 'Cần Vàng+' : (v.requiresTier === 'silver' ? 'Cần Bạc+' : ''));
           const actionText = v.requiresLogin
             ? 'Đăng nhập để dùng'
-            : (v.requiresSubscriber ? 'Cần ĐK VIP Mail' : 'Dùng ngay');
+            : (v.requiresSubscriber ? 'Cần ĐK VIP Mail' : (v.requiresTier ? tierShortNeed : 'Dùng ngay'));
           const actionColor = v.requiresLogin
             ? '#64748B'
-            : (v.requiresSubscriber ? '#B45309' : '#2563EB');
+            : ((v.requiresSubscriber || v.requiresTier) ? '#B45309' : '#2563EB');
 
           return `
             <div onclick="pickCartVoucher('${v.code}', ${Boolean(v.requiresLogin)})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:6px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#0F172A';this.style.background='#F1F5F9';" onmouseout="this.style.borderColor='#CBD5E1';this.style.background='#F8FAFC';">
@@ -357,6 +410,7 @@ block content
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <strong style="font-family:monospace;font-size:0.8rem;color:#0F172A;">${v.code}</strong>
                   ${audTag}
+                  ${tierTag}
                   ${limitTag}
                 </div>
                 <div style="font-size:0.72rem;color:#475569;">${valLabel} &bull; ${minLabel}</div>

@@ -341,12 +341,16 @@ function buildCustomerOrderDetail(order, { returnRequests = [] } = {}) {
   const itemsSubtotal = items.reduce((s, it) => s + it.lineTotal, 0);
   const subtotal = Number(order.subtotal) > 0 ? Math.max(0, Number(order.subtotal)) : itemsSubtotal;
   const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
+  const memberDiscountAmount = Math.max(0, Number(order.memberDiscountAmount) || 0);
+  const memberDiscountPercent = Math.max(0, Number(order.memberDiscountPercent) || 0);
+  const membershipTierLevel = String(order.membershipTierLevel || '').trim();
+  const membershipTierName = String(order.membershipTierName || '').trim();
   const totalAmount = Math.max(0, Number(order.totalAmount) || 0);
   const hasExplicitShipping =
     order.shippingFee !== undefined && order.shippingFee !== null && order.shippingFee !== '';
   const shippingFee = hasExplicitShipping
     ? Math.max(0, Number(order.shippingFee) || 0)
-    : Math.max(0, totalAmount + discountAmount - subtotal);
+    : Math.max(0, totalAmount + discountAmount + memberDiscountAmount - subtotal);
 
   const rawGateway = String(order.paymentGateway || '').trim();
   const paymentGatewayLabel = rawGateway
@@ -400,6 +404,10 @@ function buildCustomerOrderDetail(order, { returnRequests = [] } = {}) {
     shippingFee,
     discountAmount,
     voucherCode: String(order.voucherCode || ''),
+    membershipTierLevel,
+    membershipTierName,
+    memberDiscountPercent,
+    memberDiscountAmount,
     totalAmount,
     refundStatus: String(order.refundStatus || 'none'),
     refundedAmount: Math.max(0, Number(order.refundedAmount) || 0),

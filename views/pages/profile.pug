@@ -415,7 +415,7 @@ block content
                 h3(style="font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; margin: 0; color: #0F172A;")
                   i(data-lucide="award", style="width: 20px; height: 20px; color: var(--accent-gold);")
                   | Chính Sách Cấp Bậc &amp; Đặc Quyền Hội Viên
-                span(style="font-size: 0.75rem; color: var(--text-muted);") Cập nhật tự động theo số đơn hàng hoàn tất
+                span(style="font-size: 0.75rem; color: var(--text-muted);") Cập nhật tự động theo số đơn hoàn tất đã thanh toán &amp; chi tiêu thực tế
               
               .tier-grid(style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;")
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'new' ? '#3B82F6' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'new' ? '#EFF6FF' : '#FAFAFA'}; position: relative;`)
@@ -430,21 +430,21 @@ block content
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #2563EB; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #1D4ED8;") 🥈 Thành Viên Bạc
                   .tier-cond(style="font-size: 0.72rem; color: #1D4ED8; font-weight: 600; margin-bottom: 8px;") Từ 2 đơn VÀ tích lũy ≥ 1.000.000đ
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên Bạc<br>• Ưu tiên CSKH &amp; Đổi trả 30 ngày
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Giảm tự động 3% (tối đa 100K)<br>• Freeship từ 199.000đ • Voucher Bạc+
 
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'gold' ? '#D97706' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'gold' ? '#FFFBEB' : '#FAFAFA'}; position: relative;`)
                   if membershipTier && membershipTier.level === 'gold'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #D97706; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #B45309;") 🌟 Thành Viên Vàng
                   .tier-cond(style="font-size: 0.72rem; color: #B45309; font-weight: 600; margin-bottom: 8px;") Từ 4 đơn VÀ tích lũy ≥ 3.000.000đ
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên Vàng<br>• Voucher ưu đãi riêng theo đợt
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Giảm tự động 5% (tối đa 200K)<br>• Freeship mọi đơn • Voucher Vàng+
 
                 .tier-item(style=`padding: 14px; border-radius: 8px; border: 1.5px solid ${membershipTier && membershipTier.level === 'vip' ? '#D97706' : 'var(--border-subtle)'}; background: ${membershipTier && membershipTier.level === 'vip' ? '#FFFBEB' : '#FAFAFA'}; position: relative;`)
                   if membershipTier && membershipTier.level === 'vip'
                     span(style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; font-weight: 700; background: #D97706; color: #FFF; padding: 2px 6px; border-radius: 4px;") BẠN ĐANG Ở ĐÂY
                   .tier-name(style="font-weight: 700; font-size: 0.875rem; margin-bottom: 4px; color: #D97706;") 👑 Thành Viên VIP
                   .tier-cond(style="font-size: 0.72rem; color: #D97706; font-weight: 600; margin-bottom: 8px;") Từ 6 đơn VÀ ≥ 6.000.000đ (hoặc ≥ 8Tr)
-                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Huy hiệu Thành Viên VIP<br>• Ưu tiên xử lý đơn &amp; làm mới tại showroom
+                  .tier-priv(style="font-size: 0.75rem; line-height: 1.4; color: var(--text-main); font-weight: 500;") • Giảm tự động 8% (tối đa 350K)<br>• Freeship mọi đơn • Voucher VIP
 
         //- ----------------------------------------------------
         //- TAB 2: USER INFO (CHỈNH SỬA THÔNG TIN TRỰC TIẾP & LƯU NGAY)
@@ -1376,7 +1376,7 @@ block content
     // ----------------------------------------------------
     // After-Sales Return / Exchange / Warranty
     // ----------------------------------------------------
-    window.__PROFILE_COMPLETED_ORDERS__ = !{JSON.stringify((orders || []).filter(o => ((o.workflow && o.workflow.effectiveStatus) || o.orderStatus) === 'completed').map(o => ({ id: o.id, orderCode: o.orderCode, orderStatus: 'completed', paymentMethod: o.paymentMethod || 'cod', subtotal: Number(o.subtotal) || 0, discountAmount: Number(o.discountAmount) || 0, shippingFee: Number(o.shippingFee) || 0, totalAmount: Number(o.totalAmount) || 0, voucherCode: o.voucherCode || '', refundStatus: o.refundStatus || 'none', refundedAmount: Number(o.refundedAmount) || 0, createdAt: o.createdAt, completedAt: o.completedAt || null, items: o.items || [] }))).replace(/</g, '\\u003c')};
+    window.__PROFILE_COMPLETED_ORDERS__ = !{JSON.stringify((orders || []).filter(o => ((o.workflow && o.workflow.effectiveStatus) || o.orderStatus) === 'completed').map(o => ({ id: o.id, orderCode: o.orderCode, orderStatus: 'completed', paymentMethod: o.paymentMethod || 'cod', subtotal: Number(o.subtotal) || 0, discountAmount: Number(o.discountAmount) || 0, memberDiscountAmount: Number(o.memberDiscountAmount) || 0, memberDiscountPercent: Number(o.memberDiscountPercent) || 0, membershipTierName: o.membershipTierName || '', shippingFee: Number(o.shippingFee) || 0, totalAmount: Number(o.totalAmount) || 0, voucherCode: o.voucherCode || '', refundStatus: o.refundStatus || 'none', refundedAmount: Number(o.refundedAmount) || 0, createdAt: o.createdAt, completedAt: o.completedAt || null, items: o.items || [] }))).replace(/</g, '\\u003c')};
     window.__PROFILE_RETURN_REQUESTS__ = !{JSON.stringify(returnRequests || []).replace(/</g, '\\u003c')};
 
     function renderProfileReturnsList() {
@@ -2566,6 +2566,9 @@ block content
 
       // 3. Two-Column Shipping & Price Breakdown
       const shippingFeeTxt = Number(order.shippingFee) > 0 ? fmtOrderVnd(order.shippingFee) : '<span style="color: #059669; font-weight: 700;">Miễn phí</span>';
+      const memberDiscountRowHtml = Number(order.memberDiscountAmount) > 0
+        ? `<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 0.84rem; color: #B45309;"><span>Ưu đãi ${escOrderDetailHtml(order.membershipTierName || 'Hội viên')}${Number(order.memberDiscountPercent) > 0 ? ` (-${Number(order.memberDiscountPercent)}%)` : ''}:</span><strong>-${fmtOrderVnd(order.memberDiscountAmount)}</strong></div>`
+        : '';
       const discountRowHtml = Number(order.discountAmount) > 0
         ? `<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 0.84rem; color: #059669;"><span>Giảm giá${order.voucherCode ? ` (${escOrderDetailHtml(order.voucherCode)})` : ''}:</span><strong>-${fmtOrderVnd(order.discountAmount)}</strong></div>`
         : '';
@@ -2599,6 +2602,7 @@ block content
               <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.84rem;">
                 <div style="display: flex; justify-content: space-between; gap: 10px;"><span style="color: #64748B;">Tạm tính tiền hàng:</span><strong>${fmtOrderVnd(order.subtotal)}</strong></div>
                 <div style="display: flex; justify-content: space-between; gap: 10px;"><span style="color: #64748B;">Phí vận chuyển:</span><span>${shippingFeeTxt}</span></div>
+                ${memberDiscountRowHtml}
                 ${discountRowHtml}
               </div>
             </div>

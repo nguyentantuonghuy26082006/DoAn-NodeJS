@@ -50,6 +50,21 @@ block content
               span.badge(style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 3px 10px; border-radius: 99px;") Chưa thanh toán
             else
               span.badge(style="background: #F1F5F9; color: #475569; font-weight: 700; padding: 3px 10px; border-radius: 99px;") Thanh toán khi nhận hàng
+          if Number(order.memberDiscountAmount) > 0 || Number(order.discountAmount) > 0
+            .meta-row(style="display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--text-muted); border-top: 1px dashed var(--border-subtle); padding-top: 8px; margin-top: 8px;")
+              span Tạm tính tiền hàng:
+              span= new Intl.NumberFormat('vi-VN').format(order.subtotal || 0) + 'đ'
+            if Number(order.memberDiscountAmount) > 0
+              .meta-row(style="display: flex; justify-content: space-between; font-size: 0.84rem; color: #B45309; margin-top: 4px;")
+                span= `Ưu đãi ${order.membershipTierName || 'Thành viên'}${order.memberDiscountPercent ? ` (-${order.memberDiscountPercent}%)` : ''}:`
+                strong= '-' + new Intl.NumberFormat('vi-VN').format(order.memberDiscountAmount) + 'đ'
+            if Number(order.discountAmount) > 0
+              .meta-row(style="display: flex; justify-content: space-between; font-size: 0.84rem; color: #059669; margin-top: 4px;")
+                span= `Giảm voucher${order.voucherCode ? ` (${order.voucherCode})` : ''}:`
+                strong= '-' + new Intl.NumberFormat('vi-VN').format(order.discountAmount) + 'đ'
+            .meta-row(style="display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--text-muted); margin-top: 4px;")
+              span Phí vận chuyển:
+              span(style="color: var(--accent-emerald); font-weight: 600;")= Number(order.shippingFee) > 0 ? new Intl.NumberFormat('vi-VN').format(order.shippingFee) + 'đ' : 'Miễn phí'
           .meta-row(style="display: flex; justify-content: space-between; font-size: 0.9375rem; border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 10px;")
             span(style="color: var(--text-muted);") Tổng thanh toán:
             strong(style="color: var(--accent-coral); font-size: 1.125rem;")= new Intl.NumberFormat('vi-VN').format(order.totalAmount) + 'đ'
