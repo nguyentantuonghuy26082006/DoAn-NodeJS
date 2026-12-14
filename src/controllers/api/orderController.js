@@ -12,6 +12,16 @@ const stockAlertStore = require('../../services/stockAlertStore');
 const reorderService = require('../../services/reorderService');
 const { getMembershipTier, calculateMembershipCheckoutBenefits } = require('../../utils/membershipHelper');
 
+const VN_MOBILE_REGEX = /^0[35789][0-9]{8}$/;
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function normalizeVnMobile(raw) {
+  let digits = String(raw ?? '').trim().replace(/[\s.\-()]/g, '');
+  if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
+  else if (digits.startsWith('84') && digits.length >= 11) digits = '0' + digits.slice(2);
+  return digits;
+}
+
 const TRACK_RATE_WINDOW_MS = 5 * 60 * 1000;
 const TRACK_RATE_MAX_ATTEMPTS = 15;
 const trackRateBuckets = new Map();
@@ -280,6 +290,24 @@ const createOrder = async (req, res) => {
           return { statusCode: 400, body: { success: false, message: 'Đơn hàng không có sản phẩm nào.' } };
         }
 
+        const cleanCustomerName = String(customerName ?? '').trim();
+        const cleanCustomerPhone = normalizeVnMobile(customerPhone);
+        const cleanShippingAddress = String(shippingAddress ?? '').trim();
+        const cleanCustomerEmail = String(customerEmail ?? '').trim();
+
+        if (cleanCustomerName.length < 2) {
+          return { statusCode: 400, body: { success: false, message: 'Vui lòng nhập họ và tên người nhận hợp lệ (tối thiểu 2 ký tự).' } };
+        }
+        if (!VN_MOBILE_REGEX.test(cleanCustomerPhone)) {
+          return { statusCode: 400, body: { success: false, message: 'Số điện thoại nhận hàng không hợp lệ (cần đúng 10 số di động Việt Nam, bắt đầu bằng 03/05/07/08/09).' } };
+        }
+        if (cleanShippingAddress.length < 5) {
+          return { statusCode: 400, body: { success: false, message: 'Vui lòng nhập địa chỉ nhận hàng chi tiết (tối thiểu 5 ký tự).' } };
+        }
+        if (cleanCustomerEmail && !BASIC_EMAIL_REGEX.test(cleanCustomerEmail)) {
+          return { statusCode: 400, body: { success: false, message: 'Địa chỉ email người nhận không hợp lệ.' } };
+        }
+
         const verifiedItems = [];
         const requestedQtyByKey = new Map();
         for (const item of items) {
@@ -372,8 +400,8 @@ const createOrder = async (req, res) => {
         let discountAmount = 0;
         let verifiedVoucherCode = '';
         if (voucherCode && String(voucherCode).trim()) {
-          const emailToCheck = customerEmail || (req.user ? req.user.email : '');
-          const phoneToCheck = customerPhone || (req.user ? req.user.phone : '');
+          const emailToCheck = cleanCustomerEmail || (req.user ? req.user.email : '');
+          const phoneToCheck = cleanCustomerPhone || (req.user ? normalizeVnMobile(req.user.phone) : '');
           const voucherCheck = voucherService.verifyVoucher({
             code: voucherCode,
             subtotal,
@@ -436,7 +464,7 @@ const createOrder = async (req, res) => {
         const guard = checkoutGuardService.evaluateCheckoutGuard({
           req,
           user: req.user || null,
-          customerPhone,
+          customerPhone: cleanCustomerPhone,
           paymentMethod,
           orders: dbStore.data.orders || [],
           restrictions: dbStore.getCheckoutRestrictions()
@@ -468,10 +496,10 @@ const createOrder = async (req, res) => {
 
         const newOrder = dbStore.createOrder({
           userId: req.user ? req.user.id : null,
-          customerName,
-          customerPhone,
-          customerEmail: customerEmail || (req.user ? req.user.email : ''),
-          shippingAddress,
+          customerName: cleanCustomerName,
+          customerPhone: cleanCustomerPhone,
+          customerEmail: cleanCustomerEmail || (req.user ? req.user.email : ''),
+          shippingAddress: cleanShippingAddress,
           paymentMethod,
           paymentSubMethod,
           paymentGateway,
@@ -495,7 +523,7 @@ const createOrder = async (req, res) => {
         if (verifiedVoucherCode) {
           voucherService.markVoucherAsUsed(
             verifiedVoucherCode,
-            (req.user && req.user.email) || customerEmail || '',
+            (req.user && req.user.email) || cleanCustomerEmail || '',
             newOrder.orderCode
           );
         }
@@ -503,11 +531,13 @@ const createOrder = async (req, res) => {
         if (req.user && req.user.id) {
           dbStore.clearUserCart(req.user.id);
           const profilePatch = {};
-          if (!String(req.user.phone || '').trim() && String(customerPhone || '').trim()) {
-            profilePatch.phone = String(customerPhone).trim();
+          const existingPhone = normalizeVnMobile(req.user.phone || '');
+          const existingAddress = String(req.user.address || '').trim();
+          if (!VN_MOBILE_REGEX.test(existingPhone)) {
+            profilePatch.phone = cleanCustomerPhone;
           }
-          if (!String(req.user.address || '').trim() && String(shippingAddress || '').trim()) {
-            profilePatch.address = String(shippingAddress).trim();
+          if (existingAddress.length < 5) {
+            profilePatch.address = cleanShippingAddress;
           }
           if (Object.keys(profilePatch).length > 0) {
             dbStore.updateUser(req.user.id, profilePatch);

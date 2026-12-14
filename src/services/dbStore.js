@@ -3283,15 +3283,22 @@ class DBStore {
       }
     }
 
-    // Backfill empty phone / address from latest order belonging to this customer
+    // Backfill empty or malformed phone / address from latest valid order belonging to this customer
     const ownedOrders = this.getOrdersByUserId(canonicalUserId);
+    const vnMobileRe = /^0[35789][0-9]{8}$/;
+    const normalizeMobile = (raw) => {
+      let digits = String(raw ?? '').trim().replace(/[\s.\-()]/g, '');
+      if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
+      else if (digits.startsWith('84') && digits.length >= 11) digits = '0' + digits.slice(2);
+      return digits;
+    };
     const profilePatch = {};
-    if (!String(user.phone || '').trim()) {
-      const ordWithPhone = ownedOrders.find(o => String(o.customerPhone || '').trim());
-      if (ordWithPhone) profilePatch.phone = String(ordWithPhone.customerPhone).trim();
+    if (!vnMobileRe.test(normalizeMobile(user.phone))) {
+      const ordWithPhone = ownedOrders.find(o => vnMobileRe.test(normalizeMobile(o.customerPhone)));
+      if (ordWithPhone) profilePatch.phone = normalizeMobile(ordWithPhone.customerPhone);
     }
-    if (!String(user.address || '').trim()) {
-      const ordWithAddress = ownedOrders.find(o => String(o.shippingAddress || '').trim());
+    if (String(user.address || '').trim().length < 5) {
+      const ordWithAddress = ownedOrders.find(o => String(o.shippingAddress || '').trim().length >= 5);
       if (ordWithAddress) profilePatch.address = String(ordWithAddress.shippingAddress).trim();
     }
 

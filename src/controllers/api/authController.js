@@ -353,24 +353,46 @@ const getMe = (req, res) => {
   });
 };
 
+const VN_MOBILE_REGEX = /^0[35789][0-9]{8}$/;
+
+function normalizeVnMobileInput(raw) {
+  let digits = String(raw ?? '').trim().replace(/[\s.\-()]/g, '');
+  if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
+  else if (digits.startsWith('84') && digits.length >= 11) digits = '0' + digits.slice(2);
+  return digits;
+}
+
 // @desc    Update current user profile (name, phone, address)
 // @route   PUT /api/auth/me
 const updateMe = async (req, res) => {
   try {
     const { name, phone, address } = req.body;
     const userId = req.user.id;
+    const cleanName = String(name ?? '').trim();
 
-    if (!name || !name.trim()) {
+    if (cleanName.length < 2) {
       return res.status(400).json({
         success: false,
-        message: 'Họ và tên không được để trống.'
+        message: 'Họ và tên phải có tối thiểu 2 ký tự.'
       });
     }
 
+    let nextPhone = req.user.phone || '';
+    if (phone !== undefined) {
+      const cleanPhone = normalizeVnMobileInput(phone);
+      if (cleanPhone && !VN_MOBILE_REGEX.test(cleanPhone)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Số điện thoại không hợp lệ (cần đúng 10 số di động Việt Nam, bắt đầu bằng 03/05/07/08/09).'
+        });
+      }
+      nextPhone = cleanPhone;
+    }
+
     const updates = {
-      name: name.trim(),
-      phone: phone !== undefined ? phone.trim() : (req.user.phone || ''),
-      address: address !== undefined ? address.trim() : (req.user.address || '')
+      name: cleanName,
+      phone: nextPhone,
+      address: address !== undefined ? String(address ?? '').trim() : (req.user.address || '')
     };
 
     const updatedUser = dbStore.updateUser(userId, updates);
