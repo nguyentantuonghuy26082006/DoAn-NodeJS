@@ -4,7 +4,7 @@ const dbStore = require('../../services/dbStore');
 const voucherService = require('../../services/voucherService');
 const paymentService = require('../../services/paymentService');
 const checkoutGuardService = require('../../services/checkoutGuardService');
-const { classifyOrder, validateStatusTransition, STATUS_LABELS } = require('../../utils/orderWorkflow');
+const { classifyOrder, validateStatusTransition, STATUS_LABELS, buildCustomerOrderDetail } = require('../../utils/orderWorkflow');
 const storePolicy = require('../../utils/storePolicy');
 const { resolveAndVerifyTrackedOrder } = require('../../utils/orderTrackingHelper');
 const sizeCatalog = require('../../utils/sizeCatalog');
@@ -66,24 +66,57 @@ const getOrders = (req, res) => {
 
 // @desc    Get order details by ID
 // @route   GET /api/orders/:id
-const getOrderById = (req, res) => {
+const getOrderById = async (req, res) => {
   try {
     const { id } = req.params;
-    const order = dbStore.getOrderById(id);
+    if (typeof dbStore.expireStaleUnpaidOrders === 'function') {
+      dbStore.expireStaleUnpaidOrders();
+    }
+    const order = await dbStore.ensureOrderLoaded({ orderCode: id }) || dbStore.getOrderById(id);
 
     if (!order) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     }
 
-    // Role check: Staff can see all, regular User can only see their own order
+    // Role check: Staff can see all, regular User can only see their own non-deleted order
     const isStaff = ['admin', 'manager', 'support'].includes(req.user.role);
-    if (!isStaff && order.userId !== req.user.id) {
+    if (!isStaff && order.isDeleted) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    }
+
+    const resolvedUser = typeof dbStore.findUserByIdExact === 'function'
+      ? dbStore.findUserByIdExact(req.user.id)
+      : null;
+    const matchIds = new Set();
+    if (req.user.id) matchIds.add(String(req.user.id).trim());
+    if (req.user._id) matchIds.add(String(req.user._id).trim());
+    if (resolvedUser) {
+      if (resolvedUser.id) matchIds.add(String(resolvedUser.id).trim());
+      if (resolvedUser._id) matchIds.add(String(resolvedUser._id).trim());
+    }
+    const orderUserId = String(order.userId || '').trim();
+    const orderUserRef = String(order.user || '').trim();
+    const isOwner = Boolean(
+      (orderUserId && matchIds.has(orderUserId)) ||
+      (orderUserRef && matchIds.has(orderUserRef))
+    );
+    if (!isStaff && !isOwner) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xem đơn hàng này.' });
+    }
+
+    if (isStaff) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          ...order,
+          workflow: classifyOrder(order)
+        }
+      });
     }
 
     return res.status(200).json({
       success: true,
-      data: order
+      data: buildCustomerOrderDetail(order)
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ', error: error.message });

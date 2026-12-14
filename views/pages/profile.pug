@@ -263,10 +263,15 @@ block content
                   style="background: #FFF; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);"
                 )
                   .order-card-header(style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;")
-                    div
-                      strong(style="font-size: 1.0625rem; color: #0F172A;")= `Mã đơn: ${ord.orderCode}`
-                      span(style="color: var(--text-muted); font-size: 0.8125rem; margin-left: 12px;")= new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-                    div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+                    div(style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;")
+                      button.profile-order-code-btn(
+                        type="button",
+                        data-order-id=(ord.id || ord.orderCode),
+                        onclick="openProfileOrderDetailModal(this.dataset.orderId)",
+                        title="Xem chi tiết đơn hàng"
+                      )= `Mã đơn: ${ord.orderCode}`
+                      span(style="color: var(--text-muted); font-size: 0.8125rem;")= new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+                    div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
                       if eff === 'awaiting_payment'
                         span.badge(style="background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; font-weight: 700; padding: 4px 10px; border-radius: 99px;") Chờ thanh toán
                       else if eff === 'reconciling'
@@ -284,11 +289,19 @@ block content
                       else if eff === 'cancelled'
                         span.badge.badge-soft-red Đã hủy
 
+                      button.btn.btn-sm.profile-order-detail-btn(
+                        type="button",
+                        data-order-id=(ord.id || ord.orderCode),
+                        onclick="openProfileOrderDetailModal(this.dataset.orderId)"
+                      )
+                        i(data-lucide="eye", style="width: 13px; height: 13px;")
+                        span Xem chi tiết
+
                       if wf.canCustomerCancel
                         button.btn.btn-sm(
                           type="button",
                           style="background: #FEE2E2; color: #991B1B; font-weight: 700; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;",
-                          onclick=`cancelUserOrder('${ord.id}')`
+                          onclick=`cancelUserOrder('${ord.id || ord.orderCode}', this)`
                         ) Hủy đơn hàng
                       if eff === 'completed'
                         button.btn.btn-sm.profile-reorder-btn(
@@ -317,7 +330,11 @@ block content
                         .order-item-row(style="display: flex; align-items: center; gap: 12px 14px; font-size: 0.875rem; flex-wrap: wrap;")
                           img(src=(item.image || '/images/placeholder-accessory.svg'), alt=item.productName, onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';", style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #E2E8F0;")
                           .item-name-info(style="flex: 1; min-width: 180px;")
-                            strong(style="color: #1E293B;")= item.productName
+                            if item.productUrl
+                              a.profile-order-item-link(href=item.productUrl)
+                                strong= item.productName
+                            else
+                              strong(style="color: #1E293B;")= item.productName
                             div(style="color: var(--text-muted); font-size: 0.75rem; margin-top: 2px;")= `Phân loại: ${item.color || 'Tiêu chuẩn'}${item.size ? ` • Size ${item.size}` : ''} | Số lượng: ${item.quantity}`
                           .order-item-right
                             strong(style="color: #0F172A;")= new Intl.NumberFormat('vi-VN').format(item.price * item.quantity) + 'đ'
@@ -360,7 +377,7 @@ block content
                   .order-card-footer(style="border-top: 1px solid var(--border-subtle); padding-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;")
                     div(style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;")
                       span(style="font-size: 0.875rem; color: var(--text-muted);")
-                        - const pmName = ord.paymentMethod === 'cod' ? 'COD (Tiền mặt)' : (ord.paymentMethod === 'vnpay' ? 'VNPAY / Thẻ ATM' : (ord.paymentMethod === 'momo' ? 'Ví MoMo' : 'Chuyển khoản VietQR'))
+                        - const pmName = ord.paymentMethod === 'cod' ? 'COD (Tiền mặt)' : (ord.paymentMethod === 'vnpay' ? 'VNPAY / Thẻ ATM' : (ord.paymentMethod === 'momo' ? 'Ví MoMo' : ('Chuyển khoản VietQR (' + (vietqrBankName || 'Napas 247') + ')')))
                         = `Thanh toán: ${pmName}`
                       if ord.paymentStatus === 'paid'
                         span.badge(style="background: #DCFCE7; color: #15803D; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;") Đã thanh toán
@@ -793,6 +810,30 @@ block content
       #reorderModalBody(style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px;")
       #reorderModalFooter(style="padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #F8FAFC; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;")
 
+  //- Customer Order Detail Modal (Tiến độ, giao nhận, tách tiền, thanh toán & sao kê)
+  #profileOrderDetailModal(
+    style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); z-index: 9994; align-items: center; justify-content: center; padding: 16px;",
+    onclick="if (event.target === this) closeProfileOrderDetailModal()"
+  )
+    div(style="width: 100%; max-width: 760px; max-height: 92vh; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.30);")
+      div(style="padding: 16px 22px; background: #0F172A; color: #FFFFFF; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;")
+        div(style="min-width: 0; flex: 1;")
+          div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+            h3#podOrderCode(style="margin: 0; font-size: 1.125rem; font-weight: 800; color: #FFFFFF; font-family: monospace; letter-spacing: 0.4px;") ORD-
+            button#podCopyCodeBtn(type="button", style="padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #E2E8F0; font-size: 0.72rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;")
+              i(data-lucide="copy", style="width: 12px; height: 12px;")
+              span Sao chép
+            span#podStatusBadge(style="font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #334155; color: #FFFFFF;") Đang tải
+          p#podOrderMeta(style="margin: 6px 0 0; font-size: 0.78rem; color: #CBD5E1; line-height: 1.4;")
+        button(
+          type="button",
+          onclick="closeProfileOrderDetailModal()",
+          aria-label="Đóng",
+          style="width: 34px; height: 34px; border-radius: 8px; border: none; background: rgba(255,255,255,0.14); color: #FFFFFF; font-size: 1.2rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"
+        ) &times;
+      #profileOrderDetailBody(style="padding: 20px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; background: #F8FAFC;")
+      #profileOrderDetailFooter(style="padding: 14px 22px; border-top: 1px solid #E2E8F0; background: #FFFFFF; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;")
+
   include ../partials/return-request-modal
   script(src="/js/vn-banks.js?v=20261201c")
   script(src="/js/return-request-client.js?v=20261201c")
@@ -873,6 +914,128 @@ block content
       font-weight: 600;
       white-space: nowrap;
     }
+    .profile-order-code-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-size: 1.0625rem;
+      font-weight: 800;
+      color: #0F172A;
+      cursor: pointer;
+      text-align: left;
+      transition: color 0.15s ease;
+    }
+    .profile-order-code-btn:hover {
+      color: #B45309;
+      text-decoration: underline;
+    }
+    .profile-order-detail-btn {
+      background: #F8FAFC;
+      color: #0F172A;
+      border: 1px solid #CBD5E1;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .profile-order-detail-btn:hover {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+    .profile-order-item-link {
+      color: #1E293B;
+      text-decoration: none;
+    }
+    .profile-order-item-link:hover strong {
+      color: #B45309;
+      text-decoration: underline;
+    }
+    .pod-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .pod-section-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+    .pod-stepper-wrap {
+      position: relative;
+      padding: 4px 0 2px;
+    }
+    .pod-stepper-track {
+      position: absolute;
+      top: 19px;
+      left: 12.5%;
+      right: 12.5%;
+      height: 3px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .pod-stepper-fill {
+      height: 100%;
+      background: #10B981;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .pod-stepper-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .pod-payment-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .pod-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .pod-copy-btn {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #334155;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pod-copy-btn:hover {
+      border-color: #0F172A;
+      color: #0F172A;
+    }
+    @media (max-width: 640px) {
+      .pod-payment-grid,
+      .pod-two-col {
+        grid-template-columns: 1fr;
+      }
+      #profileOrderDetailBody,
+      #profileOrderDetailFooter {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+    }
     @keyframes tabFadeIn {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
@@ -887,7 +1050,10 @@ block content
     }
 
   script.
+    const PROFILE_VIETQR_BANK_NAME = !{JSON.stringify(vietqrBankName || 'Napas 247').replace(/</g, '\\u003c')};
+    window.__PROFILE_ORDERS__ = !{JSON.stringify(profileOrderDetails || []).replace(/</g, '\\u003c')};
     let currentProfileOrderTab = 'active';
+    let currentProfileDetailOrderId = null;
     function setProfileOrderTab(btn, tab) {
       currentProfileOrderTab = tab || 'active';
       document.querySelectorAll('.profile-ord-tab').forEach(b => b.classList.remove('active'));
@@ -1102,21 +1268,39 @@ block content
     // ----------------------------------------------------
     // Cancel Order
     // ----------------------------------------------------
-    async function cancelUserOrder(orderId) {
+    async function cancelUserOrder(orderId, triggerBtn) {
+      if (!orderId) return;
       if (!confirm('Bạn có chắc chắn muốn hủy đơn hàng này không?')) return;
 
+      const origText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = 'Đang hủy...';
+      }
+
       try {
-        const res = await fetch(`/api/orders/${orderId}/cancel`, {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
           method: 'PATCH'
         });
         const data = await res.json();
         if (data.success) {
+          if (typeof closeProfileOrderDetailModal === 'function') {
+            closeProfileOrderDetailModal();
+          }
           showToast('Hủy đơn hàng thành công!', 'success');
-          setTimeout(() => location.reload(), 1000);
+          setTimeout(() => location.reload(), 900);
         } else {
+          if (triggerBtn) {
+            triggerBtn.disabled = false;
+            triggerBtn.textContent = origText;
+          }
           showToast(data.message || 'Không thể hủy đơn hàng', 'error');
         }
       } catch (err) {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = origText;
+        }
         showToast('Lỗi khi hủy đơn hàng', 'error');
       }
     }
@@ -1235,8 +1419,16 @@ block content
     }
 
     function openProfileReturnModal(orderCode) {
+      const cleanCode = String(orderCode || '').trim().toUpperCase();
       const ordersList = Array.isArray(window.__PROFILE_COMPLETED_ORDERS__) ? window.__PROFILE_COMPLETED_ORDERS__ : [];
-      const order = ordersList.find(o => String(o.orderCode || '').toUpperCase() === String(orderCode || '').toUpperCase());
+      let order = ordersList.find(o => String(o.orderCode || '').toUpperCase() === cleanCode);
+      if (!order) {
+        const liveList = Array.isArray(window.__PROFILE_ORDERS__) ? window.__PROFILE_ORDERS__ : [];
+        order = liveList.find(o => {
+          const eff = o.effectiveStatus || (o.workflow && o.workflow.effectiveStatus) || o.orderStatus;
+          return String(o.orderCode || '').toUpperCase() === cleanCode && eff === 'completed';
+        });
+      }
       if (!order || !window.AtelierReturnModal) return;
       const existing = (window.__PROFILE_RETURN_REQUESTS__ || []).filter(
         r => String(r.orderCode || '').toUpperCase() === String(order.orderCode || '').toUpperCase()
@@ -1890,6 +2082,8 @@ block content
       if (e.key === 'Escape') {
         const rm = document.getElementById('reorderResultModal');
         if (rm && rm.style.display === 'flex') closeReorderModal();
+        const dm = document.getElementById('profileOrderDetailModal');
+        if (dm && dm.style.display === 'flex') closeProfileOrderDetailModal();
       }
     });
 
@@ -2031,12 +2225,15 @@ block content
 
     async function handleReorderOrder(btn) {
       if (!btn) return;
-      const orderId = btn.dataset.orderId || '';
+      const orderId = (btn.dataset && btn.dataset.orderId) || btn.orderId || '';
       if (!orderId) return;
 
-      const origHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span>Đang kiểm tra kho...</span>';
+      const isRealDomBtn = typeof btn.querySelector === 'function' || 'innerHTML' in btn;
+      const origHtml = isRealDomBtn ? btn.innerHTML : '';
+      if (isRealDomBtn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Đang kiểm tra kho...</span>';
+      }
 
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/reorder`, {
@@ -2065,10 +2262,511 @@ block content
           showToast(err.message || 'Lỗi kết nối máy chủ khi mua lại.', 'error');
         }
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-        if (window.lucide) lucide.createIcons();
+        if (isRealDomBtn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (window.lucide) lucide.createIcons();
+        }
       }
+    }
+
+    // ----------------------------------------------------
+    // Customer Order Detail Modal (Xem chi tiết đơn hàng)
+    // ----------------------------------------------------
+    function escOrderDetailHtml(val) {
+      return String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeInternalUrl(url) {
+      const s = String(url || '').trim();
+      return (s.startsWith('/') && !s.startsWith('//')) ? s : '';
+    }
+
+    function fmtOrderVnd(val) {
+      return new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(Number(val) || 0))) + 'đ';
+    }
+
+    function fmtOrderVnDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+    }
+
+    function copyOrderDetailText(text, successMsg) {
+      const clean = String(text || '');
+      if (!clean) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(clean).then(() => {
+          if (typeof showToast === 'function') showToast(successMsg || 'Đã sao chép!', 'success');
+        }).catch(() => fallbackCopyOrderDetail(clean, successMsg));
+      } else {
+        fallbackCopyOrderDetail(clean, successMsg);
+      }
+    }
+
+    function fallbackCopyOrderDetail(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (typeof showToast === 'function') showToast(successMsg || 'Đã sao chép!', 'success');
+    }
+
+    function getOrderDetailPaymentMethodLabel(pm) {
+      switch (pm) {
+        case 'cod': return 'Thanh toán khi nhận hàng (COD)';
+        case 'bank_transfer': return `Chuyển khoản VietQR (${PROFILE_VIETQR_BANK_NAME})`;
+        case 'vnpay': return 'Cổng VNPAY / Thẻ ATM nội địa';
+        case 'momo': return 'Ví điện tử MoMo';
+        default: return 'Thanh toán khi nhận hàng (COD)';
+      }
+    }
+
+    function getOrderDetailStatusMeta(effStatus, fallbackLabel) {
+      switch (effStatus) {
+        case 'awaiting_payment':
+          return { label: fallbackLabel || 'Chờ thanh toán', bg: '#FFF7ED', color: '#C2410C', border: '#FED7AA', stepIdx: 0 };
+        case 'reconciling':
+          return { label: fallbackLabel || 'Chờ đối soát', bg: '#FEF3C7', color: '#B45309', border: '#FDE68A', stepIdx: 0 };
+        case 'pending':
+          return { label: fallbackLabel || 'Chờ duyệt', bg: '#FEF3C7', color: '#92400E', border: '#FDE68A', stepIdx: 0 };
+        case 'confirmed':
+          return { label: fallbackLabel || 'Đã xác nhận', bg: '#DBEAFE', color: '#1D4ED8', border: '#BFDBFE', stepIdx: 1 };
+        case 'shipping':
+          return { label: fallbackLabel || 'Đang vận chuyển', bg: '#E0E7FF', color: '#3730A3', border: '#C7D2FE', stepIdx: 2 };
+        case 'completed':
+          return { label: fallbackLabel || 'Hoàn thành', bg: '#DCFCE7', color: '#15803D', border: '#A7F3D0', stepIdx: 3 };
+        case 'expired':
+          return { label: fallbackLabel || 'Hết hạn thanh toán', bg: '#FEE2E2', color: '#B91C1C', border: '#FECACA', stepIdx: -1 };
+        case 'cancelled':
+          return { label: fallbackLabel || 'Đã hủy', bg: '#FEE2E2', color: '#B91C1C', border: '#FECACA', stepIdx: -1 };
+        default:
+          return { label: fallbackLabel || 'Đang xử lý', bg: '#F1F5F9', color: '#334155', border: '#CBD5E1', stepIdx: 0 };
+      }
+    }
+
+    function findProfileOrder(idOrCode) {
+      const list = Array.isArray(window.__PROFILE_ORDERS__) ? window.__PROFILE_ORDERS__ : [];
+      const key = String(idOrCode || '').trim();
+      if (!key) return null;
+      const upper = key.toUpperCase();
+      return list.find(o => String(o.id || '') === key || String(o.orderCode || '').toUpperCase() === upper) || null;
+    }
+
+    function mergeOrderLiveSnapshot(localOrder, liveOrder) {
+      if (!liveOrder) return localOrder;
+      const localItems = Array.isArray(localOrder && localOrder.items) ? localOrder.items : [];
+      const liveItems = Array.isArray(liveOrder.items) ? liveOrder.items : localItems;
+      const mergedItems = liveItems.map((it, idx) => {
+        const matchedLocal = localItems[idx] || localItems.find(l => l && l.productId && String(l.productId) === String(it.productId || ''));
+        return {
+          ...it,
+          productUrl: safeInternalUrl(it.productUrl) || (matchedLocal ? safeInternalUrl(matchedLocal.productUrl) : ''),
+          productAvailable: it.productAvailable !== undefined ? Boolean(it.productAvailable) : Boolean(matchedLocal && matchedLocal.productAvailable),
+          reviewAction: it.reviewAction || (matchedLocal ? matchedLocal.reviewAction : null)
+        };
+      });
+      return {
+        ...localOrder,
+        ...liveOrder,
+        items: mergedItems,
+        returnRequests: Array.isArray(localOrder && localOrder.returnRequests) ? localOrder.returnRequests : (liveOrder.returnRequests || [])
+      };
+    }
+
+    function closeProfileOrderDetailModal() {
+      const modal = document.getElementById('profileOrderDetailModal');
+      if (modal) modal.style.display = 'none';
+      document.body.style.overflow = '';
+      currentProfileDetailOrderId = null;
+    }
+
+    function triggerModalReorder(orderId, orderCode) {
+      closeProfileOrderDetailModal();
+      const cardBtn = document.querySelector(`.profile-reorder-btn[data-order-id="${CSS.escape(String(orderId || ''))}"]`);
+      if (cardBtn) {
+        handleReorderOrder(cardBtn);
+        return;
+      }
+      handleReorderOrder({ dataset: { orderId: String(orderId || ''), orderCode: String(orderCode || '') } });
+    }
+
+    function renderProfileOrderDetailModal(order) {
+      if (!order) return;
+      const codeEl = document.getElementById('podOrderCode');
+      const copyBtn = document.getElementById('podCopyCodeBtn');
+      const badgeEl = document.getElementById('podStatusBadge');
+      const metaEl = document.getElementById('podOrderMeta');
+      const bodyEl = document.getElementById('profileOrderDetailBody');
+      const footerEl = document.getElementById('profileOrderDetailFooter');
+      if (!bodyEl || !footerEl) return;
+
+      const wf = order.workflow || {};
+      const eff = order.effectiveStatus || wf.effectiveStatus || order.orderStatus || 'pending';
+      const stMeta = getOrderDetailStatusMeta(eff, order.statusLabel || wf.statusLabel);
+
+      if (codeEl) codeEl.textContent = order.orderCode || order.id || '';
+      if (copyBtn) {
+        copyBtn.onclick = () => copyOrderDetailText(order.orderCode || order.id, 'Đã sao chép mã đơn hàng');
+      }
+      if (badgeEl) {
+        badgeEl.textContent = stMeta.label;
+        badgeEl.style.background = stMeta.bg;
+        badgeEl.style.color = stMeta.color;
+        badgeEl.style.border = `1px solid ${stMeta.border}`;
+      }
+      if (metaEl) {
+        const parts = [];
+        if (order.createdAt) parts.push(`Đặt lúc: ${fmtOrderVnDateTime(order.createdAt)}`);
+        if (order.completedAt && eff === 'completed') parts.push(`Hoàn thành: ${fmtOrderVnDateTime(order.completedAt)}`);
+        else if (order.cancelledAt && eff === 'cancelled') parts.push(`Hủy lúc: ${fmtOrderVnDateTime(order.cancelledAt)}`);
+        metaEl.textContent = parts.join('  •  ');
+      }
+
+      // 1. Stepper / Closed Status Banner
+      let progressHtml = '';
+      if (eff === 'cancelled' || eff === 'expired') {
+        const titleTxt = eff === 'expired'
+          ? 'Đơn hàng đã hết hạn giữ thanh toán (15 phút)'
+          : 'Đơn hàng này đã bị hủy';
+        const reasonTxt = order.cancelReason || order.paymentErrorMessage || (eff === 'expired'
+          ? 'Hệ thống chưa nhận được thanh toán trong thời gian giữ đơn nên đã tự động hoàn trả tồn kho.'
+          : 'Nếu bạn cần đặt lại các sản phẩm này, vui lòng đặt đơn mới hoặc liên hệ CSKH.');
+        progressHtml = `
+          <div style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 14px 16px; border-radius: 10px; display: flex; align-items: flex-start; gap: 10px;">
+            <i data-lucide="alert-octagon" style="width: 19px; height: 19px; flex-shrink: 0; margin-top: 2px; color: #DC2626;"></i>
+            <div style="font-size: 0.84rem; line-height: 1.5;">
+              <strong style="display: block; margin-bottom: 2px;">${escOrderDetailHtml(titleTxt)}</strong>
+              <span>${escOrderDetailHtml(reasonTxt)}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const steps = ['Đặt Hàng', 'Đã Xác Nhận', 'Đang Giao', 'Hoàn Thành'];
+        const fillPct = Math.min(100, Math.max(0, (stMeta.stepIdx / 3) * 100));
+        const nodesHtml = steps.map((lbl, idx) => {
+          const isDone = idx <= stMeta.stepIdx;
+          const isCurrent = idx === stMeta.stepIdx;
+          return `
+            <div style="text-align: center;">
+              <div style="width: 32px; height: 32px; border-radius: 50%; margin: 0 auto 7px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.78rem; background: ${isDone ? '#10B981' : '#FFFFFF'}; color: ${isDone ? '#FFFFFF' : '#64748B'}; border: 2px solid ${isDone ? '#10B981' : '#CBD5E1'}; box-shadow: 0 2px 5px rgba(15,23,42,0.08);">
+                ${isDone ? '<i data-lucide="check" style="width: 15px; height: 15px;"></i>' : `<span>${idx + 1}</span>`}
+              </div>
+              <div style="font-size: 0.76rem; font-weight: ${isCurrent ? '800' : '600'}; color: ${isCurrent ? '#0F172A' : '#64748B'};">${lbl}</div>
+            </div>
+          `;
+        }).join('');
+
+        let liveHintHtml = '';
+        if (eff === 'reconciling') {
+          liveHintHtml = `
+            <div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.8rem; line-height: 1.45;">
+              <strong>Đơn đang ở trạng thái Chờ đối soát thanh toán.</strong> ${escOrderDetailHtml(order.paymentErrorMessage || 'Hệ thống đã ghi nhận tín hiệu giao dịch và đang kiểm tra trước khi chuyển sang duyệt đơn.')}
+            </div>
+          `;
+        } else if (eff === 'awaiting_payment' && wf.canContinuePayment) {
+          liveHintHtml = `
+            <div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <span>Đơn hàng đang chờ bạn hoàn tất thanh toán trực tuyến${order.paymentExpiresAt ? ` (hết hạn lúc <strong>${escOrderDetailHtml(fmtOrderVnDateTime(order.paymentExpiresAt))}</strong>)` : ''}.</span>
+              <a href="/payment/${encodeURIComponent(order.orderCode)}" style="background: #1D4ED8; color: #FFFFFF; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 0.76rem; text-decoration: none; white-space: nowrap;">Thanh toán ngay &rarr;</a>
+            </div>
+          `;
+        }
+
+        progressHtml = `
+          <div class="pod-card">
+            <div class="pod-section-title">Tiến độ đơn hàng</div>
+            <div class="pod-stepper-wrap">
+              <div class="pod-stepper-track"><div class="pod-stepper-fill" style="width: ${fillPct}%;"></div></div>
+              <div class="pod-stepper-grid">${nodesHtml}</div>
+            </div>
+            ${liveHintHtml}
+          </div>
+        `;
+      }
+
+      // 2. Payment & Reconciliation Card
+      const isCod = order.paymentMethod === 'cod';
+      const isPaid = order.paymentStatus === 'paid';
+      let payStatusBadge = '';
+      if (isPaid) {
+        payStatusBadge = '<span style="background: #DCFCE7; color: #15803D; border: 1px solid #A7F3D0; font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;">Đã thanh toán</span>';
+      } else if (eff === 'reconciling' || (order.transferDeclaredAt && eff !== 'cancelled' && eff !== 'expired')) {
+        payStatusBadge = '<span style="background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;">Chờ đối soát</span>';
+      } else if (isCod) {
+        payStatusBadge = '<span style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;">Thu tiền khi nhận hàng</span>';
+      } else {
+        payStatusBadge = '<span style="background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;">Chưa thanh toán</span>';
+      }
+
+      const redundantGateways = new Set(['cod', 'vietqr_tcb', 'vietqr', 'vnpay']);
+      const gatewaySubLabel = (order.paymentGatewayLabel && !redundantGateways.has(String(order.paymentGateway || '').toLowerCase()))
+        ? order.paymentGatewayLabel
+        : '';
+
+      let amountSubTxt = '';
+      if (isPaid && order.paidAt) amountSubTxt = `Ghi nhận: ${fmtOrderVnDateTime(order.paidAt)}`;
+      else if (order.transferDeclaredAt) amountSubTxt = `Đã báo chuyển khoản: ${fmtOrderVnDateTime(order.transferDeclaredAt)}`;
+      else if (!isCod && order.paymentExpiresAt && eff === 'awaiting_payment') amountSubTxt = `Giữ đơn đến: ${fmtOrderVnDateTime(order.paymentExpiresAt)}`;
+
+      const txNo = String(order.paymentTransactionNo || '').trim();
+      const txHtml = txNo
+        ? `
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px;">
+            <span style="font-family: monospace; font-size: 0.84rem; font-weight: 800; color: #0F172A; background: #F1F5F9; border: 1px solid #CBD5E1; padding: 3px 8px; border-radius: 6px;">${escOrderDetailHtml(txNo)}</span>
+            <button type="button" class="pod-copy-btn" data-copy-tx="${escOrderDetailHtml(txNo)}" onclick="copyOrderDetailText(this.dataset.copyTx, 'Đã sao chép mã giao dịch')">Sao chép</button>
+          </div>
+        `
+        : `<div style="font-size: 0.84rem; color: #64748B; font-weight: 600;">${isCod ? 'Thanh toán trực tiếp cho shipper' : 'Chưa phát sinh mã giao dịch'}</div>`;
+
+      const paymentWarnHtml = (order.paymentErrorMessage && eff !== 'cancelled' && eff !== 'expired')
+        ? `<div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 0.79rem; line-height: 1.45;"><strong>Lưu ý giao dịch:</strong> ${escOrderDetailHtml(order.paymentErrorMessage)}</div>`
+        : '';
+
+      const refundStripHtml = Number(order.refundedAmount) > 0
+        ? `<div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; font-size: 0.8rem; font-weight: 700;">${order.refundStatus === 'full' ? 'Đã hoàn tiền toàn bộ' : 'Đã hoàn tiền một phần'}: ${fmtOrderVnd(order.refundedAmount)}${order.refundedAt ? ` • Lúc ${escOrderDetailHtml(fmtOrderVnDateTime(order.refundedAt))}` : ''}</div>`
+        : '';
+
+      const paymentHtml = `
+        <div class="pod-card">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div class="pod-section-title" style="margin-bottom: 0;">Thanh toán &amp; đối soát</div>
+            ${payStatusBadge}
+          </div>
+          <div class="pod-payment-grid">
+            <div>
+              <div style="font-size: 0.74rem; color: #64748B; margin-bottom: 3px;">Phương thức</div>
+              <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">${escOrderDetailHtml(getOrderDetailPaymentMethodLabel(order.paymentMethod))}</div>
+              ${gatewaySubLabel ? `<div style="font-size: 0.74rem; color: #64748B; margin-top: 2px;">${escOrderDetailHtml(gatewaySubLabel)}</div>` : ''}
+            </div>
+            <div>
+              <div style="font-size: 0.74rem; color: #64748B; margin-bottom: 3px;">Số tiền thanh toán</div>
+              <div style="font-size: 1rem; font-weight: 800; color: #0F172A;">${fmtOrderVnd(order.totalAmount)}</div>
+              ${amountSubTxt ? `<div style="font-size: 0.74rem; color: #64748B; margin-top: 2px;">${escOrderDetailHtml(amountSubTxt)}</div>` : ''}
+            </div>
+            <div>
+              <div style="font-size: 0.74rem; color: #64748B; margin-bottom: 3px;">Mã giao dịch / Sao kê</div>
+              ${txHtml}
+            </div>
+          </div>
+          ${paymentWarnHtml}
+          ${refundStripHtml}
+        </div>
+      `;
+
+      // 3. Two-Column Shipping & Price Breakdown
+      const shippingFeeTxt = Number(order.shippingFee) > 0 ? fmtOrderVnd(order.shippingFee) : '<span style="color: #059669; font-weight: 700;">Miễn phí</span>';
+      const discountRowHtml = Number(order.discountAmount) > 0
+        ? `<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 0.84rem; color: #059669;"><span>Giảm giá${order.voucherCode ? ` (${escOrderDetailHtml(order.voucherCode)})` : ''}:</span><strong>-${fmtOrderVnd(order.discountAmount)}</strong></div>`
+        : '';
+      const trackingRowHtml = order.trackingNumber
+        ? `
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span style="color: #64748B;">Mã vận đơn:</span>
+            <strong style="font-family: monospace; color: #0F172A;">${escOrderDetailHtml(order.trackingNumber)}</strong>
+            <button type="button" class="pod-copy-btn" data-copy-track="${escOrderDetailHtml(order.trackingNumber)}" onclick="copyOrderDetailText(this.dataset.copyTrack, 'Đã sao chép mã vận đơn')">Sao chép</button>
+          </div>
+        `
+        : '';
+
+      const infoAndSummaryHtml = `
+        <div class="pod-two-col">
+          <div class="pod-card">
+            <div class="pod-section-title">Thông tin giao nhận</div>
+            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.84rem; color: #0F172A;">
+              <div><span style="color: #64748B;">Người nhận:</span> <strong>${escOrderDetailHtml(order.customerName || 'Khách hàng')}</strong></div>
+              <div><span style="color: #64748B;">Số điện thoại:</span> <strong>${escOrderDetailHtml(order.customerPhone || '—')}</strong></div>
+              ${order.customerEmail ? `<div><span style="color: #64748B;">Email:</span> <span>${escOrderDetailHtml(order.customerEmail)}</span></div>` : ''}
+              <div style="line-height: 1.45;"><span style="color: #64748B;">Địa chỉ giao:</span> <span>${escOrderDetailHtml(order.shippingAddress || '—')}</span></div>
+              ${trackingRowHtml}
+              ${order.note ? `<div style="line-height: 1.45;"><span style="color: #64748B;">Ghi chú:</span> <span style="font-style: italic; color: #475569;">${escOrderDetailHtml(order.note)}</span></div>` : ''}
+            </div>
+          </div>
+
+          <div class="pod-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div class="pod-section-title">Tóm tắt giá trị đơn</div>
+              <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.84rem;">
+                <div style="display: flex; justify-content: space-between; gap: 10px;"><span style="color: #64748B;">Tạm tính tiền hàng:</span><strong>${fmtOrderVnd(order.subtotal)}</strong></div>
+                <div style="display: flex; justify-content: space-between; gap: 10px;"><span style="color: #64748B;">Phí vận chuyển:</span><span>${shippingFeeTxt}</span></div>
+                ${discountRowHtml}
+              </div>
+            </div>
+            <div style="border-top: 1px dashed #CBD5E1; margin-top: 12px; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
+              <strong style="font-size: 0.9rem; color: #0F172A;">Tổng thanh toán:</strong>
+              <strong style="font-size: 1.2rem; color: var(--accent-coral); font-weight: 800;">${fmtOrderVnd(order.totalAmount)}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 4. Order Items List
+      const items = Array.isArray(order.items) ? order.items : [];
+      const itemsHtml = items.map(item => {
+        const safeUrl = safeInternalUrl(item.productUrl);
+        const nameBlock = safeUrl
+          ? `<a href="${escOrderDetailHtml(safeUrl)}" class="profile-order-item-link"><strong>${escOrderDetailHtml(item.productName)}</strong></a>`
+          : `<strong style="color: #0F172A;">${escOrderDetailHtml(item.productName)}</strong>`;
+        const rev = item.reviewAction || null;
+        let revCta = '';
+        if (rev && rev.eligible) {
+          if (rev.hasVerifiedReview) {
+            const viewUrl = safeInternalUrl(rev.viewUrl);
+            revCta = (rev.productAvailable && !rev.reviewHidden && viewUrl)
+              ? `<a href="${escOrderDetailHtml(viewUrl)}" class="profile-review-cta is-viewed" style="margin-top: 4px;"><i data-lucide="check-circle" style="width: 12px; height: 12px;"></i><span>Xem đánh giá</span></a>`
+              : `<span class="profile-review-muted" style="margin-top: 4px;">${rev.reviewHidden ? 'Đã đánh giá (đang tạm ẩn)' : 'Đã đánh giá'}</span>`;
+          } else {
+            const writeUrl = safeInternalUrl(rev.writeUrl);
+            revCta = (rev.productAvailable && writeUrl)
+              ? `<a href="${escOrderDetailHtml(writeUrl)}" class="profile-review-cta is-write" style="margin-top: 4px;"><i data-lucide="star" style="width: 12px; height: 12px;"></i><span>Viết đánh giá</span></a>`
+              : '<span class="profile-review-muted" style="margin-top: 4px;">Sản phẩm ngừng kinh doanh</span>';
+          }
+        }
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        const lineTotal = Number(item.lineTotal) > 0 ? Number(item.lineTotal) : (Number(item.price) || 0) * qty;
+        return `
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; flex-wrap: wrap;">
+            <img src="${escOrderDetailHtml(item.image || '/images/placeholder-accessory.svg')}" alt="${escOrderDetailHtml(item.productName)}" onerror="this.onerror=null; this.src='/images/placeholder-accessory.svg';" style="width: 52px; height: 58px; object-fit: cover; border-radius: 6px; border: 1px solid #E2E8F0; flex-shrink: 0;">
+            <div style="flex: 1; min-width: 170px;">
+              <div style="font-size: 0.875rem; line-height: 1.35;">${nameBlock}</div>
+              <div style="font-size: 0.75rem; color: #64748B; margin-top: 3px;">
+                Phân loại: ${escOrderDetailHtml(item.color || 'Tiêu chuẩn')}${item.size ? ` • Size ${escOrderDetailHtml(item.size)}` : ''} &nbsp;|&nbsp; ${fmtOrderVnd(item.price)} &times; ${qty}
+              </div>
+            </div>
+            <div style="text-align: right; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end;">
+              <strong style="font-size: 0.92rem; color: #0F172A;">${fmtOrderVnd(lineTotal)}</strong>
+              ${revCta}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const itemsCardHtml = `
+        <div class="pod-card">
+          <div class="pod-section-title">Danh sách sản phẩm (${items.length})</div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            ${itemsHtml || '<div style="font-size: 0.84rem; color: #64748B;">Không có dữ liệu sản phẩm.</div>'}
+          </div>
+        </div>
+      `;
+
+      // 5. Return Requests (if any)
+      const rmas = Array.isArray(order.returnRequests) ? order.returnRequests : [];
+      let rmaHtml = '';
+      if (rmas.length > 0) {
+        const rmaRows = rmas.map(rma => {
+          const stBg = rma.status === 'completed' ? '#DCFCE7' : rma.status === 'rejected' ? '#FEE2E2' : rma.status === 'approved' ? '#DBEAFE' : rma.status === 'cancelled' ? '#F1F5F9' : '#FEF3C7';
+          const stColor = rma.status === 'completed' ? '#15803D' : rma.status === 'rejected' ? '#B91C1C' : rma.status === 'approved' ? '#1D4ED8' : rma.status === 'cancelled' ? '#475569' : '#B45309';
+          return `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 0.8rem;">
+              <div>
+                <strong style="font-family: monospace; color: #0F172A;">${escOrderDetailHtml(rma.requestCode)}</strong>
+                <span style="color: #475569;"> • ${escOrderDetailHtml(rma.requestTypeShortLabel || rma.requestTypeLabel)}</span>
+              </div>
+              <span style="font-weight: 700; padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; background: ${stBg}; color: ${stColor};">${escOrderDetailHtml(rma.statusLabel)}</span>
+            </div>
+          `;
+        }).join('');
+        rmaHtml = `
+          <div class="pod-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px;">
+              <div class="pod-section-title" style="margin-bottom: 0;">Yêu cầu đổi trả / bảo hành (${rmas.length})</div>
+              <button type="button" onclick="closeProfileOrderDetailModal(); switchTab('returns');" style="background: none; border: none; color: #2563EB; font-size: 0.76rem; font-weight: 700; cursor: pointer; text-decoration: underline;">Mở tab Đổi trả &rarr;</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">${rmaRows}</div>
+          </div>
+        `;
+      }
+
+      bodyEl.innerHTML = `${progressHtml}${paymentHtml}${infoAndSummaryHtml}${itemsCardHtml}${rmaHtml}`;
+
+      // Sticky Footer Actions
+      const rightActions = [];
+      if (wf.canContinuePayment) {
+        rightActions.push(`<a href="/payment/${encodeURIComponent(order.orderCode)}" style="padding: 8px 14px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">Tiếp tục thanh toán &rarr;</a>`);
+      }
+      if (wf.canCustomerCancel) {
+        rightActions.push(`<button type="button" data-cancel-id="${escOrderDetailHtml(order.id || order.orderCode)}" onclick="cancelUserOrder(this.dataset.cancelId, this)" style="padding: 8px 14px; border-radius: 8px; border: 1px solid #FECACA; background: #FEE2E2; color: #991B1B; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Hủy đơn hàng</button>`);
+      }
+      if (eff === 'completed') {
+        rightActions.push(`<button type="button" data-re-id="${escOrderDetailHtml(order.id)}" data-re-code="${escOrderDetailHtml(order.orderCode)}" onclick="triggerModalReorder(this.dataset.reId, this.dataset.reCode)" style="padding: 8px 14px; border-radius: 8px; border: 1px solid #FDE68A; background: #FEF3C7; color: #92400E; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;"><i data-lucide="shopping-cart" style="width: 13px; height: 13px;"></i><span>Mua lại</span></button>`);
+        rightActions.push(`<button type="button" data-rma-code="${escOrderDetailHtml(order.orderCode)}" onclick="closeProfileOrderDetailModal(); openProfileReturnModal(this.dataset.rmaCode);" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0F172A; color: #FFFFFF; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;"><i data-lucide="rotate-ccw" style="width: 13px; height: 13px; color: #C5A059;"></i><span>Đổi trả / Bảo hành</span></button>`);
+      }
+      rightActions.push('<button type="button" onclick="closeProfileOrderDetailModal()" style="padding: 8px 15px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Đóng</button>');
+
+      footerEl.innerHTML = `
+        <a href="/track-order?code=${encodeURIComponent(order.orderCode || '')}" style="padding: 8px 13px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; font-size: 0.78rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+          <i data-lucide="printer" style="width: 13px; height: 13px;"></i>
+          <span>Trang Tra Cứu / In Biên Lai</span>
+        </a>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto;">
+          ${rightActions.join('')}
+        </div>
+      `;
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function openProfileOrderDetailModal(orderIdOrCode) {
+      const localOrder = findProfileOrder(orderIdOrCode);
+      if (!localOrder) {
+        if (typeof showToast === 'function') showToast('Không tìm thấy thông tin đơn hàng.', 'error');
+        return;
+      }
+
+      const modal = document.getElementById('profileOrderDetailModal');
+      const bodyEl = document.getElementById('profileOrderDetailBody');
+      if (!modal || !bodyEl) return;
+
+      currentProfileDetailOrderId = String(localOrder.id || localOrder.orderCode || '');
+      renderProfileOrderDetailModal(localOrder);
+      bodyEl.scrollTop = 0;
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+
+      // Silent live refresh so status/payment/tracking stays fresh even if tab was open awhile
+      const lookupId = localOrder.id || localOrder.orderCode;
+      if (!lookupId) return;
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(lookupId)}`, { cache: 'no-store' });
+        const payload = await res.json();
+        if (!res.ok || !payload.success || !payload.data) return;
+
+        const merged = mergeOrderLiveSnapshot(localOrder, payload.data);
+        const list = Array.isArray(window.__PROFILE_ORDERS__) ? window.__PROFILE_ORDERS__ : [];
+        const idx = list.findIndex(o => String(o.id || '') === String(merged.id || '') || String(o.orderCode || '') === String(merged.orderCode || ''));
+        if (idx >= 0) list[idx] = merged;
+
+        if (modal.style.display === 'flex' && currentProfileDetailOrderId === String(localOrder.id || localOrder.orderCode || '')) {
+          const changed =
+            merged.effectiveStatus !== localOrder.effectiveStatus ||
+            merged.orderStatus !== localOrder.orderStatus ||
+            merged.paymentStatus !== localOrder.paymentStatus ||
+            merged.paymentTransactionNo !== localOrder.paymentTransactionNo ||
+            merged.paymentGateway !== localOrder.paymentGateway ||
+            merged.paidAt !== localOrder.paidAt ||
+            merged.trackingNumber !== localOrder.trackingNumber ||
+            Number(merged.refundedAmount || 0) !== Number(localOrder.refundedAmount || 0) ||
+            merged.cancelReason !== localOrder.cancelReason ||
+            merged.paymentErrorMessage !== localOrder.paymentErrorMessage ||
+            Boolean(merged.workflow && merged.workflow.canContinuePayment) !== Boolean(localOrder.workflow && localOrder.workflow.canContinuePayment);
+          if (changed) {
+            const prevScroll = bodyEl.scrollTop;
+            renderProfileOrderDetailModal(merged);
+            bodyEl.scrollTop = prevScroll;
+          }
+        }
+      } catch (e) {}
     }
 
     async function refreshProfileWishlist() {
@@ -2152,5 +2850,18 @@ block content
         refreshProfileWishlist();
       } else if (tabParam === 'stock-alerts' || window.location.hash === '#stock-alerts') {
         switchTab('stock-alerts');
+      }
+
+      const orderParam = params.get('order');
+      const matchedDeepOrder = orderParam ? findProfileOrder(orderParam) : null;
+      if (matchedDeepOrder) {
+        switchTab('orders');
+        const effDeep = matchedDeepOrder.effectiveStatus || (matchedDeepOrder.workflow && matchedDeepOrder.workflow.effectiveStatus) || matchedDeepOrder.orderStatus;
+        const targetSubTab = effDeep === 'completed'
+          ? 'completed'
+          : ((effDeep === 'cancelled' || effDeep === 'expired') ? 'closed' : 'active');
+        const targetSubBtn = document.querySelector(`.profile-ord-tab[data-ord-tab="${targetSubTab}"]`);
+        if (targetSubBtn) setProfileOrderTab(targetSubBtn, targetSubTab);
+        openProfileOrderDetailModal(orderParam);
       }
     });

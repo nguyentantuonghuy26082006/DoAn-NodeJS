@@ -2,6 +2,20 @@ const CLOSED_STATUSES = ['cancelled', 'expired'];
 const STATUS_LOCKED_STATUSES = ['completed', 'cancelled', 'expired'];
 const ACTIONABLE_STATUSES = ['pending', 'confirmed', 'shipping'];
 
+const PAYMENT_GATEWAY_LABELS = {
+  sepay_webhook: 'SePay Webhook (Đối soát tự động)',
+  sepay_webhook_test: 'SePay Webhook (Mô phỏng)',
+  payos_webhook: 'PayOS Webhook (Đối soát tự động)',
+  vnpay: 'Cổng VNPAY',
+  vnpay_querydr: 'VNPAY QueryDR (Đối soát tự động)',
+  vnpay_sandbox_return: 'VNPAY Sandbox',
+  vnpay_sandbox: 'VNPAY Sandbox',
+  vietqr_tcb: 'Chuyển khoản VietQR',
+  vietqr: 'Chuyển khoản VietQR',
+  admin_verified: 'Admin xác nhận thủ công',
+  cod: 'Thanh toán khi nhận hàng (COD)'
+};
+
 const ALLOWED_STATUS_TRANSITIONS = Object.freeze({
   awaiting_payment: Object.freeze(['cancelled']),
   reconciling: Object.freeze(['cancelled']),
@@ -298,12 +312,110 @@ function computeCustomerOrderCounts(orders = []) {
   };
 }
 
+function buildCustomerOrderDetail(order, { returnRequests = [] } = {}) {
+  if (!order) return null;
+  const wf = order.workflow || classifyOrder(order);
+
+  const items = (Array.isArray(order.items) ? order.items : [])
+    .filter(it => it && typeof it === 'object')
+    .map(it => {
+      const price = Math.max(0, Number(it.price) || 0);
+      const quantity = Math.max(1, Math.round(Number(it.quantity) || 1));
+      const rawUrl = String(it.productUrl || '').trim();
+      const productUrl = rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '';
+      return {
+        productId: String(it.productId || it.product || '').trim(),
+        productName: String(it.productName || 'Sản phẩm').trim(),
+        color: String(it.color || 'Tiêu chuẩn').trim(),
+        size: String(it.size || '').trim(),
+        quantity,
+        price,
+        lineTotal: price * quantity,
+        image: String(it.image || '/images/placeholder-accessory.svg').trim() || '/images/placeholder-accessory.svg',
+        productUrl,
+        productAvailable: Boolean(it.productAvailable),
+        reviewAction: it.reviewAction && typeof it.reviewAction === 'object' ? { ...it.reviewAction } : null
+      };
+    });
+
+  const itemsSubtotal = items.reduce((s, it) => s + it.lineTotal, 0);
+  const subtotal = Number(order.subtotal) > 0 ? Math.max(0, Number(order.subtotal)) : itemsSubtotal;
+  const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
+  const totalAmount = Math.max(0, Number(order.totalAmount) || 0);
+  const hasExplicitShipping =
+    order.shippingFee !== undefined && order.shippingFee !== null && order.shippingFee !== '';
+  const shippingFee = hasExplicitShipping
+    ? Math.max(0, Number(order.shippingFee) || 0)
+    : Math.max(0, totalAmount + discountAmount - subtotal);
+
+  const rawGateway = String(order.paymentGateway || '').trim();
+  const paymentGatewayLabel = rawGateway
+    ? (PAYMENT_GATEWAY_LABELS[rawGateway] || rawGateway)
+    : '';
+
+  const mappedReturns = (Array.isArray(returnRequests) ? returnRequests : [])
+    .filter(r => r && typeof r === 'object')
+    .map(r => ({
+      id: String(r.id || r._id || ''),
+      requestCode: String(r.requestCode || ''),
+      requestTypeLabel: String(r.requestTypeLabel || ''),
+      requestTypeShortLabel: String(r.requestTypeShortLabel || ''),
+      status: String(r.status || ''),
+      statusLabel: String(r.statusLabel || ''),
+      createdAt: r.createdAt || null,
+      refundAmount: Math.max(0, Number(r.refundAmount) || 0)
+    }));
+
+  return {
+    id: String(order.id || order._id || ''),
+    orderCode: String(order.orderCode || ''),
+    createdAt: order.createdAt || null,
+    updatedAt: order.updatedAt || null,
+    completedAt: order.completedAt || null,
+    cancelledAt: order.cancelledAt || null,
+    orderStatus: String(order.orderStatus || 'pending'),
+    effectiveStatus: wf.effectiveStatus,
+    statusLabel: wf.statusLabel,
+    workflow: wf,
+    customerName: String(order.customerName || ''),
+    customerPhone: String(order.customerPhone || ''),
+    customerEmail: String(order.customerEmail || ''),
+    shippingAddress: String(order.shippingAddress || ''),
+    note: String(order.note || ''),
+    trackingNumber: String(order.trackingNumber || ''),
+    paymentMethod: String(order.paymentMethod || 'cod'),
+    paymentSubMethod: String(order.paymentSubMethod || ''),
+    paymentGateway: rawGateway,
+    paymentGatewayLabel,
+    paymentStatus: String(order.paymentStatus || 'unpaid'),
+    paymentTransactionNo: String(order.paymentTransactionNo || ''),
+    paymentBankCode: String(order.paymentBankCode || ''),
+    paidAt: order.paidAt || null,
+    transferDeclaredAt: order.transferDeclaredAt || null,
+    paymentExpiresAt: order.paymentExpiresAt || null,
+    paymentReviewFlag: String(order.paymentReviewFlag || ''),
+    paymentErrorMessage: String(order.paymentErrorMessage || ''),
+    cancelReason: String(order.cancelReason || ''),
+    subtotal,
+    shippingFee,
+    discountAmount,
+    voucherCode: String(order.voucherCode || ''),
+    totalAmount,
+    refundStatus: String(order.refundStatus || 'none'),
+    refundedAmount: Math.max(0, Number(order.refundedAmount) || 0),
+    refundedAt: order.refundedAt || null,
+    items,
+    returnRequests: mappedReturns
+  };
+}
+
 module.exports = {
   CLOSED_STATUSES,
   STATUS_LOCKED_STATUSES,
   ACTIONABLE_STATUSES,
   ALLOWED_STATUS_TRANSITIONS,
   STATUS_LABELS,
+  PAYMENT_GATEWAY_LABELS,
   normalizePhone,
   classifyOrder,
   getAllowedNextStatuses,
@@ -311,6 +423,7 @@ module.exports = {
   matchesAdminTab,
   matchesCustomerTab,
   computeAdminOrderStats,
-  computeCustomerOrderCounts
+  computeCustomerOrderCounts,
+  buildCustomerOrderDetail
 };
 

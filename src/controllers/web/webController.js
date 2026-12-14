@@ -395,6 +395,9 @@ const renderForgotPassword = (req, res) => {
 // @route   GET /profile
 const renderProfile = async (req, res) => {
   const { getMembershipTier } = require('../../utils/membershipHelper');
+  if (typeof dbStore.expireStaleUnpaidOrders === 'function') {
+    dbStore.expireStaleUnpaidOrders();
+  }
   const rawOrders = dbStore.getOrdersByUserId(req.user.id);
   const verifiedReviewMap = dbStore.getVerifiedReviewMapForUser(req.user.id);
   const isStaffViewer = ['admin', 'manager', 'support'].includes(req.user.role);
@@ -444,6 +447,8 @@ const renderProfile = async (req, res) => {
 
       return {
         ...item,
+        productUrl: productAvailable ? productPath : '',
+        productAvailable,
         reviewAction: {
           eligible: canReviewOrder,
           productAvailable,
@@ -482,6 +487,13 @@ const renderProfile = async (req, res) => {
     returnsByOrderCode[code].push(r);
   }
 
+  const profileOrderDetails = orders.map(o => {
+    const codeKey = String(o.orderCode || '').toUpperCase();
+    return orderWorkflow.buildCustomerOrderDetail(o, {
+      returnRequests: returnsByOrderCode[codeKey] || []
+    });
+  });
+
   const wishlist = await wishlistStore
     .getUserWishlist(req.user.id)
     .catch(() => ({ userId: req.user.id, count: 0, productIds: [], items: [] }));
@@ -493,6 +505,7 @@ const renderProfile = async (req, res) => {
     title: 'Hồ Sơ Của Tôi | Atelier Accessories',
     user: req.user,
     orders,
+    profileOrderDetails,
     customerOrderCounts,
     membershipTier,
     checkoutPolicy,
@@ -500,6 +513,7 @@ const renderProfile = async (req, res) => {
     returnsByOrderCode,
     wishlist,
     stockAlerts,
+    vietqrBankName: paymentService.getVietQRConfig().bankName,
     currentPath: '/profile'
   });
 };
