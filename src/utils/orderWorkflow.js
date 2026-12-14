@@ -2,6 +2,17 @@ const CLOSED_STATUSES = ['cancelled', 'expired'];
 const STATUS_LOCKED_STATUSES = ['completed', 'cancelled', 'expired'];
 const ACTIONABLE_STATUSES = ['pending', 'confirmed', 'shipping'];
 
+const ALLOWED_STATUS_TRANSITIONS = Object.freeze({
+  awaiting_payment: Object.freeze(['cancelled']),
+  reconciling: Object.freeze(['cancelled']),
+  pending: Object.freeze(['confirmed', 'cancelled']),
+  confirmed: Object.freeze(['shipping', 'cancelled']),
+  shipping: Object.freeze(['completed', 'cancelled']),
+  completed: Object.freeze([]),
+  cancelled: Object.freeze([]),
+  expired: Object.freeze([])
+});
+
 const STATUS_LABELS = {
   awaiting_payment: 'Chờ thanh toán',
   reconciling: 'Chờ đối soát',
@@ -62,6 +73,9 @@ function classifyOrder(order) {
     (effectiveStatus === 'pending' && !isOnline)
   );
   const canMoveToTrash = ['completed', 'cancelled', 'expired'].includes(effectiveStatus);
+  const allowedNextStatuses = o.isDeleted
+    ? []
+    : [...(ALLOWED_STATUS_TRANSITIONS[effectiveStatus] || [])];
 
   return {
     rawStatus,
@@ -77,7 +91,113 @@ function classifyOrder(order) {
     canContinuePayment,
     canCustomerCancel,
     canMoveToTrash,
+    allowedNextStatuses,
     statusLabel: STATUS_LABELS[effectiveStatus] || effectiveStatus
+  };
+}
+
+function getAllowedNextStatuses(orderOrStatus) {
+  if (!orderOrStatus) return [];
+  if (typeof orderOrStatus === 'string') {
+    const clean = orderOrStatus.trim();
+    return [...(ALLOWED_STATUS_TRANSITIONS[clean] || [])];
+  }
+  if (orderOrStatus.isDeleted) return [];
+  const wf = classifyOrder(orderOrStatus);
+  return [...(ALLOWED_STATUS_TRANSITIONS[wf.effectiveStatus] || [])];
+}
+
+function validateStatusTransition(order, nextStatus) {
+  if (!order) {
+    return {
+      allowed: false,
+      code: 'ORDER_NOT_FOUND',
+      currentStatus: '',
+      targetStatus: '',
+      allowedNext: [],
+      message: 'Không tìm thấy đơn hàng.'
+    };
+  }
+
+  const wf = classifyOrder(order);
+  const target = String(nextStatus || '').trim();
+  const allowedNext = order.isDeleted
+    ? []
+    : [...(ALLOWED_STATUS_TRANSITIONS[wf.effectiveStatus] || [])];
+
+  if (order.isDeleted) {
+    return {
+      allowed: false,
+      code: 'ORDER_DELETED',
+      blockedTransition: true,
+      currentStatus: wf.effectiveStatus,
+      targetStatus: target,
+      allowedNext: [],
+      message: 'Đơn hàng đang nằm trong Thùng rác, vui lòng khôi phục trước khi cập nhật trạng thái.'
+    };
+  }
+
+  if (wf.isStatusLocked || ['completed', 'cancelled', 'expired'].includes(order.orderStatus)) {
+    return {
+      allowed: false,
+      code: 'ORDER_STATUS_LOCKED',
+      blockedLocked: true,
+      currentStatus: wf.effectiveStatus,
+      targetStatus: target,
+      allowedNext: [],
+      message: `Đơn hàng này đã "${wf.statusLabel}", theo quy định nghiệp vụ không thể thay đổi trạng thái nữa.`
+    };
+  }
+
+  if (['confirmed', 'shipping', 'completed'].includes(target) && wf.isOnline && !wf.isPaid) {
+    return {
+      allowed: false,
+      code: 'ORDER_UNPAID_ONLINE',
+      blockedUnpaid: true,
+      currentStatus: wf.effectiveStatus,
+      targetStatus: target,
+      allowedNext,
+      message: 'Đơn thanh toán trực tuyến chưa xác nhận đã nhận tiền. Vui lòng xác nhận thanh toán trước khi duyệt/giao hàng.'
+    };
+  }
+
+  const formatAllowedLabels = (list) => list.map(s => STATUS_LABELS[s] || s).join(', ');
+
+  if (target === wf.effectiveStatus) {
+    return {
+      allowed: false,
+      code: 'INVALID_STATUS_TRANSITION',
+      unchanged: true,
+      blockedTransition: true,
+      currentStatus: wf.effectiveStatus,
+      targetStatus: target,
+      allowedNext,
+      message: `Đơn hàng hiện đã ở trạng thái "${wf.statusLabel}".` +
+        (allowedNext.length ? ` Bước hợp lệ tiếp theo: ${formatAllowedLabels(allowedNext)}.` : '')
+    };
+  }
+
+  if (!allowedNext.includes(target)) {
+    const targetLabel = STATUS_LABELS[target] || target;
+    const nextHint = allowedNext.length
+      ? ` Trạng thái hiện tại chỉ cho phép chuyển sang: ${formatAllowedLabels(allowedNext)}.`
+      : '';
+    return {
+      allowed: false,
+      code: 'INVALID_STATUS_TRANSITION',
+      blockedTransition: true,
+      currentStatus: wf.effectiveStatus,
+      targetStatus: target,
+      allowedNext,
+      message: `Không thể chuyển đơn hàng từ "${wf.statusLabel}" sang "${targetLabel}".${nextHint}`
+    };
+  }
+
+  return {
+    allowed: true,
+    currentStatus: wf.effectiveStatus,
+    targetStatus: target,
+    allowedNext
   };
 }
 
@@ -182,9 +302,12 @@ module.exports = {
   CLOSED_STATUSES,
   STATUS_LOCKED_STATUSES,
   ACTIONABLE_STATUSES,
+  ALLOWED_STATUS_TRANSITIONS,
   STATUS_LABELS,
   normalizePhone,
   classifyOrder,
+  getAllowedNextStatuses,
+  validateStatusTransition,
   matchesAdminTab,
   matchesCustomerTab,
   computeAdminOrderStats,

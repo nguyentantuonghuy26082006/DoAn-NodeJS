@@ -23,6 +23,7 @@ function calcRemainingForFreeShipping(subtotal = 0) {
 }
 
 function getEnabledPaymentMethods() {
+  const vietqrBankName = paymentService.getVietQRConfig().bankName;
   const methods = [
     {
       id: 'cod',
@@ -31,7 +32,7 @@ function getEnabledPaymentMethods() {
     },
     {
       id: 'bank_transfer',
-      name: 'Chuyển khoản ngân hàng qua VietQR (Techcombank - Napas 247)',
+      name: `Chuyển khoản ngân hàng qua VietQR (${vietqrBankName} - Napas 247)`,
       note: `Giữ đơn ${ONLINE_PAYMENT_HOLD_MINUTES} phút để quét mã QR; nếu chưa tự động đối soát, hệ thống sẽ chuyển trạng thái Chờ đối soát để CSKH xác nhận giao dịch.`
     }
   ];
@@ -127,6 +128,7 @@ function getPublicLookbookCollections() {
 }
 
 function getPublicFaqs() {
+  const vietqrBankName = paymentService.getVietQRConfig().bankName;
   return [
     {
       id: 'care_leather_titan',
@@ -154,7 +156,7 @@ function getPublicFaqs() {
       topic: 'Hướng dẫn đặt hàng & thanh toán',
       question: 'Cách đặt hàng và theo dõi đơn hàng trên ATELIER?',
       answer:
-        'Chọn màu sắc/phiên bản trên trang sản phẩm -> bấm Thêm Vào Giỏ hoặc Mua Ngay -> nhập thông tin giao nhận, chọn voucher (nếu có) và phương thức thanh toán (COD, VietQR Techcombank hoặc VNPAY/ATM tối thiểu 5.000đ; đơn online giữ hàng 15 phút). Sau khi đặt, xem tiến độ tại Hồ sơ cá nhân hoặc trang Tra Cứu Đơn bằng Mã đơn + SĐT.'
+        `Chọn màu sắc/phiên bản trên trang sản phẩm -> bấm Thêm Vào Giỏ hoặc Mua Ngay -> nhập thông tin giao nhận, chọn voucher (nếu có) và phương thức thanh toán (COD, VietQR ${vietqrBankName} hoặc VNPAY/ATM tối thiểu 5.000đ; đơn online giữ hàng 15 phút). Sau khi đặt, xem tiến độ tại Hồ sơ cá nhân hoặc trang Tra Cứu Đơn bằng Mã đơn + SĐT.`
     },
     {
       id: 'how_to_return_warranty',
@@ -233,6 +235,7 @@ function getCanonicalPoliciesSummary(stores = []) {
 }
 
 function buildDefaultStoreKnowledge(stores = []) {
+  const vietqrBankName = paymentService.getVietQRConfig().bankName;
   const showroomsSummary =
     Array.isArray(stores) && stores.length > 0
       ? `Hệ thống ${stores.length} showroom ATELIER mở cửa 08:30 - 22:30 hằng ngày:\n  - ${formatShowroomLines(stores).join('\n  - ')}`
@@ -243,7 +246,7 @@ function buildDefaultStoreKnowledge(stores = []) {
     `${SHIPPING_ETA_SUMMARY}.`,
     `Chính sách đổi trả miễn phí tận nơi trong ${RETURN_WINDOW_DAYS} ngày nếu sản phẩm còn nguyên tem, hộp và chưa qua sử dụng (gửi yêu cầu trực tiếp tại Chi tiết đơn hàng sau khi đơn hoàn thành).`,
     `Bảo hành chính hãng ${DEFAULT_WARRANTY_MONTHS} tháng 1 đổi 1 đối với lỗi sản xuất (hoặc theo thời hạn ghi riêng trong thông số từng sản phẩm) và hỗ trợ làm mới tại showroom.`,
-    'Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (Techcombank Napas 247) và cổng VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).',
+    `Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (${vietqrBankName} Napas 247) và cổng VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).`,
     showroomsSummary,
     `CSKH: Hotline ${SUPPORT_HOTLINE} (${SUPPORT_HOTLINE_HOURS}), Email ${SUPPORT_EMAIL}, hoặc nhắn trực tiếp tại khung "Chat với Shop" ngay dưới màn hình.`,
     'Khách đặt hàng không đăng nhập có thể tự tra cứu đơn hàng và gửi yêu cầu Đổi trả / Bảo hành bằng Mã đơn + SĐT tại trang Tra Cứu Đơn.'

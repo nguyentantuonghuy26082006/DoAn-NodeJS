@@ -7,6 +7,7 @@ const priceHistoryStore = require('../../services/priceHistoryStore');
 const { buildActiveProductCatalog } = require('../api/inventoryController');
 const { getMembershipTier } = require('../../utils/membershipHelper');
 const orderWorkflow = require('../../utils/orderWorkflow');
+const paymentService = require('../../services/paymentService');
 const checkoutGuardService = require('../../services/checkoutGuardService');
 const sizeCatalog = require('../../utils/sizeCatalog');
 const { toVnDateKey, getVnDayStart, fillVnDateRange } = require('../../utils/vnTime');
@@ -523,6 +524,8 @@ const renderOrders = (req, res) => {
     orders,
     trashOrders,
     orderStats,
+    orderTransitions: orderWorkflow.ALLOWED_STATUS_TRANSITIONS,
+    vietqrBankName: paymentService.getVietQRConfig().bankName,
     abuseSummary,
     checkoutRestrictions: restrictions,
     query: req.query || {},

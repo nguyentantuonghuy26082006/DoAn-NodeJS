@@ -101,6 +101,14 @@
   cursor: pointer;
 }
 .order-status-option:hover, .order-status-option:focus { background: #F1F5F9; }
+.order-status-option.is-disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+.order-status-option.is-disabled:hover, .order-status-option.is-disabled:focus {
+  background: #FFFFFF;
+}
 .order-status-option[aria-selected="true"] {
   background: #F5F1E9;
   color: #6B4F24;

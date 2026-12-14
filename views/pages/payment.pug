@@ -38,11 +38,15 @@ block content
           a.btn.btn-primary(href="/shop") Tiếp Tục Mua Sắm
           a.btn.btn-outline(href=`/track-order?code=${order.orderCode}`) Kiểm Tra Chi Tiết Đơn
     else if order.orderStatus === 'reconciling'
-      .admin-card(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: var(--radius-md); padding: 28px; text-align: center;")
-        i(data-lucide="clock", style="width: 44px; height: 44px; color: #D97706; margin: 0 auto 12px;")
-        h2(style="font-size: 1.25rem; font-weight: 800; color: #92400E; margin-bottom: 8px;") Đơn Hàng Đang Chờ Đối Soát Thanh Toán
-        p(style="color: #78350F; font-size: 0.9rem; margin-bottom: 20px;")
+      - const isAmountMismatch = ['vietqr_underpaid', 'vietqr_overpaid'].includes(order.paymentReviewFlag || order.reconcileReason || '')
+      .admin-card(style=`background: ${isAmountMismatch ? '#FEF2F2' : '#FFFBEB'}; border: 1px solid ${isAmountMismatch ? '#FECACA' : '#FDE68A'}; border-radius: var(--radius-md); padding: 28px; text-align: center;`)
+        i(data-lucide=(isAmountMismatch ? 'alert-triangle' : 'clock'), style=`width: 44px; height: 44px; color: ${isAmountMismatch ? '#DC2626' : '#D97706'}; margin: 0 auto 12px;`)
+        h2(style=`font-size: 1.25rem; font-weight: 800; color: ${isAmountMismatch ? '#991B1B' : '#92400E'}; margin-bottom: 8px;`)
+          = isAmountMismatch ? 'Phát Hiện Sai Lệch Số Tiền Chuyển Khoản — Đang Chờ Đối Soát' : 'Đơn Hàng Đang Chờ Đối Soát Thanh Toán'
+        p(style=`color: ${isAmountMismatch ? '#7F1D1D' : '#78350F'}; font-size: 0.9rem; margin-bottom: 10px;`)
           = order.paymentReviewNote || order.paymentErrorMessage || `Hệ thống đã ghi nhận thông tin giao dịch cho đơn ${order.orderCode} và đang kiểm tra đối soát ngân hàng. Đơn sẽ tự chuyển sang Chờ duyệt ngay khi tiền được xác minh.`
+        p(style="color: #64748B; font-size: 0.8rem; margin-bottom: 20px;")
+          | Trang này vẫn tự động cập nhật mỗi 3 giây và sẽ tự chuyển hoàn tất ngay sau khi Quản trị viên xác nhận đối soát xong.
         div(style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;")
           a.btn.btn-primary(href=`/track-order?code=${order.orderCode}`) Theo Dõi Tiến Trình
           a.btn.btn-outline(href="/profile") Về Đơn Hàng Của Tôi
@@ -85,7 +89,7 @@ block content
               div(style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 18px; margin-bottom: 20px;")
                 if reachedVnpayCap
                   div(style="font-size: 0.85rem; color: #991B1B; font-weight: 700; margin-bottom: 10px;")
-                    = `Đơn hàng này đã đạt tối đa ${maxPaymentAttempts || 4} lần tạo giao dịch VNPAY. Vui lòng chuyển sang Chuyển khoản VietQR Techcombank bên dưới hoặc liên hệ CSKH.`
+                    = `Đơn hàng này đã đạt tối đa ${maxPaymentAttempts || 4} lần tạo giao dịch VNPAY. Vui lòng chuyển sang Chuyển khoản VietQR ${vietqr.bankName} bên dưới hoặc liên hệ CSKH.`
                 else
                   div(style="font-size: 0.875rem; color: #334155; margin-bottom: 14px;")
                     | Chọn hình thức trên cổng VNPAY để tiến hành thanh toán số tiền 
@@ -102,14 +106,14 @@ block content
             else
               div(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; color: #92400E; font-size: 0.85rem; line-height: 1.55;")
                 strong(style="display: block; margin-bottom: 4px;") Cổng thanh toán VNPAY hiện chưa được cấu hình Merchant Key
-                span Vui lòng chuyển đơn hàng sang #[strong Chuyển khoản VietQR Techcombank] hoặc #[strong COD khi nhận hàng] bên dưới để tiếp tục thanh toán ngay.
+                span Vui lòng chuyển đơn hàng sang #[strong Chuyển khoản VietQR #{vietqr.bankName}] hoặc #[strong COD khi nhận hàng] bên dưới để tiếp tục thanh toán ngay.
 
             div(style="border-top: 1px dashed var(--border-subtle); padding-top: 18px; margin-top: 18px;")
               div(style="font-size: 0.8125rem; font-weight: 700; color: var(--text-muted); margin-bottom: 10px;") Hoặc đổi phương thức thanh toán / hủy đơn:
               div(style="display: flex; gap: 10px; flex-wrap: wrap;")
                 button.btn.btn-sm.btn-secondary(type="button", onclick="switchOrderMethod('bank_transfer')")
                   i(data-lucide="qr-code", style="width: 14px; height: 14px;")
-                  | Chuyển sang VietQR Techcombank
+                  | Chuyển sang VietQR #{vietqr.bankName}
                 button.btn.btn-sm.btn-outline(type="button", disabled=(checkoutPolicy && !checkoutPolicy.codAllowed), title=(checkoutPolicy && !checkoutPolicy.codAllowed ? checkoutPolicy.codBlockReason : ''), onclick="switchOrderMethod('cod')", style=(checkoutPolicy && !checkoutPolicy.codAllowed ? 'opacity: 0.5; cursor: not-allowed;' : ''))
                   i(data-lucide="truck", style="width: 14px; height: 14px;")
                   | #{(checkoutPolicy && !checkoutPolicy.codAllowed) ? 'Tạm khóa đổi sang COD' : 'Đổi sang COD khi nhận hàng'}
@@ -118,23 +122,23 @@ block content
                     i(data-lucide="x-circle", style="width: 14px; height: 14px;")
                     | #{(checkoutPolicy && !checkoutPolicy.canSelfCancel) ? 'Đã hết lượt tự hủy' : 'Hủy đơn hàng'}
           else
-            //- VietQR Techcombank Payment View
+            //- Dynamic VietQR Payment View
             div(style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 10px;")
               div(style="display: flex; align-items: center; gap: 10px;")
                 div(style="width: 42px; height: 42px; border-radius: 10px; background: #FEF2F2; color: #E11D48; display: flex; align-items: center; justify-content: center;")
                   i(data-lucide="qr-code", style="width: 22px; height: 22px;")
                 div
-                  h2(style="font-size: 1.15rem; font-weight: 800; margin: 0;") Quét Mã VietQR Techcombank
+                  h2(style="font-size: 1.15rem; font-weight: 800; margin: 0;") Quét Mã VietQR #{vietqr.bankName}
                   p(style="font-size: 0.8rem; color: var(--text-muted); margin: 2px 0 0;") Mở App Ngân hàng bất kỳ và quét mã QR bên dưới (tự động điền sẵn số tiền).
               span.badge(style="background: #FEE2E2; color: #BE123C; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem;") NAPAS 247
 
             .vietqr-split-grid
               //- Dynamic VietQR Image Card
               .vietqr-frame-box(style="padding: 16px 14px 12px;")
-                .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;") TECHCOMBANK
+                .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;")= (vietqr.bankName || 'VIETQR').toUpperCase()
                 img#vietqrImage(
                   src=vietqr.qrImageUrl,
-                  alt=`Mã VietQR Techcombank đơn ${order.orderCode}`,
+                  alt=`Mã VietQR ${vietqr.bankName} đơn ${order.orderCode}`,
                   style="width: 100%; max-width: 205px; margin: 0 auto; border-radius: 8px;",
                   onerror="document.getElementById('vietqrImage').style.display='none'; document.getElementById('vietqrOfflineFallback').style.display='block';"
                 )
@@ -197,21 +201,30 @@ block content
                 strong Lưu ý giao dịch ngân hàng: 
                 span#paymentLiveWarningText= order.paymentErrorMessage || ''
 
-            #vietqrAutoListenBanner(style="margin-top: 18px; padding: 14px 16px; border-radius: 10px; font-size: 0.84rem; display: flex; align-items: flex-start; gap: 12px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46;")
-              span(style="width: 10px; height: 10px; border-radius: 50%; background: #10B981; flex-shrink: 0; margin-top: 5px; animation: atelierPulseDot 1.8s infinite;")
+            #vietqrAutoListenBanner(style=`margin-top: 18px; padding: 14px 16px; border-radius: 10px; font-size: 0.84rem; display: flex; align-items: flex-start; gap: 12px; background: ${isAutoWebhookConfigured ? '#ECFDF5' : '#EFF6FF'}; border: 1px solid ${isAutoWebhookConfigured ? '#A7F3D0' : '#BFDBFE'}; color: ${isAutoWebhookConfigured ? '#065F46' : '#1E3A8A'};`)
+              span(style=`width: 10px; height: 10px; border-radius: 50%; background: ${isAutoWebhookConfigured ? '#10B981' : '#2563EB'}; flex-shrink: 0; margin-top: 5px; animation: atelierPulseDot 1.8s infinite;`)
               div
-                strong= isAutoWebhookConfigured ? 'Hệ thống đang tự động lắng nghe giao dịch từ Techcombank...' : 'Hệ thống đang tự động kiểm tra đối soát thanh toán (mỗi 3 giây)...'
-                div(style="font-size: 0.78rem; margin-top: 3px; color: #047857; line-height: 1.45;")
-                  | Sau khi quét mã &amp; chuyển đúng nội dung 
-                  strong= vietqr.transferContent
-                  | , trang sẽ tự động xác nhận ngay khi nhận giao dịch thực tế (không cần tải lại trang).
+                if isAutoWebhookConfigured
+                  strong Hệ thống đang tự động lắng nghe giao dịch từ #{vietqr.bankName} (kiểm tra mỗi 3 giây)...
+                  div(style="font-size: 0.78rem; margin-top: 3px; color: #047857; line-height: 1.45;")
+                    | Sau khi quét mã &amp; chuyển chính xác số tiền cùng nội dung 
+                    strong= vietqr.transferContent
+                    | , trang sẽ tự động xác nhận ngay khi nhận giao dịch thực tế (không cần tải lại trang). Nếu chuyển thiếu hoặc thừa tiền, đơn sẽ tự chuyển sang Chờ đối soát.
+                else
+                  strong Đang theo dõi trạng thái xác nhận đơn hàng (cập nhật mỗi 3 giây)...
+                  div(style="font-size: 0.78rem; margin-top: 3px; color: #1E40AF; line-height: 1.45;")
+                    | Sau khi chuyển khoản chính xác số tiền với nội dung 
+                    strong= vietqr.transferContent
+                    | , vui lòng bấm 
+                    strong "Chưa thấy tự duyệt? Báo Admin kiểm tra"
+                    |  bên dưới. Trang sẽ tự động hoàn tất ngay khi Admin xác nhận đã nhận tiền (không cần tải lại trang).
 
             //- Secondary manual-notice confirmation (stays on /payment/:orderCode)
             #vietqrStatusBanner(style=`margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 0.82rem; display: ${order.transferDeclaredAt ? 'flex' : 'none'}; align-items: center; gap: 10px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF;`)
               i(data-lucide="bell-ring", style="width: 18px; height: 18px; color: #2563EB; flex-shrink: 0;")
               div
                 strong Đã gửi tín hiệu nhờ Admin kiểm tra thủ công!
-                div(style="font-size: 0.76rem; margin-top: 2px;") Hệ thống vẫn tiếp tục quét tự động; Admin cũng đã nhận thông báo để kiểm tra sao kê Techcombank giúp bạn.
+                div(style="font-size: 0.76rem; margin-top: 2px;") Hệ thống vẫn tiếp tục quét tự động; Admin cũng đã nhận thông báo để kiểm tra sao kê #{vietqr.bankName} giúp bạn.
 
             div(style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;")
               if ['awaiting_payment', 'pending'].includes(order.orderStatus) && paymentToken

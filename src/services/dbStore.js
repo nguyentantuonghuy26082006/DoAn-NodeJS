@@ -4573,13 +4573,18 @@ class DBStore {
     const order = this.getOrderById(orderId);
     if (!order) return null;
 
-    const currentWf = orderWorkflow.classifyOrder(order);
-    // Quy tắc nghiệp vụ: Đơn hàng đã hoàn thành, đã hủy hoặc hết hạn là trạng thái kết thúc, không cho phép thay đổi trạng thái nữa
-    if (currentWf.isStatusLocked || ['completed', 'cancelled', 'expired'].includes(order.orderStatus)) {
+    const transition = orderWorkflow.validateStatusTransition(order, newStatus);
+    if (!transition.allowed) {
       return {
-        blockedLocked: true,
-        currentStatus: currentWf.effectiveStatus,
-        message: `Đơn hàng này đã "${currentWf.statusLabel}", theo quy định nghiệp vụ không thể thay đổi trạng thái nữa.`
+        blockedLocked: Boolean(transition.blockedLocked),
+        blockedUnpaid: Boolean(transition.blockedUnpaid),
+        blockedTransition: Boolean(transition.blockedTransition),
+        unchanged: Boolean(transition.unchanged),
+        code: transition.code,
+        currentStatus: transition.currentStatus,
+        targetStatus: transition.targetStatus,
+        allowedNext: transition.allowedNext,
+        message: transition.message
       };
     }
 
@@ -4587,10 +4592,6 @@ class DBStore {
     if (newStatus === 'cancelled') {
       const cancelRes = this.cancelOrder(orderId, { isStaff: true, ...actorOpts });
       return cancelRes.success ? cancelRes.order : null;
-    }
-
-    if (['confirmed', 'shipping', 'completed'].includes(newStatus) && currentWf.isOnline && !currentWf.isPaid) {
-      return { blockedUnpaid: true, message: 'Đơn thanh toán trực tuyến chưa xác nhận nhận tiền.' };
     }
 
     order.orderStatus = newStatus;

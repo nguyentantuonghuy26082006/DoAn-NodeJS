@@ -34,7 +34,7 @@ block content
               if order.paymentMethod === 'vnpay'
                 | Cổng VNPAY / Thẻ ATM nội địa
               else if order.paymentMethod === 'bank_transfer'
-                | Chuyển khoản VietQR (Techcombank)
+                | Chuyển khoản VietQR (#{(vietqr && vietqr.bankName) || 'Napas 247'})
               else if order.paymentMethod === 'momo'
                 | Ví điện tử MoMo
               else
@@ -69,7 +69,7 @@ block content
           div(style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; text-align: left;")
             div(style="font-size: 0.875rem; color: #92400E;")
               strong= order.transferDeclaredAt ? 'Đơn hàng đang chờ Admin xác nhận giao dịch chuyển khoản.' : 'Đơn hàng của bạn chưa hoàn tất thanh toán trực tuyến.'
-              div(style="font-size: 0.8rem; margin-top: 2px;") Bạn có thể mở lại trang thanh toán để quét mã VietQR Techcombank hoặc thanh toán qua thẻ ATM VNPAY.
+              div(style="font-size: 0.8rem; margin-top: 2px;") Bạn có thể mở lại trang thanh toán để quét mã VietQR #{(vietqr && vietqr.bankName) || 'Napas 247'} hoặc thanh toán qua thẻ ATM VNPAY.
             a.btn.btn-sm.btn-primary(href=`/payment/${order.orderCode}`, style="background: #0F172A; border-color: #0F172A; white-space: nowrap;")
               i(data-lucide="qr-code", style="width: 15px; height: 15px;")
               | Thanh Toán Ngay

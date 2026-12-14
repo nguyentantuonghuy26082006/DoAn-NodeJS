@@ -505,7 +505,7 @@ function evaluatePaymentRetryGuard({ order } = {}) {
       code: 'PAYMENT_RETRY_LIMIT',
       attemptsUsed: attempts,
       maxAttempts: cfg.maxPaymentAttemptsPerOrder,
-      message: `Đơn hàng ${order?.orderCode || ''} đã tạo giao dịch VNPAY tối đa ${cfg.maxPaymentAttemptsPerOrder} lần. Vui lòng chuyển sang Chuyển khoản VietQR Techcombank hoặc liên hệ CSKH.`
+      message: `Đơn hàng ${order?.orderCode || ''} đã tạo giao dịch VNPAY tối đa ${cfg.maxPaymentAttemptsPerOrder} lần. Vui lòng chuyển sang Chuyển khoản VietQR (Napas 247) hoặc liên hệ CSKH.`
     };
   }
   return { allowed: true, attemptsUsed: attempts, maxAttempts: cfg.maxPaymentAttemptsPerOrder };

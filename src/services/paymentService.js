@@ -1020,7 +1020,7 @@ function getPaymentMethodLabel(method, subMethod = '') {
     case 'cod':
       return 'Thanh toán khi nhận hàng (COD)';
     case 'bank_transfer':
-      return 'Chuyển khoản VietQR (Techcombank)';
+      return `Chuyển khoản VietQR (${getVietQRConfig().bankName})`;
     case 'vnpay':
       return subMethod === 'vnpay_qr'
         ? 'Cổng VNPAY (VNPAY-QR)'
@@ -1113,10 +1113,11 @@ function reconcileIncomingBankTransfer({
   gatewaySource = 'sepay_webhook',
   orderCodeHint = ''
 }) {
-  const amount = Number(transferAmount) || 0;
-  if (amount <= 0) {
+  const rawAmount = Number(transferAmount);
+  if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
     return { handled: false, reason: 'non_positive_amount', message: 'Bỏ qua giao dịch không phải tiền vào.' };
   }
+  const receivedAmount = Math.round(rawAmount);
 
   const cfg = getVietQRConfig();
   const cleanIncomingAcc = String(accountNumber || '').replace(/\D/g, '');
@@ -1127,7 +1128,10 @@ function reconcileIncomingBankTransfer({
 
   const txRef = String(referenceCode || '').trim();
   if (txRef) {
-    const dupOrder = (dbStore.data.orders || []).find(o => o.paymentTransactionNo && o.paymentTransactionNo === txRef);
+    const dupOrder = (dbStore.data.orders || []).find(o =>
+      (o.paymentTransactionNo && o.paymentTransactionNo === txRef) ||
+      (Array.isArray(o.paymentAttempts) && o.paymentAttempts.some(a => a && (a.transactionNo === txRef || a.txnRef === txRef)))
+    );
     if (dupOrder) {
       return { handled: true, duplicate: true, order: dupOrder, message: 'Giao dịch đã được đối soát trước đó.' };
     }
@@ -1143,48 +1147,140 @@ function reconcileIncomingBankTransfer({
     return { handled: false, reason: 'order_not_found', orderCode, message: `Không tìm thấy đơn hàng ${orderCode}.` };
   }
 
+  const fmtAmt = (val) => new Intl.NumberFormat('vi-VN').format(val);
+
   if (order.paymentStatus === 'paid') {
+    if (!txRef || txRef !== order.paymentTransactionNo) {
+      const dupRef = txRef || `DUP_${Date.now()}`;
+      dbStore.flagOrderPaymentForReview(order.id, {
+        flag: 'duplicate_paid',
+        note: `Cảnh báo chuyển khoản trùng lần 2: nhận thêm ${fmtAmt(receivedAmount)}đ (Mã GD: ${txRef || 'N/A'}) sau khi đơn đã thanh toán (GD gốc: ${order.paymentTransactionNo || 'N/A'}). Cần kiểm tra hoàn tiền.`,
+        txnRef: dupRef,
+        attemptUpdates: {
+          status: 'duplicate_paid',
+          amount: receivedAmount,
+          transactionNo: txRef,
+          bankCode: cfg.bankId
+        }
+      });
+      return {
+        handled: true,
+        alreadyPaid: true,
+        duplicatePaymentFlagged: true,
+        order: dbStore.getOrderById(order.id) || order,
+        message: `Đơn hàng ${order.orderCode} đã thanh toán trước đó; đã gắn cờ cảnh báo chuyển khoản trùng lần 2.`
+      };
+    }
     return { handled: true, alreadyPaid: true, order, message: `Đơn hàng ${order.orderCode} đã thanh toán trước đó.` };
   }
 
   if (['cancelled', 'expired'].includes(order.orderStatus)) {
-    const fmtAmt = new Intl.NumberFormat('vi-VN').format(amount);
     const flag = order.orderStatus === 'expired' ? 'late_paid_after_expire' : 'late_paid_after_cancel';
+    const lateRef = txRef || `LATE_${Date.now()}`;
     dbStore.flagOrderPaymentForReview(order.id, {
       flag,
-      note: `Nhận chuyển khoản ${fmtAmt}đ (${txRef || 'Bank'}) sau khi đơn đã ${order.orderStatus === 'expired' ? 'hết hạn' : 'hủy'}. Cần kiểm tra hoàn tiền/khôi phục.`
+      note: `Nhận chuyển khoản ${fmtAmt(receivedAmount)}đ (${txRef || 'Bank'}) sau khi đơn đã ${order.orderStatus === 'expired' ? 'hết hạn' : 'bị hủy'}. Cần kiểm tra hoàn tiền/khôi phục.`,
+      txnRef: lateRef,
+      attemptUpdates: {
+        status: 'late_paid',
+        amount: receivedAmount,
+        transactionNo: txRef,
+        bankCode: cfg.bankId
+      }
     });
     return {
       handled: false,
       reason: order.orderStatus === 'expired' ? 'order_expired' : 'order_cancelled',
-      order,
-      message: `Đơn ${order.orderCode} đã ${order.orderStatus === 'expired' ? 'hết hạn' : 'hủy'} trước đó.`
+      order: dbStore.getOrderById(order.id) || order,
+      message: `Đơn ${order.orderCode} đã ${order.orderStatus === 'expired' ? 'hết hạn' : 'bị hủy'} trước đó.`
     };
   }
 
   const requiredAmount = Math.round(Number(order.totalAmount) || 0);
-  if (amount < requiredAmount) {
-    const fmtIn = new Intl.NumberFormat('vi-VN').format(amount);
-    const fmtReq = new Intl.NumberFormat('vi-VN').format(requiredAmount);
+  if (rawAmount < requiredAmount) {
+    const shortAmount = Math.max(1, requiredAmount - receivedAmount);
+    const fmtIn = fmtAmt(receivedAmount);
+    const fmtReq = fmtAmt(requiredAmount);
+    const fmtShort = fmtAmt(shortAmount);
+    const msg = `Chuyển khoản thiếu tiền: nhận ${fmtIn}đ / cần ${fmtReq}đ (thiếu ${fmtShort}đ, Mã GD: ${txRef || 'N/A'}). Đơn đã chuyển sang Chờ đối soát.`;
+    const underRef = txRef || `UNDERPAID_${Date.now()}`;
+
     dbStore.updateOrderPayment(order.id, {
+      orderStatus: 'reconciling',
       reconcileReason: 'vietqr_underpaid',
-      paymentErrorMessage: `Chuyển khoản thiếu tiền: nhận ${fmtIn}đ / cần ${fmtReq}đ (Mã GD: ${txRef || 'N/A'})`
+      paymentExpiresAt: null,
+      paymentErrorMessage: msg
     });
+    dbStore.flagOrderPaymentForReview(order.id, {
+      flag: 'vietqr_underpaid',
+      note: msg,
+      txnRef: underRef,
+      attemptUpdates: {
+        status: 'underpaid',
+        amount: receivedAmount,
+        transactionNo: txRef,
+        bankCode: cfg.bankId
+      }
+    });
+
     return {
       handled: false,
       reason: 'underpaid',
-      order,
-      message: `Số tiền chuyển khoản (${fmtIn}đ) nhỏ hơn tổng đơn hàng (${fmtReq}đ).`
+      order: dbStore.getOrderById(order.id) || order,
+      receivedAmount,
+      requiredAmount,
+      diffAmount: -shortAmount,
+      message: msg
     };
   }
 
+  if (rawAmount > requiredAmount) {
+    const overAmount = Math.max(1, receivedAmount - requiredAmount);
+    const fmtIn = fmtAmt(receivedAmount);
+    const fmtReq = fmtAmt(requiredAmount);
+    const fmtOver = fmtAmt(overAmount);
+    const msg = `Chuyển khoản thừa tiền: nhận ${fmtIn}đ / cần ${fmtReq}đ (thừa ${fmtOver}đ, Mã GD: ${txRef || 'N/A'}). Đơn đã chuyển sang Chờ đối soát để Admin xác nhận và hoàn phần dư.`;
+    const overRef = txRef || `OVERPAID_${Date.now()}`;
+
+    dbStore.updateOrderPayment(order.id, {
+      orderStatus: 'reconciling',
+      reconcileReason: 'vietqr_overpaid',
+      paymentExpiresAt: null,
+      paymentErrorMessage: msg
+    });
+    dbStore.flagOrderPaymentForReview(order.id, {
+      flag: 'vietqr_overpaid',
+      note: msg,
+      txnRef: overRef,
+      attemptUpdates: {
+        status: 'overpaid',
+        amount: receivedAmount,
+        transactionNo: txRef,
+        bankCode: cfg.bankId
+      }
+    });
+
+    return {
+      handled: false,
+      reason: 'overpaid',
+      order: dbStore.getOrderById(order.id) || order,
+      receivedAmount,
+      requiredAmount,
+      diffAmount: overAmount,
+      message: msg
+    };
+  }
+
+  const finalTxRef = txRef || `QR${Date.now().toString().slice(-8)}`;
   const confirmRes = dbStore.confirmOrderPaymentAtomic(order.id, {
+    txnRef: finalTxRef,
+    clearReview: true,
     paymentUpdates: {
       paymentMethod: 'bank_transfer',
       paymentSubMethod: 'vietqr',
       paymentGateway: gatewaySource,
       paymentBankCode: cfg.bankId,
-      paymentTransactionNo: txRef || `QR${Date.now().toString().slice(-8)}`,
+      paymentTransactionNo: finalTxRef,
       paidAt: new Date().toISOString()
     }
   });

@@ -3,6 +3,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const ChatSetting = require('../models/ChatSetting');
 const ChatLog = require('../models/ChatLog');
+const paymentService = require('./paymentService');
 const storePolicy = require('../utils/storePolicy');
 const { isServerless } = require('../utils/runtimeEnv');
 
@@ -32,7 +33,7 @@ const DEFAULT_CONFIG = {
     `${storePolicy.SHIPPING_ETA_SUMMARY}.`,
     `Chính sách đổi trả miễn phí tận nơi trong ${storePolicy.RETURN_WINDOW_DAYS} ngày nếu sản phẩm còn nguyên tem, hộp và chưa qua sử dụng.`,
     `Bảo hành chính hãng ${storePolicy.DEFAULT_WARRANTY_MONTHS} tháng 1 đổi 1 đối với lỗi sản xuất (hoặc theo thời hạn bảo hành ghi riêng trong thông số từng sản phẩm) và hỗ trợ làm mới tại showroom.`,
-    `Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (Techcombank Napas 247) và cổng thanh toán VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).`,
+    `Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (${paymentService.getVietQRConfig().bankName} Napas 247) và cổng thanh toán VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).`,
     `Hệ thống 4 showroom ATELIER tại TP.HCM (128 Nguyễn Trãi Q.1; Vạn Hạnh Mall Q.10) & Hà Nội (45 Tràng Tiền; Vincom Bà Triệu) — mở cửa 08:30 đến 22:30 hằng ngày.`,
     `CSKH: Hotline ${storePolicy.SUPPORT_HOTLINE} (${storePolicy.SUPPORT_HOTLINE_HOURS}), Email ${storePolicy.SUPPORT_EMAIL}, hoặc nhắn trực tiếp tại khung "Chat với Shop".`,
     'Khách đặt hàng không đăng nhập có thể tự tra cứu trạng thái bằng Mã đơn + SĐT tại trang Tra Cứu Đơn.'
@@ -51,6 +52,7 @@ const DEFAULT_CONFIG = {
 function normalizeLegacyStoreKnowledge(rawText = '') {
   let text = String(rawText || '');
   let changed = false;
+  const currentVietqrBank = paymentService.getVietQRConfig().bankName;
 
   const replacements = [
     [
@@ -67,7 +69,7 @@ function normalizeLegacyStoreKnowledge(rawText = '') {
     ],
     [
       'Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR 24/7 và cổng thanh toán VNPAY.',
-      'Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (Techcombank Napas 247) và cổng thanh toán VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).'
+      `Hỗ trợ thanh toán COD khi nhận hàng, chuyển khoản VietQR (${currentVietqrBank} Napas 247) và cổng thanh toán VNPAY / Thẻ ATM nội địa (tối thiểu 5.000đ, giữ đơn online 15 phút).`
     ],
     [
       'Khách đặt hàng không đăng nhập có thể tự tra cứu trạng thái bằng Mã đơn + SĐT tại trang /track-order.',
@@ -80,6 +82,11 @@ function normalizeLegacyStoreKnowledge(rawText = '') {
       text = text.replace(legacyLine, nextLine);
       changed = true;
     }
+  }
+
+  if (currentVietqrBank !== 'Techcombank' && text.includes('chuyển khoản VietQR (Techcombank Napas 247)')) {
+    text = text.replace('chuyển khoản VietQR (Techcombank Napas 247)', `chuyển khoản VietQR (${currentVietqrBank} Napas 247)`);
+    changed = true;
   }
 
   return { text, changed };

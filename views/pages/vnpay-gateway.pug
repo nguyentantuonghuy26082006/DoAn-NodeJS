@@ -135,7 +135,7 @@ block content
               i(data-lucide="lock", style="width: 17px; height: 17px;")
               span#atmPayBtnText Kiểm Tra Thẻ &amp; Gửi Mã OTP Qua Email
 
-        //- CHANNEL 2: REAL NAPAS 247 TECHCOMBANK VIETQR (NO SELF-CONFIRM CHEAT BUTTON)
+        //- CHANNEL 2: REAL NAPAS 247 VIETQR (NO SELF-CONFIRM CHEAT BUTTON)
         #panelVnpayQr(style="display: none;")
           style.
             @keyframes gatewayPulseDot {
@@ -146,10 +146,10 @@ block content
 
           .vietqr-split-grid
             .vietqr-frame-box(style="padding: 16px 14px 12px;")
-              .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;") TECHCOMBANK
+              .vietqr-frame-header(style="font-size: 0.85rem; margin-bottom: 10px;")= (vietqr.bankName || 'VIETQR').toUpperCase()
               img#gatewayQrImage(
                 src=vietqr.qrImageUrl,
-                alt=`Mã VietQR Techcombank đơn ${order.orderCode}`,
+                alt=`Mã VietQR ${vietqr.bankName} đơn ${order.orderCode}`,
                 style="width: 100%; max-width: 205px; margin: 0 auto; border-radius: 8px;",
                 onerror="this.style.display='none'; document.getElementById('gatewayQrFallback').style.display='block';"
               )

@@ -49,7 +49,7 @@ block content
     function getPaymentMethodLabel(pm) {
       switch(pm) {
         case 'cod': return 'Thanh toán khi nhận hàng (COD)';
-        case 'bank_transfer': return 'Chuyển khoản VietQR (Techcombank)';
+        case 'bank_transfer': return 'Chuyển khoản VietQR (' + (vietqrBankName || 'Napas 247') + ')';
         case 'vnpay': return 'Cổng VNPAY / Thẻ ATM nội địa';
         case 'momo': return 'Ví điện tử MoMo';
         default: return 'Tiền mặt (COD)';
@@ -263,6 +263,7 @@ block content
     window.__TRACKED_ORDER__ = !{JSON.stringify(initialOrder || null).replace(/</g, '\\u003c')};
     window.__TRACKED_PHONE__ = !{JSON.stringify(verifiedGuestPhone || '').replace(/</g, '\\u003c')};
     window.__TRACKED_RETURN_REQUESTS__ = !{JSON.stringify(initialReturnRequests || []).replace(/</g, '\\u003c')};
+    const VIETQR_BANK_NAME = !{JSON.stringify(vietqrBankName || 'Napas 247').replace(/</g, '\\u003c')};
 
     function escapeHtml(val) {
       return String(val || '')
@@ -295,7 +296,7 @@ block content
     function getPaymentText(pm) {
       switch(pm) {
         case 'cod': return 'Thanh toán khi nhận hàng (COD)';
-        case 'bank_transfer': return 'Chuyển khoản VietQR (Techcombank)';
+        case 'bank_transfer': return `Chuyển khoản VietQR (${VIETQR_BANK_NAME})`;
         case 'vnpay': return 'Cổng VNPAY / Thẻ ATM nội địa';
         case 'momo': return 'Ví điện tử MoMo';
         default: return 'Thanh toán tiền mặt (COD)';

@@ -97,6 +97,7 @@
       check.setAttribute('aria-hidden', 'true');
       item.append(dot, label, check);
       item.addEventListener('click', () => {
+        if (option.disabled) return;
         closeMenu(true);
         if (select.disabled || select.value === option.value) return;
         select.value = option.value;
@@ -114,7 +115,19 @@
       trigger.disabled = select.disabled;
       trigger.setAttribute('aria-label', `${select.getAttribute('aria-label') || 'Trạng thái đơn hàng'}: ${label}`);
       trigger.setAttribute('aria-busy', String(select.disabled));
-      options.forEach(item => item.setAttribute('aria-selected', String(item.dataset.status === select.value)));
+      options.forEach((item, idx) => {
+        const opt = select.options[idx];
+        const isDisabled = Boolean(opt && opt.disabled);
+        item.setAttribute('aria-selected', String(item.dataset.status === select.value));
+        item.classList.toggle('is-disabled', isDisabled);
+        if (isDisabled) {
+          item.setAttribute('aria-disabled', 'true');
+          item.title = 'Chỉ được chuyển theo đúng trình tự trạng thái';
+        } else {
+          item.removeAttribute('aria-disabled');
+          item.removeAttribute('title');
+        }
+      });
     }
 
     function openMenu(focus = true) {
@@ -125,7 +138,12 @@
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       positionMenu();
-      if (focus) (options.find(item => item.dataset.status === select.value) || options[0]).focus({ preventScroll: true });
+      if (focus) {
+        const firstFocus = options.find(item => !item.classList.contains('is-disabled') && item.dataset.status === select.value)
+          || options.find(item => !item.classList.contains('is-disabled'))
+          || options[0];
+        firstFocus?.focus({ preventScroll: true });
+      }
     }
 
     trigger.addEventListener('click', () => {
@@ -136,27 +154,31 @@
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault();
         openMenu();
-        if (event.key === 'Home') options[0].focus({ preventScroll: true });
-        if (event.key === 'End') options.at(-1).focus({ preventScroll: true });
+        const enabledOptions = options.filter(item => !item.classList.contains('is-disabled'));
+        if (!enabledOptions.length) return;
+        if (event.key === 'Home') enabledOptions[0].focus({ preventScroll: true });
+        if (event.key === 'End') enabledOptions.at(-1).focus({ preventScroll: true });
       }
     });
     menu.addEventListener('keydown', event => {
-      const index = options.indexOf(document.activeElement);
+      const enabledOptions = options.filter(item => !item.classList.contains('is-disabled'));
+      if (!enabledOptions.length) return;
+      const index = enabledOptions.indexOf(document.activeElement);
       let next = index;
-      if (event.key === 'ArrowDown') next = (index + 1) % options.length;
-      else if (event.key === 'ArrowUp') next = (index - 1 + options.length) % options.length;
+      if (event.key === 'ArrowDown') next = (index + 1) % enabledOptions.length;
+      else if (event.key === 'ArrowUp') next = (index - 1 + enabledOptions.length) % enabledOptions.length;
       else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = options.length - 1;
+      else if (event.key === 'End') next = enabledOptions.length - 1;
       else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        options[index]?.click();
+        if (index >= 0) enabledOptions[index]?.click();
         return;
       } else if (event.key === 'Tab') {
         closeMenu(true);
         return;
       } else return;
       event.preventDefault();
-      options[next].focus({ preventScroll: true });
+      enabledOptions[next].focus({ preventScroll: true });
     });
     select.after(trigger);
     document.body.append(menu);
@@ -164,9 +186,9 @@
     select.hidden = true;
     select.addEventListener('change', sync);
     const observer = new MutationObserver(sync);
-    observer.observe(select, { attributes: true, attributeFilter: ['data-status', 'disabled'] });
+    observer.observe(select, { attributes: true, attributeFilter: ['data-status', 'disabled'], subtree: true });
     if (select.id) {
-      enhancedMap.set(select.id, { select, trigger, menu, observer });
+      enhancedMap.set(select.id, { select, trigger, menu, observer, sync });
     }
     sync();
   }
@@ -190,6 +212,14 @@
   window.visualViewport?.addEventListener('scroll', positionMenu);
   window.enhanceOrderStatusSelect = enhance;
   window.destroyOrderStatusSelect = destroy;
+  window.syncOrderStatusSelect = (selectOrId) => {
+    const selectId = typeof selectOrId === 'string'
+      ? selectOrId
+      : (selectOrId && selectOrId.id ? selectOrId.id : '');
+    if (!selectId) return;
+    const entry = enhancedMap.get(selectId);
+    if (entry && typeof entry.sync === 'function') entry.sync();
+  };
   const init = () => document.querySelectorAll('.orders-clean-table .status-select-pill').forEach(enhance);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

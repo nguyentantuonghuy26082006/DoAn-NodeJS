@@ -3,7 +3,7 @@ extends ../../layouts/main
 block content
   .admin-layout
     //- Page-scoped status controls
-    link(rel="stylesheet", href="/css/admin-order-status.css?v=6")
+    link(rel="stylesheet", href="/css/admin-order-status.css?v=7")
 
     //- Admin Sidebar
     include ../../partials/admin-sidebar
@@ -222,6 +222,7 @@ block content
                 th(style="padding: 12px 18px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.5px; text-align: right;") Thao Tác
             tbody
               //- 1. ACTIVE ORDERS (Non-deleted)
+              - const ssrStatusTransitions = (typeof orderTransitions !== 'undefined' && orderTransitions) ? orderTransitions : { awaiting_payment: ['cancelled'], reconciling: ['cancelled'], pending: ['confirmed', 'cancelled'], confirmed: ['shipping', 'cancelled'], shipping: ['completed', 'cancelled'], completed: [], cancelled: [], expired: [] }
               if allOrders.length
                 each ord in allOrders
                   - const firstItem = (ord.items && ord.items[0]) || {}
@@ -350,6 +351,7 @@ block content
                           i(data-lucide="shield-alert", style="width: 12px; height: 12px;")
                           | Chờ đối soát
                       else
+                        - const allowedRowNext = Array.isArray(wf.allowedNextStatuses) ? wf.allowedNextStatuses : (ssrStatusTransitions[effStatus] || [])
                         select.status-select-pill(
                           id=`select-status-${ord.id}`,
                           data-status=ord.orderStatus,
@@ -357,11 +359,11 @@ block content
                           title="Đổi trạng thái đơn hàng",
                           aria-label=`Trạng thái đơn ${ord.orderCode}`
                         )
-                          option(value="pending", selected=(ord.orderStatus === 'pending')) Chờ duyệt
-                          option(value="confirmed", selected=(ord.orderStatus === 'confirmed')) Đã xác nhận
-                          option(value="shipping", selected=(ord.orderStatus === 'shipping')) Đang giao
-                          option(value="completed", selected=(ord.orderStatus === 'completed')) Hoàn thành
-                          option(value="cancelled", selected=(ord.orderStatus === 'cancelled')) Đã hủy
+                          option(value="pending", selected=(ord.orderStatus === 'pending'), disabled=(ord.orderStatus !== 'pending' && !allowedRowNext.includes('pending'))) Chờ duyệt
+                          option(value="confirmed", selected=(ord.orderStatus === 'confirmed'), disabled=(ord.orderStatus !== 'confirmed' && !allowedRowNext.includes('confirmed'))) Đã xác nhận
+                          option(value="shipping", selected=(ord.orderStatus === 'shipping'), disabled=(ord.orderStatus !== 'shipping' && !allowedRowNext.includes('shipping'))) Đang giao
+                          option(value="completed", selected=(ord.orderStatus === 'completed'), disabled=(ord.orderStatus !== 'completed' && !allowedRowNext.includes('completed'))) Hoàn thành
+                          option(value="cancelled", selected=(ord.orderStatus === 'cancelled'), disabled=(ord.orderStatus !== 'cancelled' && !allowedRowNext.includes('cancelled'))) Đã hủy
 
                     // Col 6: Clean Multi-Action Buttons (View, Print, MoveToTrash)
                     td(style="padding: 12px 14px; text-align: right; white-space: nowrap;")
@@ -529,8 +531,9 @@ block content
           #bulkStatusActionBtns(style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap;")
             button.btn.btn-sm(
               type="button",
+              data-bulk-status="completed",
               onclick="bulkSetStatus('completed')",
-              title="Đổi tất cả đơn đã chọn thành Hoàn thành",
+              title="Đổi tất cả đơn Đang giao đã chọn thành Hoàn thành",
               style="background: #10B981; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
             )
               i(data-lucide="check-check", style="width: 13px; height: 13px;")
@@ -538,8 +541,9 @@ block content
 
             button.btn.btn-sm(
               type="button",
+              data-bulk-status="shipping",
               onclick="bulkSetStatus('shipping')",
-              title="Đổi tất cả đơn đã chọn thành Đang giao",
+              title="Đổi tất cả đơn Đã xác nhận đã chọn thành Đang giao",
               style="background: #3B82F6; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
             )
               i(data-lucide="truck", style="width: 13px; height: 13px;")
@@ -547,8 +551,9 @@ block content
 
             button.btn.btn-sm(
               type="button",
+              data-bulk-status="confirmed",
               onclick="bulkSetStatus('confirmed')",
-              title="Duyệt tất cả đơn đã chọn",
+              title="Duyệt tất cả đơn Chờ duyệt đã chọn",
               style="background: #F59E0B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
             )
               i(data-lucide="check", style="width: 13px; height: 13px;")
@@ -556,8 +561,9 @@ block content
 
             button.btn.btn-sm(
               type="button",
+              data-bulk-status="cancelled",
               onclick="bulkSetStatus('cancelled')",
-              title="Hủy tất cả đơn đã chọn",
+              title="Hủy tất cả đơn đủ điều kiện đã chọn",
               style="background: #64748B; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
             )
               i(data-lucide="x-circle", style="width: 13px; height: 13px;")
@@ -821,6 +827,18 @@ block content
 
   script.
     // Client-side cache of active & trash orders
+    const ORDER_STATUS_TRANSITIONS = !{JSON.stringify(orderTransitions || { awaiting_payment: ['cancelled'], reconciling: ['cancelled'], pending: ['confirmed', 'cancelled'], confirmed: ['shipping', 'cancelled'], shipping: ['completed', 'cancelled'], completed: [], cancelled: [], expired: [] })};
+    const VIETQR_BANK_NAME = !{JSON.stringify(vietqrBankName || 'Napas 247').replace(/</g, '\\u003c')};
+    const ORDER_STATUS_LABELS_JS = {
+      awaiting_payment: 'Chờ thanh toán',
+      reconciling: 'Chờ đối soát',
+      pending: 'Chờ duyệt',
+      confirmed: 'Đã xác nhận',
+      shipping: 'Đang giao',
+      completed: 'Hoàn thành',
+      cancelled: 'Đã hủy',
+      expired: 'Hết hạn thanh toán'
+    };
     const initialOrders = !{JSON.stringify(allOrders)};
     const initialTrashOrders = !{JSON.stringify(allTrashOrders)};
     let currentStatusFilter = !{JSON.stringify(initialStatusFilter)};
@@ -997,7 +1015,7 @@ block content
 
       const paymentMap = {
         'cod': 'Tiền mặt khi nhận hàng (COD)',
-        'bank_transfer': 'Chuyển khoản VietQR (Techcombank)',
+        'bank_transfer': `Chuyển khoản VietQR (${VIETQR_BANK_NAME})`,
         'vnpay': 'Cổng VNPAY / Thẻ ATM nội địa',
         'momo': 'Ví điện tử MoMo'
       };
@@ -1285,6 +1303,23 @@ block content
       return ['completed', 'cancelled', 'expired'].includes(status);
     }
 
+    function getAllowedNextStatusesJS(effStatus) {
+      return Array.isArray(ORDER_STATUS_TRANSITIONS[effStatus]) ? ORDER_STATUS_TRANSITIONS[effStatus] : [];
+    }
+
+    function isTransitionAllowedJS(fromStatus, toStatus) {
+      return getAllowedNextStatusesJS(fromStatus).includes(toStatus);
+    }
+
+    function syncStatusSelectOptions(selectEl, currentStatus) {
+      if (!selectEl) return;
+      const allowed = getAllowedNextStatusesJS(currentStatus);
+      Array.from(selectEl.options || []).forEach(opt => {
+        opt.disabled = opt.value !== currentStatus && !allowed.includes(opt.value);
+      });
+      if (window.syncOrderStatusSelect) window.syncOrderStatusSelect(selectEl);
+    }
+
     function renderLockedStatusBadgeHtml(orderId, effStatus) {
       if (effStatus === 'completed') {
         return `
@@ -1429,7 +1464,10 @@ block content
             </select>
           `;
           const newSel = document.getElementById(`select-status-${id}`);
-          if (newSel && window.enhanceOrderStatusSelect) window.enhanceOrderStatusSelect(newSel);
+          if (newSel) {
+            syncStatusSelectOptions(newSel, eff);
+            if (window.enhanceOrderStatusSelect) window.enhanceOrderStatusSelect(newSel);
+          }
         }
       }
 
@@ -1874,7 +1912,7 @@ block content
 
       const methodLabels = {
         cod: 'Tiền mặt khi nhận (COD)',
-        bank_transfer: 'Chuyển khoản VietQR (Techcombank)',
+        bank_transfer: `Chuyển khoản VietQR (${VIETQR_BANK_NAME})`,
         vnpay: 'Cổng VNPAY / Thẻ ATM nội địa',
         momo: 'Ví MoMo'
       };
@@ -1886,7 +1924,8 @@ block content
         vnpay_querydr: 'VNPAY QueryDR (Đối soát tự động)',
         vnpay_sandbox_return: 'VNPAY Sandbox (Test nội địa)',
         vnpay_sandbox: 'VNPAY Sandbox (Chế độ Test)',
-        vietqr_tcb: 'VietQR Techcombank',
+        vietqr_tcb: 'Chuyển khoản VietQR',
+        vietqr: 'Chuyển khoản VietQR',
         admin_verified: 'Admin đối soát thủ công'
       };
 
@@ -2114,6 +2153,7 @@ block content
           statusSelect.disabled = false;
           statusSelect.style.cursor = 'pointer';
           statusSelect.style.opacity = '1';
+          syncStatusSelectOptions(statusSelect, effModalStatus);
         }
       }
 
@@ -2205,16 +2245,29 @@ block content
       if (isLockedOrderStatus(prevStatus)) {
         showToast('Đơn hàng đã hoàn thành hoặc đã hủy, không thể thay đổi trạng thái nữa!', 'error');
         selectEl.value = prevStatus;
+        syncStatusSelectOptions(selectEl, prevStatus);
         return;
       }
       const newStatus = selectEl.value;
       if (newStatus === prevStatus) return;
+      if (!isTransitionAllowedJS(prevStatus, newStatus)) {
+        const allowed = getAllowedNextStatusesJS(prevStatus);
+        const hint = allowed.length
+          ? ` Chỉ cho phép chuyển sang: ${allowed.map(s => ORDER_STATUS_LABELS_JS[s] || s).join(', ')}.`
+          : '';
+        showToast(`Không thể chuyển đơn ${orderCode} từ "${ORDER_STATUS_LABELS_JS[prevStatus] || prevStatus}" sang "${ORDER_STATUS_LABELS_JS[newStatus] || newStatus}".${hint}`, 'error');
+        selectEl.value = prevStatus;
+        syncStatusSelectOptions(selectEl, prevStatus);
+        return;
+      }
       if (newStatus === 'completed' && !confirm(`Xác nhận đơn hàng ${orderCode} đã Hoàn thành? Sau khi hoàn thành, trạng thái đơn hàng sẽ được khóa và không thể chỉnh sửa lại.`)) {
         selectEl.value = prevStatus;
+        syncStatusSelectOptions(selectEl, prevStatus);
         return;
       }
       if (newStatus === 'cancelled' && !confirm(`Xác nhận hủy đơn hàng ${orderCode}? Khi hủy, tồn kho sản phẩm sẽ được tự động hoàn trả và đơn hàng sẽ bị khóa tiến trình.`)) {
         selectEl.value = prevStatus;
+        syncStatusSelectOptions(selectEl, prevStatus);
         return;
       }
       await updateStatus(orderId, newStatus);
@@ -2301,13 +2354,17 @@ block content
             </select>
           `;
           const newSel = document.getElementById(`select-status-${orderId}`);
-          if (newSel && window.enhanceOrderStatusSelect) window.enhanceOrderStatusSelect(newSel);
+          if (newSel) {
+            syncStatusSelectOptions(newSel, eff);
+            if (window.enhanceOrderStatusSelect) window.enhanceOrderStatusSelect(newSel);
+          }
         } else {
           const select = document.getElementById(`select-status-${orderId}`);
           if (select && select.tagName === 'SELECT') {
             select.value = updated.orderStatus;
             select.dataset.status = updated.orderStatus;
             select.setAttribute('data-status', updated.orderStatus);
+            syncStatusSelectOptions(select, eff);
           }
         }
       }
@@ -2427,15 +2484,35 @@ block content
         bulkCount.textContent = checkedBoxes.length;
         if (bulkStatusBtns) {
           let editableCount = 0;
+          const targetEligibleCounts = { confirmed: 0, shipping: 0, completed: 0, cancelled: 0 };
           checkedBoxes.forEach(cb => {
             const row = cb.closest('tr');
             if (!row || row.getAttribute('data-is-deleted') === 'true') return;
             const eff = row.getAttribute('data-effective-status') || row.getAttribute('data-status') || '';
             if (eff && eff !== 'trash' && !isLockedOrderStatus(eff)) {
               editableCount++;
+              Object.keys(targetEligibleCounts).forEach(target => {
+                if (isTransitionAllowedJS(eff, target)) {
+                  targetEligibleCounts[target]++;
+                }
+              });
             }
           });
           bulkStatusBtns.style.display = editableCount > 0 ? 'inline-flex' : 'none';
+          const bulkRequiredFromLabels = {
+            confirmed: 'Chờ duyệt',
+            shipping: 'Đã xác nhận',
+            completed: 'Đang giao',
+            cancelled: 'chưa hoàn thành / chưa hủy'
+          };
+          bulkStatusBtns.querySelectorAll('[data-bulk-status]').forEach(btn => {
+            const target = btn.getAttribute('data-bulk-status');
+            const elig = targetEligibleCounts[target] || 0;
+            btn.style.opacity = elig > 0 ? '1' : '0.45';
+            btn.title = elig > 0
+              ? `Áp dụng cho ${elig}/${checkedBoxes.length} đơn đủ điều kiện sang "${ORDER_STATUS_LABELS_JS[target] || target}"`
+              : `Không có đơn nào ở trạng thái "${bulkRequiredFromLabels[target] || ''}" trong danh sách đã chọn`;
+          });
         }
         bulkBar.style.display = 'flex';
         if (window.lucide) lucide.createIcons();
@@ -2459,22 +2536,40 @@ block content
       const checkedBoxes = Array.from(document.querySelectorAll('.order-checkbox:checked'));
       if (!checkedBoxes.length) return;
 
+      const statusNames = { pending: 'Chờ duyệt', confirmed: 'Đã xác nhận', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
+      const requiredFromHints = {
+        confirmed: 'Chờ duyệt',
+        shipping: 'Đã xác nhận',
+        completed: 'Đang giao',
+        cancelled: 'Chờ thanh toán / Chờ đối soát / Chờ duyệt / Đã xác nhận / Đang giao'
+      };
       const updatableBoxes = [];
       let lockedCount = 0;
+      let wrongStepCount = 0;
       checkedBoxes.forEach(cb => {
         const row = cb.closest('tr');
         const eff = row?.getAttribute('data-effective-status') || row?.getAttribute('data-status') || '';
-        if (isLockedOrderStatus(eff)) lockedCount++;
-        else updatableBoxes.push(cb);
+        if (isLockedOrderStatus(eff)) {
+          lockedCount++;
+        } else if (!isTransitionAllowedJS(eff, status)) {
+          wrongStepCount++;
+        } else {
+          updatableBoxes.push(cb);
+        }
       });
 
       if (updatableBoxes.length === 0) {
-        showToast('Các đơn hàng đã chọn đều đã Hoàn thành / Đã hủy / Hết hạn (đã khóa), không thể thay đổi trạng thái!', 'warning');
+        const msg = wrongStepCount > 0
+          ? `Chỉ những đơn đang ở trạng thái "${requiredFromHints[status] || ''}" mới có thể chuyển sang "${statusNames[status] || status}" (không được nhảy cóc hoặc đi lùi bước)!`
+          : 'Các đơn hàng đã chọn đều đã Hoàn thành / Đã hủy / Hết hạn (đã khóa), không thể thay đổi trạng thái!';
+        showToast(msg, 'warning');
         return;
       }
 
-      const statusNames = { pending: 'Chờ duyệt', confirmed: 'Đã xác nhận', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
-      const skipNote = lockedCount ? `\n(Tự động bỏ qua ${lockedCount} đơn đã Hoàn thành / Đã hủy / Hết hạn vì đã khóa trạng thái)` : '';
+      const skippedTotal = lockedCount + wrongStepCount;
+      const skipNote = skippedTotal
+        ? `\n(Tự động bỏ qua ${skippedTotal} đơn đã khóa hoặc không đúng bước chuyển trước đó)`
+        : '';
       const lockWarn = (status === 'completed' || status === 'cancelled')
         ? '\nLưu ý: Sau khi cập nhật sang trạng thái này, các đơn sẽ được khóa và không thể chỉnh sửa lại.'
         : '';
@@ -2483,17 +2578,28 @@ block content
       bulkUpdateInProgress = true;
       document.querySelectorAll('#bulkActionBar button').forEach(button => button.disabled = true);
       try {
-        const results = await Promise.all(updatableBoxes.map(cb => updateStatus(cb.value, status, true)));
-        const succeeded = results.filter(Boolean).length;
-        updatableBoxes.forEach((cb, index) => { if (results[index]) cb.checked = false; });
-        const failed = results.length - succeeded;
-        const skippedMsg = lockedCount ? ` Bỏ qua ${lockedCount} đơn đã khóa.` : '';
-        showToast(
-          failed
-            ? `Đã cập nhật ${succeeded} đơn; ${failed} đơn chưa lưu được và vẫn được chọn để thử lại.${skippedMsg}`
-            : `Đã cập nhật thành công ${succeeded} đơn hàng!${skippedMsg}`,
-          failed ? 'error' : 'success'
-        );
+        const ids = updatableBoxes.map(cb => cb.value);
+        const res = await fetch('/api/orders/bulk-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids, status })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Không thể cập nhật trạng thái hàng loạt');
+        }
+        const updatedList = Array.isArray(data.data) ? data.data : [];
+        const updatedIdSet = new Set(updatedList.map(o => String(o.id)));
+        updatedList.forEach(ord => applySavedOrder(ord.id, ord.orderStatus || status, ord));
+        updatableBoxes.forEach(cb => {
+          if (updatedIdSet.has(String(cb.value))) cb.checked = false;
+        });
+        const serverSkipped = Array.isArray(data.skipped) ? data.skipped.length : 0;
+        const totalSkipped = skippedTotal + serverSkipped;
+        const skippedMsg = totalSkipped ? ` (Bỏ qua ${totalSkipped} đơn sai bước chuyển hoặc đã khóa)` : '';
+        showToast(data.message || `Đã cập nhật thành công ${updatedList.length} đơn hàng!${skippedMsg}`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Có lỗi khi cập nhật hàng loạt', 'error');
       } finally {
         bulkUpdateInProgress = false;
         document.querySelectorAll('#bulkActionBar button').forEach(button => button.disabled = false);
@@ -2507,10 +2613,25 @@ block content
       const prevStatus = deriveEffectiveStatusJS(currentModalOrder);
       if (isLockedOrderStatus(prevStatus)) {
         showToast('Đơn hàng đã hoàn thành hoặc đã hủy, không thể thay đổi trạng thái nữa!', 'error');
-        if (modalSelect) modalSelect.value = prevStatus;
+        if (modalSelect) {
+          modalSelect.value = prevStatus;
+          syncStatusSelectOptions(modalSelect, prevStatus);
+        }
         return;
       }
       if (newStatus === prevStatus) return;
+      if (!isTransitionAllowedJS(prevStatus, newStatus)) {
+        const allowed = getAllowedNextStatusesJS(prevStatus);
+        const hint = allowed.length
+          ? ` Chỉ cho phép chuyển sang: ${allowed.map(s => ORDER_STATUS_LABELS_JS[s] || s).join(', ')}.`
+          : '';
+        showToast(`Không thể chuyển đơn từ "${ORDER_STATUS_LABELS_JS[prevStatus] || prevStatus}" sang "${ORDER_STATUS_LABELS_JS[newStatus] || newStatus}".${hint}`, 'error');
+        if (modalSelect) {
+          modalSelect.value = prevStatus;
+          syncStatusSelectOptions(modalSelect, prevStatus);
+        }
+        return;
+      }
       if (newStatus === 'completed' && !confirm('Xác nhận chuyển đơn hàng này sang "Hoàn thành"? Sau khi hoàn thành, trạng thái đơn hàng sẽ bị khóa và không thể chỉnh sửa lại.')) {
         if (modalSelect) modalSelect.value = prevStatus;
         return;
@@ -2657,10 +2778,13 @@ block content
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.orders-clean-table .status-select-pill').forEach(sel => {
+        syncStatusSelectOptions(sel, sel.getAttribute('data-status') || sel.value);
+      });
       syncFilterToolbarUI(currentStatusFilter);
       recalculateTabCounts();
       filterAdminOrders();
       if (window.lucide) lucide.createIcons();
     });
 
-  script(src="/js/admin-order-status.js?v=2", defer)
+  script(src="/js/admin-order-status.js?v=3", defer)

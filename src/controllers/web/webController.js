@@ -329,7 +329,8 @@ const renderTrackOrder = async (req, res) => {
       initialOrder,
       initialReturnRequests,
       verifyNotice,
-      isAuthenticated: Boolean(req.user)
+      isAuthenticated: Boolean(req.user),
+      vietqrBankName: paymentService.getVietQRConfig().bankName
     });
   } catch (error) {
     console.error('Error rendering track order page:', error);

@@ -106,14 +106,14 @@ block content
                 p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 3px;") Thanh toán tiền mặt trực tiếp cho nhân viên giao hàng khi nhận sản phẩm.
                 #checkout-cod-block-note(style=`display: ${codAllowedInit ? 'none' : 'block'}; margin-top: 6px; font-size: 0.78rem; color: #B91C1C; font-weight: 600;`)= (!codAllowedInit && checkoutPolicy && checkoutPolicy.codBlockReason) ? checkoutPolicy.codBlockReason : ''
 
-            //- 2. VietQR Techcombank (Live Dynamic QR on Checkout)
+            //- 2. Dynamic VietQR (Live Dynamic QR on Checkout)
             .payment-option-card(data-method="bank_transfer", class=(!codAllowedInit ? 'is-active' : ''))
               label.checkbox-label(style="padding: 16px 18px; cursor: pointer; align-items: flex-start; margin: 0;")
                 input#checkout-vietqr-radio(type="radio", name="paymentMethod", value="bank_transfer", checked=(!codAllowedInit), onchange="onPaymentMethodChange()")
                 div(style="flex: 1;")
                   div(style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;")
                     strong Chuyển khoản ngân hàng qua mã VietQR
-                    span(style="font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: #FEE2E2; color: #BE123C;") Techcombank • Napas 247
+                    span(style="font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: #FEE2E2; color: #BE123C;") #{(vietqrConfig && vietqrConfig.bankName) || 'VietQR'} • Napas 247
                   p(style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 3px;") Quét mã VietQR động tự động điền sẵn số tiền &amp; nội dung đơn hàng qua mọi App Ngân hàng.
 
               #vietqr-checkout-panel.payment-subpanel(style="display: none;")
@@ -122,10 +122,10 @@ block content
                     //- QR Image Frame
                     .vietqr-frame-box
                       .vietqr-frame-header
-                        span TECHCOMBANK
+                        span= ((vietqrConfig && vietqrConfig.bankName) || 'VIETQR').toUpperCase()
                       img#checkout-vietqr-img(
                         src="",
-                        alt="Mã VietQR Techcombank",
+                        alt=`Mã VietQR ${(vietqrConfig && vietqrConfig.bankName) || 'Ngân hàng'}`,
                         style="width: 168px; height: 168px; margin: 0 auto; border-radius: 8px;",
                         onerror="this.style.display='none'; document.getElementById('checkout-vietqr-fallback').style.display='block';"
                       )
@@ -142,7 +142,7 @@ block content
                         div
                           div(style="font-size: 0.7rem; color: var(--text-muted);") Ngân hàng thụ hưởng
                           strong(style="color: #0F172A;")= (vietqrConfig && vietqrConfig.bankName) || 'Techcombank'
-                        span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FEF2F2; padding: 2px 8px; border-radius: 4px;") TCB
+                        span(style="font-size: 0.7rem; font-weight: 800; color: #E11D48; background: #FEF2F2; padding: 2px 8px; border-radius: 4px;")= (vietqrConfig && vietqrConfig.bankId) || 'VIETQR'
 
                       .bank-info-row
                         div
@@ -226,7 +226,7 @@ block content
                           )
                             = b.shortName
                       if !enableVnpayQr
-                        div(style="margin-top: 10px; font-size: 0.75rem; color: #64748B;") Cần quét mã QR trên App Ngân hàng? Vui lòng chọn mục #[strong Chuyển khoản VietQR Techcombank] ngay phía trên.
+                        div(style="margin-top: 10px; font-size: 0.75rem; color: #64748B;") Cần quét mã QR trên App Ngân hàng? Vui lòng chọn mục #[strong Chuyển khoản VietQR #{(vietqrConfig && vietqrConfig.bankName) || 'Napas 247'}] ngay phía trên.
 
                     if enableVnpayQr
                       //- Sub-view B: Official VNPAY-QR Information (redirected to VNPAY Gateway)

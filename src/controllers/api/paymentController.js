@@ -215,7 +215,7 @@ const createVnpayPayment = async (req, res) => {
     if (normalizedBank === 'VNPAYQR' && !paymentService.isVnpayQrEnabled(req)) {
       return res.status(400).json({
         success: false,
-        message: 'Kênh VNPAY-QR chưa được kích hoạt trên mã Merchant Sandbox hiện tại. Vui lòng chọn Thẻ ATM nội địa (VNPAY) hoặc Chuyển khoản VietQR Techcombank.'
+        message: `Kênh VNPAY-QR chưa được kích hoạt trên mã Merchant Sandbox hiện tại. Vui lòng chọn Thẻ ATM nội địa (VNPAY) hoặc Chuyển khoản VietQR ${paymentService.getVietQRConfig().bankName}.`
       });
     }
     const subMethod = normalizedBank === 'VNPAYQR' ? 'vnpay_qr' : 'atm_card';
@@ -858,7 +858,7 @@ const switchPaymentMethod = async (req, res) => {
       if (normalizedBank === 'VNPAYQR' && !paymentService.isVnpayQrEnabled(req)) {
         return res.status(400).json({
           success: false,
-          message: 'Kênh VNPAY-QR chưa được kích hoạt trên mã Merchant Sandbox hiện tại. Vui lòng chọn Thẻ ATM nội địa (VNPAY) hoặc Chuyển khoản VietQR Techcombank.'
+          message: `Kênh VNPAY-QR chưa được kích hoạt trên mã Merchant Sandbox hiện tại. Vui lòng chọn Thẻ ATM nội địa (VNPAY) hoặc Chuyển khoản VietQR ${paymentService.getVietQRConfig().bankName}.`
         });
       }
       const subMethod = normalizedBank === 'VNPAYQR' ? 'vnpay_qr' : 'atm_card';
@@ -1096,9 +1096,9 @@ const cancelUnpaidOrder = (req, res) => {
   }
 };
 
-// @desc    SePay / VietQR Automatic Bank Transfer Webhook (Techcombank Real Auto Reconciliation)
+// @desc    SePay / VietQR Automatic Bank Transfer Webhook (VietQR Real Auto Reconciliation)
 // @route   POST /api/payment/vietqr-webhook, POST /api/payment/sepay-webhook
-const vietqrWebhook = (req, res) => {
+const vietqrWebhook = async (req, res) => {
   try {
     const payload = req.body || {};
 
@@ -1111,6 +1111,10 @@ const vietqrWebhook = (req, res) => {
         return res.status(401).json({ success: false, message: 'Chữ ký PayOS không hợp lệ.' });
       }
       const tx = payload.data;
+      const candidateOrderCode = paymentService.extractOrderCodeFromBankText(tx.description || '', tx.orderCode);
+      if (candidateOrderCode) {
+        await dbStore.ensureOrderLoaded({ orderCode: candidateOrderCode });
+      }
       const result = paymentService.reconcileIncomingBankTransfer({
         dbStore,
         transferAmount: tx.amount,
@@ -1136,6 +1140,14 @@ const vietqrWebhook = (req, res) => {
       return res.status(200).json({ success: true, ignored: true, message: 'Bỏ qua giao dịch tiền ra.' });
     }
 
+    const candidateOrderCode = paymentService.extractOrderCodeFromBankText(
+      `${payload.content || ''} ${payload.description || ''}`,
+      payload.code
+    );
+    if (candidateOrderCode) {
+      await dbStore.ensureOrderLoaded({ orderCode: candidateOrderCode });
+    }
+
     const result = paymentService.reconcileIncomingBankTransfer({
       dbStore,
       transferAmount: payload.transferAmount,
@@ -1159,7 +1171,7 @@ const vietqrWebhook = (req, res) => {
 
 // @desc    PayOS Webhook dedicated endpoint
 // @route   POST /api/payment/payos-webhook
-const payosWebhook = (req, res) => {
+const payosWebhook = async (req, res) => {
   try {
     const payload = req.body || {};
     const payosCheck = paymentService.verifyPayosWebhookSignature(payload);
@@ -1170,6 +1182,10 @@ const payosWebhook = (req, res) => {
       return res.status(401).json({ success: false, message: 'Chữ ký PayOS không hợp lệ.' });
     }
     const tx = payload.data || {};
+    const candidateOrderCode = paymentService.extractOrderCodeFromBankText(tx.description || '', tx.orderCode);
+    if (candidateOrderCode) {
+      await dbStore.ensureOrderLoaded({ orderCode: candidateOrderCode });
+    }
     const result = paymentService.reconcileIncomingBankTransfer({
       dbStore,
       transferAmount: tx.amount,
@@ -1185,7 +1201,7 @@ const payosWebhook = (req, res) => {
   }
 };
 
-// @desc    Admin confirms or updates real order payment status (manual Techcombank statement verification)
+// @desc    Admin confirms or updates real order payment status (manual VietQR statement verification)
 // @route   PATCH /api/orders/:id/payment-status
 const adminUpdatePaymentStatus = (req, res) => {
   try {

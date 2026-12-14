@@ -30,11 +30,15 @@ function generateSecureOrderCode(existingOrders = []) {
 
 function extractOrderCodeFromText(text = '', orderCodeHint = '') {
   const combined = `${text || ''} ${orderCodeHint || ''}`.trim();
-  const matchNew = /\bORD[-_\s]?([23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8})\b/i.exec(combined);
+  const matchNew = /(?:^|[^A-Z0-9])ORD[-_\s]?([23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8})(?=$|[^A-Z0-9])/i.exec(combined);
   if (matchNew) {
     return `ORD-${matchNew[1]}`.toUpperCase();
   }
-  const matchLegacy = /\bORD[-_\s]?(\d{5})\b/i.exec(combined);
+  const matchConcatNew = /ATELIER[-_\s]*ORD[-_\s]?([23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8})(?=$|[^A-Z0-9])/i.exec(combined);
+  if (matchConcatNew) {
+    return `ORD-${matchConcatNew[1]}`.toUpperCase();
+  }
+  const matchLegacy = /(?:^|[^A-Z0-9]|ATELIER[-_\s]*)ORD[-_\s]?(\d{5})(?=$|[^0-9])/i.exec(combined);
   if (matchLegacy) {
     return `ORD-${matchLegacy[1]}`.toUpperCase();
   }
