@@ -31,6 +31,10 @@ function getStockAlertStore() {
   return require('./stockAlertStore');
 }
 
+function getNotificationStore() {
+  return require('./notificationStore');
+}
+
 const DATA_FILE = path.join(__dirname, '../data/store.json');
 
 function removeVietnameseTones(str) {
@@ -4371,6 +4375,10 @@ class DBStore {
       });
     }
 
+    try {
+      getNotificationStore().notifyOrderPlaced(newOrder);
+    } catch (e) {}
+
     return newOrder;
   }
 
@@ -4548,6 +4556,10 @@ class DBStore {
       });
     }
 
+    try {
+      getNotificationStore().notifyOrderPaymentConfirmed(order);
+    } catch (e) {}
+
     return { ok: true, order };
   }
 
@@ -4649,6 +4661,15 @@ class DBStore {
           console.error('[MongoDB Atlas Error updateOrderStatus]:', err.message);
         }
       });
+    }
+
+    if (['confirmed', 'shipping', 'completed'].includes(newStatus)) {
+      try {
+        getNotificationStore().notifyOrderStatusChange(order, newStatus, {
+          isStaff: true,
+          reason: actorOpts.reason || ''
+        });
+      } catch (e) {}
     }
 
     return order;
@@ -5089,6 +5110,15 @@ class DBStore {
       cancelReason: order.cancelReason,
       paymentExpiresAt: null
     });
+
+    if (isStaff) {
+      try {
+        getNotificationStore().notifyOrderStatusChange(order, 'cancelled', {
+          isStaff: true,
+          reason: order.cancelReason
+        });
+      } catch (e) {}
+    }
 
     return { success: true, order };
   }

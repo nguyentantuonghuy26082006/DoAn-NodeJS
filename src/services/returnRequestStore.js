@@ -1024,6 +1024,16 @@ class ReturnRequestStore {
       });
     }
 
+    if (savedDoc && ['approved', 'rejected', 'completed'].includes(targetStatus)) {
+      try {
+        const notificationStore = require('./notificationStore');
+        const parentOrder = dbStore.getOrderById(savedDoc.orderCode || savedDoc.orderId);
+        await notificationStore.notifyReturnStatusChange(savedDoc, targetStatus, parentOrder);
+      } catch (notifErr) {
+        console.error('[ReturnRequestStore] Lỗi tạo thông báo đổi trả:', notifErr.message);
+      }
+    }
+
     return savedDoc;
   }
 

@@ -2863,7 +2863,9 @@ block content
         const effDeep = matchedDeepOrder.effectiveStatus || (matchedDeepOrder.workflow && matchedDeepOrder.workflow.effectiveStatus) || matchedDeepOrder.orderStatus;
         const targetSubTab = effDeep === 'completed'
           ? 'completed'
-          : ((effDeep === 'cancelled' || effDeep === 'expired') ? 'closed' : 'active');
+          : (effDeep === 'awaiting_payment'
+            ? 'awaiting_payment'
+            : ((effDeep === 'cancelled' || effDeep === 'expired') ? 'closed' : 'active'));
         const targetSubBtn = document.querySelector(`.profile-ord-tab[data-ord-tab="${targetSubTab}"]`);
         if (targetSubBtn) setProfileOrderTab(targetSubBtn, targetSubTab);
         openProfileOrderDetailModal(orderParam);

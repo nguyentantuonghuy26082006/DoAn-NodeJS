@@ -31,6 +31,7 @@ const inventoryCtrl = require("../../controllers/api/inventoryController");
 const wishlistCtrl = require("../../controllers/api/wishlistController");
 const stockAlertCtrl = require("../../controllers/api/stockAlertController");
 const priceHistoryCtrl = require("../../controllers/api/priceHistoryController");
+const notificationCtrl = require("../../controllers/api/notificationController");
 
 // 1. AUTH ROUTES (8 endpoints)
 router.post("/auth/register", validateRegister, authCtrl.register);
@@ -630,6 +631,13 @@ router.delete("/stock-alerts/:id", optionalAuth, stockAlertCtrl.cancelStockAlert
 // 11g. PRICE CHANGE AUDIT LEDGER ROUTES
 router.get("/price-history/logs", protect, authorize("admin", "products"), priceHistoryCtrl.listPriceHistoryLogs);
 router.get("/price-history/export", protect, authorize("admin", "products"), priceHistoryCtrl.exportPriceHistoryCsv);
+
+// 11h. PER-ACCOUNT NOTIFICATION CENTER ROUTES
+router.get("/notifications", protect, notificationCtrl.getMyNotifications);
+router.get("/notifications/unread-count", protect, notificationCtrl.getUnreadCount);
+router.patch("/notifications/read-all", protect, notificationCtrl.markAllNotificationsRead);
+router.patch("/notifications/:id/read", protect, notificationCtrl.markNotificationRead);
+router.delete("/notifications/:id", protect, notificationCtrl.deleteNotification);
 
 // 12. SYSTEM STATUS & LIVE DATABASE VERIFICATION
 router.get("/system/status", (req, res) => {

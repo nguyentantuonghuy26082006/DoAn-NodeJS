@@ -3,6 +3,7 @@ const paymentService = require('../../services/paymentService');
 const checkoutGuardService = require('../../services/checkoutGuardService');
 const emailService = require('../../services/emailService');
 const storePolicy = require('../../utils/storePolicy');
+const notificationStore = require('../../services/notificationStore');
 
 async function resolveExpiredOrderOnAccess(order, req) {
   if (!order) return { expired: false, reconciling: false, order: null };
@@ -903,14 +904,17 @@ const switchPaymentMethod = async (req, res) => {
           message: codCheck.message
         });
       }
-      dbStore.updateOrderPayment(order.id, {
+      const updatedCodOrder = dbStore.updateOrderPayment(order.id, {
         paymentMethod: 'cod',
         paymentSubMethod: 'cod',
         paymentGateway: 'cod',
         orderStatus: 'pending',
         paymentExpiresAt: null,
         paymentErrorMessage: ''
-      });
+      }) || dbStore.getOrderById(order.id);
+      try {
+        notificationStore.notifyOrderPlaced(updatedCodOrder);
+      } catch (e) {}
       return res.status(200).json({
         success: true,
         redirectUrl: `/order-success?orderCode=${encodeURIComponent(order.orderCode)}`

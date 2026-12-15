@@ -396,6 +396,42 @@ header.site-header#main-header(class=(currentPath === '/' ? 'home-header' : ''))
         i(data-lucide="shopping-bag", style="width: 21px; height: 21px;")
         span.badge-count.accent.cart-count-badge(style="display: none;") 0
 
+      // Per-Account Notification Center (Bell & Dropdown)
+      if currentUser
+        - const _notifInitCount = Math.max(0, Number(initialUnreadNotifCount) || 0)
+        .notif-menu-wrapper#headerNotifWrapper
+          button.action-btn.notif-bell-btn#headerNotifBtn(
+            type="button",
+            title="Thông báo của bạn",
+            aria-label="Trung tâm thông báo",
+            aria-haspopup="true",
+            aria-expanded="false"
+          )
+            svg(viewBox="0 0 24 24", width="20", height="20", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
+              path(d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9")
+              path(d="M10.3 21a1.94 1.94 0 0 0 3.4 0")
+            span.badge-count.notif-count-badge#headerNotifBadge(style=(_notifInitCount > 0 ? "" : "display: none;"))= _notifInitCount > 99 ? '99+' : _notifInitCount
+
+          .notif-dropdown#headerNotifDropdown(role="region", aria-label="Danh sách thông báo", hidden)
+            .notif-dropdown-header
+              .notif-dropdown-title-row
+                strong Thông báo
+                span.notif-unread-pill#notifDropdownUnreadPill(style=(_notifInitCount > 0 ? "" : "display: none;"))= `${_notifInitCount} mới`
+              button.notif-mark-all-btn#notifMarkAllBtn(type="button") Đọc tất cả
+
+            .notif-filter-tabs(role="tablist", aria-label="Lọc thông báo")
+              button.notif-filter-btn.is-active(type="button", data-notif-filter="all") Tất cả
+              button.notif-filter-btn(type="button", data-notif-filter="unread") Chưa đọc
+              button.notif-filter-btn(type="button", data-notif-filter="order") Đơn hàng
+              button.notif-filter-btn(type="button", data-notif-filter="stock") Có hàng lại
+
+            .notif-dropdown-body#headerNotifList
+              .notif-loading Đang tải thông báo...
+
+            .notif-dropdown-footer
+              a(href="/profile") Đơn hàng của tôi
+              a(href="/profile?tab=stock-alerts") Báo có hàng
+
       // User Menu (Customer or Admin)
       if currentUser
         .user-menu-wrapper

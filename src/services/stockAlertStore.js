@@ -901,6 +901,24 @@ class StockAlertStore {
           }
         }
 
+        // Emit per-account in-app bell notification right when restock alert triggers
+        try {
+          const notificationStore = require('./notificationStore');
+          await notificationStore.notifyStockRestocked({
+            alert,
+            product,
+            meta,
+            afterStock,
+            deepLinkUrl: buildProductDeepLink(product.slug || alert.productSlug || pid, {
+              skuMode: alert.skuMode,
+              colorName: meta.colorName || alert.colorName,
+              sizeName: meta.sizeName || alert.sizeName
+            })
+          });
+        } catch (notifErr) {
+          console.error('[StockAlertStore] Lỗi tạo thông báo chuông có hàng lại:', notifErr.message);
+        }
+
         let mailRes = { sent: false, error: 'Lỗi không xác định khi gửi email.' };
         try {
           mailRes = await emailService.sendBackInStockEmail({

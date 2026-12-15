@@ -14,6 +14,7 @@ const { isServerless } = require('./utils/runtimeEnv');
 const connectDB = require('./config/db');
 const dbStore = require('./services/dbStore');
 const stockAlertStore = require('./services/stockAlertStore');
+const notificationStore = require('./services/notificationStore');
 const apiRoutes = require('./routes/api');
 const webRoutes = require('./routes/web');
 const swaggerUi = require('swagger-ui-express');
@@ -55,29 +56,31 @@ app.use(async (req, res, next) => {
     }
   } catch (e) {}
 
-  if (isServerless) {
-    if (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/admin')) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    }
-    const origEnd = res.end.bind(res);
-    let endScheduled = false;
-    res.end = function (...args) {
-      if (endScheduled) return res;
-      endScheduled = true;
-      if (!dbStore.hasPendingWrites() && !stockAlertStore.hasPendingDispatches()) {
-        return origEnd(...args);
-      }
-      Promise.allSettled([
-        dbStore.flushPendingMongoWrites(8000),
-        stockAlertStore.flushPendingNotifications(8000)
-      ])
-        .catch(err => console.error('[Serverless Flush Error]:', err?.message || err))
-        .finally(() => {
-          origEnd(...args);
-        });
-      return res;
-    };
+  if (isServerless && (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/admin'))) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   }
+  const origEnd = res.end.bind(res);
+  let endScheduled = false;
+  res.end = function (...args) {
+    if (endScheduled) return res;
+    endScheduled = true;
+    const needDbFlush = isServerless && dbStore.hasPendingWrites();
+    const needStockFlush = isServerless && stockAlertStore.hasPendingDispatches();
+    const needNotifFlush = notificationStore.hasPendingWrites();
+    if (!needDbFlush && !needStockFlush && !needNotifFlush) {
+      return origEnd(...args);
+    }
+    const tasks = [];
+    if (needDbFlush) tasks.push(dbStore.flushPendingMongoWrites(8000));
+    if (needStockFlush) tasks.push(stockAlertStore.flushPendingNotifications(8000));
+    if (needNotifFlush) tasks.push(notificationStore.flushPendingWrites(5000));
+    Promise.allSettled(tasks)
+      .catch(err => console.error('[Flush Error]:', err?.message || err))
+      .finally(() => {
+        origEnd(...args);
+      });
+    return res;
+  };
   next();
 });
 

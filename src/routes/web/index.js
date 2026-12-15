@@ -8,6 +8,7 @@ const adminCtrl = require('../../controllers/web/adminController');
 const dbStore = require('../../services/dbStore');
 const chatConfigStore = require('../../services/chatConfigStore');
 const wishlistStore = require('../../services/wishlistStore');
+const notificationStore = require('../../services/notificationStore');
 
 // Apply optionalAuth to public SSR pages so logged-in state is reflected in header
 router.use(optionalAuth);
@@ -31,10 +32,12 @@ router.use(async (req, res, next) => {
     res.locals.membershipTier = getMembershipTier(req.user, userOrders);
     res.locals.initialUserCart = dbStore.getCartByUserId(req.user.id).items;
     res.locals.initialWishlistIds = wishlistStore.getWishlistIdsSync(req.user.id);
+    res.locals.initialUnreadNotifCount = await notificationStore.getUnreadCount(req.user.id).catch(() => 0);
   } else {
     res.locals.membershipTier = null;
     res.locals.initialUserCart = [];
     res.locals.initialWishlistIds = [];
+    res.locals.initialUnreadNotifCount = 0;
   }
 
   if (req.user || ['/cart', '/checkout', '/profile', '/login', '/register'].includes(req.path)) {
