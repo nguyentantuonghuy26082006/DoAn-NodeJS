@@ -15,7 +15,7 @@ html(lang="vi")
     link(rel="stylesheet", href="/css/animate.compat.css")
 
     // Stylesheet
-    link(rel="stylesheet", href="/css/style.css?v=8")
+    link(rel="stylesheet", href="/css/style.css?v=10")
     link(rel="stylesheet", href="/css/admin-dialog.css")
     if !currentPath || !currentPath.startsWith('/admin')
       link(rel="stylesheet", href="/css/chat-widget.css?v=8")
@@ -117,11 +117,13 @@ html(lang="vi")
       window.__ATELIER_WISHLIST_IDS__ = !{JSON.stringify(Array.isArray(initialWishlistIds) ? initialWishlistIds : []).replace(/</g, '\\u003c')};
       window.__ATELIER_UNREAD_NOTIF_COUNT__ = !{JSON.stringify(Math.max(0, Number(initialUnreadNotifCount) || 0))};
     script(src="/js/main.js?v=6")
+    if !currentPath || !currentPath.startsWith('/admin')
+      script(src="/js/compare.js?v=2")
     if currentUser && (!currentPath || !currentPath.startsWith('/admin'))
       script(src="/js/notifications.js?v=3")
     script(src="/js/admin-dialog.js")
     if !currentPath || !currentPath.startsWith('/admin')
-      script(src="/js/chat-widget.js?v=7")
+      script(src="/js/chat-widget.js?v=8")
       script(src="/js/support-chat-widget.js?v=5")
     script.
       lucide.createIcons();

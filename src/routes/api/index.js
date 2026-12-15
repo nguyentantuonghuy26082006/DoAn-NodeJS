@@ -138,6 +138,7 @@ router.post(
   productCtrl.bulkRestoreProducts,
 );
 router.get("/products/suggest", productCtrl.suggestProducts);
+router.get("/products/compare", productCtrl.compareProducts);
 router.get("/products", productCtrl.getProducts);
 router.get("/products/:id", productCtrl.getProductById);
 router.post(

@@ -58,6 +58,7 @@ router.use(async (req, res, next) => {
 router.get('/', webCtrl.renderHome);
 router.get('/shop', webCtrl.renderShop);
 router.get('/product/:slug', webCtrl.renderProductDetail);
+router.get('/compare', webCtrl.renderCompare);
 router.get('/lookbook', webCtrl.renderLookbook);
 router.get('/blog', webCtrl.renderBlog);
 router.get('/blog/:slug', webCtrl.renderBlogDetail);

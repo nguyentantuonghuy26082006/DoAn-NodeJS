@@ -336,6 +336,28 @@ block content
               path(d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
             span.pdp-wishlist-label= _isPdpWishlisted ? 'Đã lưu' : 'Yêu thích'
 
+        - const _pdpCompareCatId = (category && category.id) ? String(category.id) : String(product.category || '')
+        - const _pdpCompareCatName = (category && category.name) ? category.name : (product.categoryName || 'Phụ kiện')
+        .pdp-compare-strip
+          button#detail-compare-btn.pdp-btn-compare.js-compare-toggle(
+            type="button",
+            data-product-id=product.id,
+            data-product-name=product.name,
+            data-product-slug=(product.slug || product.id),
+            data-product-image=_initImg,
+            data-product-price=curPrice,
+            data-category-id=_pdpCompareCatId,
+            data-category-name=_pdpCompareCatName,
+            aria-pressed="false"
+          )
+            svg(viewBox="0 0 24 24", width="16", height="16", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
+              path(d="m16 3 4 4-4 4")
+              path(d="M20 7H4")
+              path(d="m8 21-4-4 4-4")
+              path(d="M4 17h16")
+            span.pdp-compare-label So sánh với mẫu cùng danh mục
+          a.pdp-compare-open-link(href="/compare") Mở bảng so sánh &rarr;
+
         //- Back-in-Stock Variant Notification Box (visible only when selected variant/size/product has stock <= 0)
         #back-in-stock-box.pdp-restock-card(style=(_initStock <= 0 ? '' : 'display: none;'))
           .pdp-restock-head

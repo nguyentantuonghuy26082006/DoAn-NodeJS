@@ -33,7 +33,7 @@
     const decoded = String(rawUrl || '')
       .replace(/&amp;/g, '&')
       .trim();
-    return /^(\/(?:blog|lookbook|contact|shop|product|track-order)(?:\/[a-zA-Z0-9_%-]*)*(?:\?[a-zA-Z0-9_=&%.-]+)?|https:\/\/maps\.google\.com\/\?q=[a-zA-Z0-9%._+,-]+)$/.test(
+    return /^(\/(?:blog|lookbook|contact|shop|product|track-order|compare)(?:\/[a-zA-Z0-9_%-]*)*(?:\?[a-zA-Z0-9_=&%.,-]+)?|https:\/\/maps\.google\.com\/\?q=[a-zA-Z0-9%._+,-]+)$/.test(
       decoded
     );
   }

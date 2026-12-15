@@ -27,6 +27,9 @@
 - if (product.hasVariants && Array.isArray(product.variants)) { const _cSeen = new Set(); product.variants.forEach(v => { if (!v) return; const cName = String(v.colorName || (v.size ? String(v.name || '').split('/')[0] : v.name) || 'Tiêu chuẩn').trim(); const k = cName.toLowerCase(); if (!_cSeen.has(k)) { _cSeen.add(k); _cardUniqueColors.push({ ...v, displayColor: cName }); } }); }
 - const _badgeDiscLabel = _displayDisc > 0 ? `-${_displayDisc}%` : ''
 - const _isWishlisted = Array.isArray(initialWishlistIds) && initialWishlistIds.includes(String(product.id))
+- const _compareCatObj = (Array.isArray(allCategories) ? allCategories : []).find(c => c && (String(c.id) === String(product.category) || String(c._id || '') === String(product.category) || (c.slug && (c.slug === product.category || c.slug === product.categorySlug))))
+- const _compareCatId = _compareCatObj ? String(_compareCatObj.id) : String(product.category || '')
+- const _compareCatName = _compareCatObj ? _compareCatObj.name : (product.categoryName || 'Phụ kiện')
 
 .product-card(
   data-id=product.id,
@@ -83,6 +86,25 @@
     )
       svg.wishlist-heart-svg(viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
         path(d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
+
+    //- Same-Category Compare Toggle Button (Right below heart icon)
+    button.compare-toggle-btn.js-compare-toggle(
+      type="button",
+      data-product-id=product.id,
+      data-product-name=product.name,
+      data-product-slug=(product.slug || product.id),
+      data-product-image=_defaultImg,
+      data-product-price=_minPrice,
+      data-category-id=_compareCatId,
+      data-category-name=_compareCatName,
+      aria-pressed="false",
+      title="So sánh sản phẩm cùng danh mục"
+    )
+      svg(viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
+        path(d="m16 3 4 4-4 4")
+        path(d="M20 7H4")
+        path(d="m8 21-4-4 4-4")
+        path(d="M4 17h16")
 
     //- Quick Action Buttons on Hover
     .product-actions

@@ -6,6 +6,7 @@ const sizeCatalog = require('../../utils/sizeCatalog');
 const returnRequestStore = require('../../services/returnRequestStore');
 const wishlistStore = require('../../services/wishlistStore');
 const stockAlertStore = require('../../services/stockAlertStore');
+const compareHelper = require('../../utils/compareHelper');
 const { getClearAuthCookieOptions } = require('../../utils/runtimeEnv');
 
 // @desc    Render Homepage
@@ -633,10 +634,30 @@ const renderLookbook = (req, res) => {
   });
 };
 
+// @desc    Render Same-Category Product Comparison Page
+// @route   GET /compare
+const renderCompare = (req, res) => {
+  const rawIds = req.query?.ids || '';
+  const categoryHint = req.query?.category || '';
+  const compareData = compareHelper.buildComparePayload(rawIds, { categoryHint });
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+  res.render('pages/compare', {
+    title: compareData.activeCategory
+      ? `So Sánh ${compareData.activeCategory.name} | Atelier Accessories`
+      : 'So Sánh Phụ Kiện Chính Hãng | Atelier Accessories',
+    compareData,
+    rawIdsQuery: String(rawIds || '').trim(),
+    currentPath: '/compare',
+    query: req.query || {}
+  });
+};
+
 module.exports = {
   renderHome,
   renderShop,
   renderProductDetail,
+  renderCompare,
   renderCart,
   renderCheckout,
   renderPaymentPage,

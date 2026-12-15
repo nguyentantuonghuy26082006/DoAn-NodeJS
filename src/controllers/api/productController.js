@@ -6,6 +6,7 @@ const sizeCatalog = require('../../utils/sizeCatalog');
 const stockAlertStore = require('../../services/stockAlertStore');
 const inventoryLogStore = require('../../services/inventoryLogStore');
 const priceHistoryStore = require('../../services/priceHistoryStore');
+const compareHelper = require('../../utils/compareHelper');
 const { resolveUploadedFileUrl } = require('../../middleware/upload');
 
 /**
@@ -572,8 +573,30 @@ const toggleProductVisibility = async (req, res) => {
   }
 };
 
+// @desc    Compare 2-3 products within the same category
+// @route   GET /api/products/compare
+const compareProducts = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  try {
+    const rawIds = req.query?.ids || '';
+    const categoryHint = req.query?.category || '';
+    const data = compareHelper.buildComparePayload(rawIds, { categoryHint });
+    return res.status(200).json({
+      success: true,
+      data
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi tải dữ liệu so sánh sản phẩm.',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   suggestProducts,
+  compareProducts,
   getProducts,
   getProductById,
   getTrashProducts,
