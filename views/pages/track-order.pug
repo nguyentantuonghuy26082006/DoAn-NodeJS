@@ -132,7 +132,7 @@ block content
                 | Thời gian đặt: #{new Date(initialOrder.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}
             
             .header-actions-right(style="display: flex; gap: 10px;")
-              button.btn.btn-sm.btn-outline(type="button", onclick="window.print()")
+              button.btn.btn-sm.btn-outline(type="button", onclick="openTrackReceiptModal()")
                 i(data-lucide="printer", style="width: 14px; height: 14px;")
                 | In Biên Lai
 
@@ -167,13 +167,21 @@ block content
                   strong= getPaymentMethodLabel(initialOrder.paymentMethod)
                 .info-item
                   span(style="color: var(--text-muted); width: 140px; display: inline-block;") Tình trạng:
+                  - const ssrEffStatus = initialOrder.effectiveStatus || initialOrder.orderStatus || 'pending'
+                  - const ssrIsCod = !initialOrder.paymentMethod || initialOrder.paymentMethod === 'cod'
                   if initialOrder.paymentStatus === 'paid'
                     span.badge(style="background: #D1FAE5; color: var(--accent-emerald); font-weight: 700; padding: 2px 8px; border-radius: 4px;") Đã thanh toán
-                  else if initialOrder.transferDeclaredAt
+                  else if ssrEffStatus === 'expired'
+                    span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Hết hạn thanh toán online
+                  else if ssrEffStatus === 'cancelled'
+                    span.badge(style="background: #F1F5F9; color: #475569; font-weight: 700; padding: 2px 8px; border-radius: 4px;")= ssrIsCod ? 'Đã hủy đơn (COD)' : 'Đã hủy (Chưa thanh toán)'
+                  else if initialOrder.transferDeclaredAt || ssrEffStatus === 'reconciling'
                     span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Đã báo chuyển khoản (Chờ đối soát)
                   else if initialOrder.canContinuePayment
                     span.badge(style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px;") Chưa thanh toán
                     a(href=`/payment/${initialOrder.orderCode}`, style="font-size: 0.78rem; font-weight: 700; color: #2563EB; text-decoration: underline;") Thanh toán ngay &rarr;
+                  else if !ssrIsCod
+                    span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Chờ thanh toán online
                   else
                     span.badge(style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;") Thanh toán khi nhận (COD)
                   if Number(initialOrder.refundedAmount) > 0
@@ -248,6 +256,22 @@ block content
             p(style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.5;")
               | Cần hỗ trợ đổi địa chỉ hoặc đối soát thanh toán? Nhắn ngay tại Chat với Shop hoặc gọi 1900 8888 (08h-22h).
 
+  //- Dedicated A4 Receipt Preview Modal (Customer / Guest Tracking)
+  #trackReceiptModalBackdrop(onclick="if (event.target === this) closeTrackReceiptModal()", style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); z-index: 10050; align-items: center; justify-content: center; padding: 18px;")
+    .track-receipt-dialog(style="background: #FFFFFF; width: 100%; max-width: 860px; max-height: 92vh; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);")
+      .track-receipt-header(style="background: #0F172A; color: #FFFFFF; padding: 14px 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;")
+        div(style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;")
+          i(data-lucide="printer", style="width: 18px; height: 18px; color: #C5A059;")
+          strong(style="font-size: 0.96rem; font-weight: 800;") Xem Trước Biên Lai Đơn Hàng
+          span#trackReceiptCodeBadge(style="font-size: 0.76rem; font-weight: 700; color: #E2E8F0; background: rgba(255,255,255,0.12); padding: 3px 10px; border-radius: 6px; font-family: monospace;")
+        div(style="display: flex; align-items: center; gap: 10px;")
+          button(type="button", onclick="printCurrentTrackReceipt()", style="background: #C5A059; color: #0F172A; font-weight: 800; font-size: 0.84rem; padding: 8px 16px; border-radius: 7px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(197, 160, 89, 0.4);")
+            i(data-lucide="printer", style="width: 15px; height: 15px;")
+            span In Ngay / Xuất PDF
+          button(type="button", onclick="closeTrackReceiptModal()", aria-label="Đóng bản xem trước", style="background: none; border: none; font-size: 1.7rem; line-height: 1; cursor: pointer; color: #94A3B8; padding: 0 6px;") &times;
+      #trackReceiptPreviewBody(style="padding: 24px; overflow-y: auto; flex: 1; min-height: 0; background: #F1F5F9;")
+        #printableTrackReceiptContainer
+
   include ../partials/return-request-modal
   script(src="/js/vn-banks.js?v=20261201c")
   script(src="/js/return-request-client.js?v=20261201c")
@@ -261,6 +285,17 @@ block content
     .status-shipping { background: #E0E7FF; color: #3730A3; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
     .status-completed { background: #D1FAE5; color: #065F46; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
     .status-cancelled, .status-expired { background: #FEE2E2; color: #991B1B; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+    @media print {
+      header, nav, footer, .site-header, .site-footer, .announcement-bar, .ticker-bar, .top-ticker,
+      .tracking-header, .tracking-search-card, .header-actions-right, #track-loading, #trackReturnSection,
+      #trackReceiptModalBackdrop, #returnRequestModalBackdrop,
+      .chat-widget, .ai-chat-widget, .support-chat-widget, .floating-actions, [id*="chat-widget"], [id*="support-chat"], [class*="floating-chat"] {
+        display: none !important;
+      }
+      body { background: #FFFFFF !important; }
+      .container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      .order-result-card { border: 1px solid #CBD5E1 !important; box-shadow: none !important; }
+    }
 
   script.
     const IS_TRACKING_AUTH = #{isAuthenticated ? 'true' : 'false'};
@@ -310,7 +345,7 @@ block content
     function renderOrderDOM(order) {
       const statusInfo = getStatusInfo(order.effectiveStatus || order.orderStatus, order);
       const isClosed = ['cancelled', 'expired'].includes(order.effectiveStatus || order.orderStatus);
-      const steps = ['Đặt Hàng', 'Đã Xác Nhận', 'Đang Giao', 'Thành Công'];
+      const steps = ['Đặt Hàng', 'Đã Xác Nhận', 'Đang Vận Chuyển', 'Thành Công'];
       const fillPct = isClosed ? 0 : Math.min(100, (statusInfo.idx / 3) * 100);
 
       const itemsHtml = (order.items || []).map(it => `
@@ -384,8 +419,8 @@ block content
                 Thời gian đặt: ${order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : ''}
               </div>
             </div>
-            <div style="display: flex; gap: 10px;">
-              <button class="btn btn-sm btn-outline" type="button" onclick="window.print()" style="font-size: 0.8125rem; padding: 6px 14px;">
+            <div class="header-actions-right" style="display: flex; gap: 10px;">
+              <button class="btn btn-sm btn-outline" type="button" onclick="openTrackReceiptModal()" style="font-size: 0.8125rem; padding: 6px 14px;">
                 <i data-lucide="printer" style="width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px;"></i> In Biên Lai
               </button>
             </div>
@@ -416,13 +451,29 @@ block content
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Phương thức:</span> <strong>${escapeHtml(getPaymentText(order.paymentMethod))}</strong></div>
                 <div>
                   <span style="color: var(--text-muted); width: 140px; display: inline-block;">Tình trạng:</span>
-                  ${order.paymentStatus === 'paid' 
-                    ? '<span style="background: #D1FAE5; color: var(--accent-emerald); font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã thanh toán</span>' 
-                    : (order.transferDeclaredAt
-                      ? '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã báo chuyển khoản (Chờ đối soát)</span>'
-                      : (order.canContinuePayment
-                        ? `<span style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px;">Chưa thanh toán</span><a href="/payment/${encodeURIComponent(order.orderCode)}" style="font-size: 0.78rem; font-weight: 700; color: #2563EB; text-decoration: underline;">Thanh toán ngay &rarr;</a>`
-                        : '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Thanh toán khi nhận (COD)</span>'))}
+                  ${(() => {
+                    const eff = order.effectiveStatus || order.orderStatus || 'pending';
+                    const isCodOrd = !order.paymentMethod || order.paymentMethod === 'cod';
+                    if (order.paymentStatus === 'paid') {
+                      return '<span style="background: #D1FAE5; color: var(--accent-emerald); font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã thanh toán</span>';
+                    }
+                    if (eff === 'expired') {
+                      return '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Hết hạn thanh toán online</span>';
+                    }
+                    if (eff === 'cancelled') {
+                      return `<span style="background: #F1F5F9; color: #475569; font-weight: 700; padding: 2px 8px; border-radius: 4px;">${isCodOrd ? 'Đã hủy đơn (COD)' : 'Đã hủy (Chưa thanh toán)'}</span>`;
+                    }
+                    if (order.transferDeclaredAt || eff === 'reconciling') {
+                      return '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Đã báo chuyển khoản (Chờ đối soát)</span>';
+                    }
+                    if (order.canContinuePayment) {
+                      return `<span style="background: #FEE2E2; color: #DC2626; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px;">Chưa thanh toán</span><a href="/payment/${encodeURIComponent(order.orderCode)}" style="font-size: 0.78rem; font-weight: 700; color: #2563EB; text-decoration: underline;">Thanh toán ngay &rarr;</a>`;
+                    }
+                    if (!isCodOrd) {
+                      return '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Chờ thanh toán online</span>';
+                    }
+                    return '<span style="background: #FEF3C7; color: #B45309; font-weight: 700; padding: 2px 8px; border-radius: 4px;">Thanh toán khi nhận (COD)</span>';
+                  })()}
                   ${Number(order.refundedAmount) > 0 ? `<span style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-left: 6px;">${order.refundStatus === 'full' ? 'Đã hoàn tiền' : 'Đã hoàn một phần'}: ${formatCurrency(order.refundedAmount)}</span>` : ''}
                 </div>
                 <div><span style="color: var(--text-muted); width: 140px; display: inline-block;">Tạm tính:</span> <span>${formatCurrency(subtotal)}</span></div>
@@ -468,6 +519,393 @@ block content
         </div>
       `;
     }
+
+    // ----------------------------------------------------
+    // DEDICATED 1-PAGE A4 RECEIPT GENERATOR & IFRAME PRINT
+    // ----------------------------------------------------
+    function docSo3ChuSo(baso, showZeroHundred) {
+      const chuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+      const tram = Math.floor(baso / 100);
+      const chuc = Math.floor((baso % 100) / 10);
+      const donvi = baso % 10;
+      let res = '';
+      if (tram > 0 || showZeroHundred) res += chuSo[tram] + ' trăm ';
+      if (chuc > 1) {
+        res += chuSo[chuc] + ' mươi ';
+        if (donvi === 1) res += 'mốt ';
+        else if (donvi === 5) res += 'lăm ';
+        else if (donvi > 0) res += chuSo[donvi] + ' ';
+      } else if (chuc === 1) {
+        res += 'mười ';
+        if (donvi === 5) res += 'lăm ';
+        else if (donvi > 0) res += chuSo[donvi] + ' ';
+      } else if (chuc === 0 && donvi > 0) {
+        if (tram > 0 || showZeroHundred) res += 'lẻ ' + chuSo[donvi] + ' ';
+        else res += chuSo[donvi] + ' ';
+      }
+      return res.trim();
+    }
+
+    function docTienBangChu(soTien) {
+      const n = Math.round(Number(soTien) || 0);
+      if (n <= 0) return 'Không đồng.';
+      const donViLop = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ'];
+      let str = String(n);
+      const groups = [];
+      while (str.length > 0) {
+        groups.unshift(parseInt(str.slice(-3), 10));
+        str = str.slice(0, -3);
+      }
+      let res = '';
+      let started = false;
+      for (let i = 0; i < groups.length; i++) {
+        const val = groups[i];
+        if (val > 0) {
+          const lop = donViLop[groups.length - 1 - i];
+          res += docSo3ChuSo(val, started) + (lop ? ' ' + lop + ' ' : ' ');
+          started = true;
+        }
+      }
+      res = res.trim();
+      return (res.charAt(0).toUpperCase() + res.slice(1) + ' đồng chẵn.').replace(/\s+/g, ' ');
+    }
+
+    function getTrackReceiptPaymentMeta(ord, total) {
+      const payMethod = String(ord.paymentMethod || 'cod').toLowerCase();
+      const isCod = payMethod === 'cod';
+      const isPaid = ord.paymentStatus === 'paid';
+      const isRefunded = ord.paymentStatus === 'refunded' || ord.refundStatus === 'full' || Boolean(ord.refundedAt);
+      const effStatus = String(ord.effectiveStatus || ord.orderStatus || 'pending').toLowerCase();
+      const isCancelled = effStatus === 'cancelled' || ord.orderStatus === 'cancelled';
+      const isExpired = effStatus === 'expired' || ord.orderStatus === 'expired';
+      const isReconciling = effStatus === 'reconciling' || Boolean(ord.transferDeclaredAt);
+
+      let statusText = 'CHỜ THANH TOÁN ONLINE';
+      let statusColor = '#D97706';
+      if (isRefunded) {
+        statusText = 'ĐÃ HOÀN TIỀN';
+        statusColor = '#64748B';
+      } else if (isPaid) {
+        statusText = 'ĐÃ THANH TOÁN (0đ COD)';
+        statusColor = '#059669';
+      } else if (isCancelled) {
+        statusText = 'ĐƠN ĐÃ HỦY (KHÔNG THU TIỀN)';
+        statusColor = '#64748B';
+      } else if (isExpired) {
+        statusText = 'HẾT HẠN THANH TOÁN ONLINE';
+        statusColor = '#B45309';
+      } else if (isCod) {
+        statusText = 'THU TIỀN KHI GIAO (COD)';
+        statusColor = '#DC2626';
+      } else if (isReconciling) {
+        statusText = 'CHỜ ĐỐI SOÁT CHUYỂN KHOẢN';
+        statusColor = '#D97706';
+      }
+
+      let totalHtml = '';
+      if (isCod && !isPaid && !isCancelled && !isExpired && !isRefunded) {
+        totalHtml = `
+          <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 5px; margin-top: 4px;">
+            <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">TỔNG THU (COD):</span>
+            <strong style="font-weight: 900; font-size: 15px; color: #DC2626;">${formatCurrency(total)}</strong>
+          </div>`;
+      } else if (isPaid && !isRefunded) {
+        totalHtml = `
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Tổng giá trị đơn:</span>
+            <strong style="color: #0F172A;">${formatCurrency(total)}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 5px; margin-top: 4px;">
+            <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">CẦN THU KHI GIAO (COD):</span>
+            <strong style="font-weight: 900; font-size: 15px; color: #059669;">0đ</strong>
+          </div>`;
+      } else if (isCancelled || isExpired || isRefunded) {
+        totalHtml = `
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Tổng giá trị đơn:</span>
+            <strong style="color: #0F172A;">${formatCurrency(total)}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 5px; margin-top: 4px;">
+            <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">CẦN THU (COD):</span>
+            <strong style="font-weight: 900; font-size: 15px; color: #64748B;">0đ</strong>
+          </div>`;
+      } else {
+        totalHtml = `
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Tổng giá trị đơn:</span>
+            <strong style="color: #0F172A;">${formatCurrency(total)}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 5px; margin-top: 4px;">
+            <span style="font-weight: 900; font-size: 12px; color: #0F172A;">CHỜ THANH TOÁN ONLINE:</span>
+            <strong style="font-weight: 900; font-size: 15px; color: #D97706;">${formatCurrency(total)}</strong>
+          </div>`;
+      }
+
+      return { statusText, statusColor, totalHtml };
+    }
+
+    function renderTrackReceiptHtml(ord) {
+      const items = Array.isArray(ord.items) ? ord.items : [];
+      const subtotal = Number(ord.subtotal) > 0
+        ? Number(ord.subtotal)
+        : items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+      const shippingFee = (ord.shippingFee !== undefined && ord.shippingFee !== null)
+        ? Math.max(0, Number(ord.shippingFee))
+        : (subtotal >= 299000 ? 0 : 25000);
+      const memberDiscount = Math.max(0, Number(ord.memberDiscountAmount) || 0);
+      const voucherDiscount = Math.max(0, Number(ord.discountAmount) || 0);
+      const refundedAmount = Math.max(0, Number(ord.refundedAmount) || 0);
+      const total = (ord.totalAmount !== undefined && ord.totalAmount !== null)
+        ? Math.max(0, Number(ord.totalAmount))
+        : Math.max(0, subtotal - memberDiscount - voucherDiscount) + shippingFee;
+
+      const statusInfo = getStatusInfo(ord.effectiveStatus || ord.orderStatus, ord);
+      const paymentText = getPaymentText(ord.paymentMethod);
+      const payMeta = getTrackReceiptPaymentMeta(ord, total);
+      const createdText = ord.createdAt
+        ? `${new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${new Date(ord.createdAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })}`
+        : '—';
+      const printedText = `${new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })}`;
+
+      const itemsRowsHtml = items.map((it, idx) => `
+        <tr style="border-bottom: 1px solid #CBD5E1; background: ${idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'};">
+          <td style="padding: 7px 8px; text-align: center; color: #64748B; font-weight: 700; border: 1px solid #E2E8F0;">${idx + 1}</td>
+          <td style="padding: 7px 10px; border: 1px solid #E2E8F0;">
+            <div style="font-weight: 700; color: #0F172A; font-size: 12px;">${escapeHtml(it.productName || 'Sản phẩm phụ kiện')}</div>
+            <div style="font-size: 10px; color: #64748B; font-family: monospace;">SKU: ${escapeHtml(it.productId || ('ATL-' + (idx + 1)))}</div>
+          </td>
+          <td style="padding: 7px 8px; text-align: center; color: #475569; font-weight: 600; border: 1px solid #E2E8F0; font-size: 11.5px;">${escapeHtml(it.color || 'Tiêu chuẩn')}${it.size ? ` (Size ${escapeHtml(it.size)})` : ''}</td>
+          <td style="padding: 7px 8px; text-align: center; font-weight: 800; color: #0F172A; border: 1px solid #E2E8F0; font-size: 12px;">${Math.max(1, Number(it.quantity) || 1)}</td>
+          <td style="padding: 7px 10px; text-align: right; color: #475569; font-weight: 600; border: 1px solid #E2E8F0; font-size: 11.5px;">${formatCurrency(it.price || 0)}</td>
+          <td style="padding: 7px 10px; text-align: right; font-weight: 800; color: #0F172A; border: 1px solid #E2E8F0; font-size: 12px;">${formatCurrency((Number(it.price) || 0) * Math.max(1, Number(it.quantity) || 1))}</td>
+        </tr>
+      `).join('');
+
+      return `
+        <div class="receipt-sheet" style="background: #FFFFFF; max-width: 190mm; margin: 0 auto; padding: 22px 26px; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1E293B; line-height: 1.4; border: 1px solid #CBD5E1;">
+          <!-- Header -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F172A; padding-bottom: 12px; margin-bottom: 12px; gap: 14px; flex-wrap: wrap;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #0F172A;">ATELIER</span>
+                <span style="font-size: 10px; font-weight: 700; color: #C5A059; border: 1px solid #C5A059; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.5px;">LUXURY ACCESSORIES</span>
+              </div>
+              <div style="font-size: 10.5px; color: #475569; margin-top: 5px; line-height: 1.45;">
+                <div>📍 <strong>Showroom &amp; Kho:</strong> 128 Nguyễn Trãi, P. Bến Thành, Quận 1, TP. Hồ Chí Minh</div>
+                <div>📞 <strong>Hotline CSKH:</strong> 1900 8888 - (028) 3822 9999 | 🌐 www.ntthuy.store</div>
+                <div>💼 <strong>Mã số thuế:</strong> 0317894562 | ✉️ cskh@atelier.vn</div>
+              </div>
+            </div>
+            <div style="text-align: right; min-width: 220px;">
+              <div style="font-size: 14.5px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.4px;">BIÊN LAI &amp; XÁC NHẬN ĐƠN HÀNG</div>
+              <div style="font-size: 10px; color: #64748B; font-weight: 600; text-transform: uppercase;">Order Receipt &amp; Confirmation</div>
+              <div style="margin-top: 5px; display: inline-block; text-align: center; background: #F8FAFC; padding: 4px 10px; border-radius: 4px; border: 1px solid #CBD5E1;">
+                <div style="font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: 2.2px; font-weight: 900; color: #0F172A;">*${escapeHtml(ord.orderCode)}*</div>
+                <div style="height: 12px; margin: 3px auto 0; background: repeating-linear-gradient(90deg, #000, #000 2px, transparent 2px, transparent 3px, #000 3px, #000 5px, transparent 5px, transparent 7px, #000 7px, #000 10px, transparent 10px, transparent 12px); width: 130px;"></div>
+              </div>
+              <div style="font-size: 10px; color: #64748B; margin-top: 3px;">Ngày in: ${printedText}</div>
+            </div>
+          </div>
+
+          <!-- Metadata Grid -->
+          <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; background: #F8FAFC; padding: 10px 14px; border-radius: 6px; border: 1px solid #E2E8F0; margin-bottom: 12px; font-size: 11.5px; line-height: 1.5;">
+            <div>
+              <div style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">THÔNG TIN NGƯỜI NHẬN</div>
+              <div>Khách hàng: <strong style="color: #0F172A; font-size: 12.5px;">${escapeHtml(ord.customerName || 'Quý khách')}</strong></div>
+              <div>Số điện thoại: <strong style="color: #0F172A; font-family: monospace; font-size: 12px;">${escapeHtml(ord.customerPhone || '—')}</strong></div>
+              <div>Địa chỉ: <span style="color: #1E293B;">${escapeHtml(ord.shippingAddress || '—')}</span></div>
+              ${ord.isPrivacyMasked ? '<div style="font-size: 10px; color: #047857; margin-top: 2px;"><em>(Thông tin cá nhân đã che bớt để bảo mật)</em></div>' : ''}
+              ${ord.note ? `<div style="color: #B45309; margin-top: 2px;">Ghi chú: <em>${escapeHtml(ord.note)}</em></div>` : ''}
+            </div>
+            <div>
+              <div style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">THÔNG TIN ĐƠN HÀNG</div>
+              <div>Mã đơn hàng: <strong style="font-family: monospace; color: #0F172A; font-size: 12px;">${escapeHtml(ord.orderCode)}</strong></div>
+              <div>Thời gian đặt: <span>${createdText}</span></div>
+              <div>Trạng thái đơn: <strong>${escapeHtml(statusInfo.label)}</strong></div>
+              <div>Phương thức: <strong>${escapeHtml(paymentText)}</strong></div>
+              <div>Tình trạng: <span style="font-weight: 800; color: ${payMeta.statusColor};">${payMeta.statusText}</span></div>
+              ${ord.trackingNumber ? `<div>Mã vận đơn: <strong style="font-family: monospace;">${escapeHtml(ord.trackingNumber)}</strong></div>` : ''}
+            </div>
+          </div>
+
+          <!-- Items Table -->
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11.5px;">
+            <thead>
+              <tr style="background: #0F172A; color: #FFFFFF;">
+                <th style="padding: 7px 8px; text-align: center; width: 36px; font-weight: 700; border: 1px solid #0F172A;">STT</th>
+                <th style="padding: 7px 10px; text-align: left; font-weight: 700; border: 1px solid #0F172A;">Tên Sản Phẩm / SKU</th>
+                <th style="padding: 7px 8px; text-align: center; width: 108px; font-weight: 700; border: 1px solid #0F172A;">Phân Loại</th>
+                <th style="padding: 7px 8px; text-align: center; width: 42px; font-weight: 700; border: 1px solid #0F172A;">SL</th>
+                <th style="padding: 7px 10px; text-align: right; width: 102px; font-weight: 700; border: 1px solid #0F172A;">Đơn Giá</th>
+                <th style="padding: 7px 10px; text-align: right; width: 110px; font-weight: 700; border: 1px solid #0F172A;">Thành Tiền</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemsRowsHtml}
+            </tbody>
+          </table>
+
+          <!-- Summary & Vietnamese Amount in Words -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 14px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 240px; background: #FAF5FF; border: 1px dashed #C084FC; padding: 10px 14px; border-radius: 6px;">
+              <div style="font-size: 10px; font-weight: 800; color: #7E22CE; text-transform: uppercase;">Số tiền viết bằng chữ:</div>
+              <div style="font-size: 12px; font-weight: 700; color: #581C87; font-style: italic; margin-top: 2px;">${docTienBangChu(total)}</div>
+              <div style="font-size: 10px; color: #7E22CE; margin-top: 4px; line-height: 1.35;">* Quý khách vui lòng kiểm tra đầy đủ số lượng, bao bì nguyên vẹn trước khi nhận hàng.</div>
+            </div>
+            <div style="width: 256px; font-size: 11.5px; line-height: 1.65;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748B;">Tạm tính tiền hàng:</span>
+                <strong style="color: #0F172A;">${formatCurrency(subtotal)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748B;">Phí giao hàng:</span>
+                <strong style="color: ${shippingFee === 0 ? '#059669' : '#0F172A'};">${shippingFee === 0 ? 'Miễn phí' : formatCurrency(shippingFee)}</strong>
+              </div>
+              ${memberDiscount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #B45309;">
+                  <span>Ưu đãi ${escapeHtml(ord.membershipTierName || 'Hội viên')}${Number(ord.memberDiscountPercent) > 0 ? ` (-${Number(ord.memberDiscountPercent)}%)` : ''}:</span>
+                  <strong>-${formatCurrency(memberDiscount)}</strong>
+                </div>` : ''}
+              ${voucherDiscount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #059669;">
+                  <span>Giảm voucher${ord.voucherCode ? ` (${escapeHtml(ord.voucherCode)})` : ''}:</span>
+                  <strong>-${formatCurrency(voucherDiscount)}</strong>
+                </div>` : ''}
+              ${refundedAmount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #1D4ED8;">
+                  <span>${ord.refundStatus === 'full' ? 'Đã hoàn tiền:' : 'Đã hoàn một phần:'}</span>
+                  <strong>-${formatCurrency(refundedAmount)}</strong>
+                </div>` : ''}
+              ${payMeta.totalHtml}
+            </div>
+          </div>
+
+          <!-- Confirmation Signatures -->
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 14px; padding-top: 8px; border-top: 1px dashed #CBD5E1;">
+            <div>
+              <div style="font-weight: 800; font-size: 11px; color: #0F172A; text-transform: uppercase;">Người Lập Phiếu</div>
+              <div style="font-size: 10px; color: #64748B; font-style: italic;">(Xác nhận xuất kho)</div>
+              <div style="height: 38px;"></div>
+              <div style="font-weight: 700; font-size: 11px; color: #0F172A;">Kho Hàng Atelier</div>
+            </div>
+            <div>
+              <div style="font-weight: 800; font-size: 11px; color: #0F172A; text-transform: uppercase;">Bưu Tá Vận Chuyển</div>
+              <div style="font-size: 10px; color: #64748B; font-style: italic;">(Ký và ghi rõ họ tên)</div>
+              <div style="height: 38px;"></div>
+              <div style="font-weight: 700; font-size: 11px; color: #64748B;">Đơn vị chuyển phát</div>
+            </div>
+            <div>
+              <div style="font-weight: 800; font-size: 11px; color: #0F172A; text-transform: uppercase;">Người Nhận Hàng</div>
+              <div style="font-size: 10px; color: #64748B; font-style: italic;">(Kiểm tra &amp; ký nhận)</div>
+              <div style="height: 38px;"></div>
+              <div style="font-weight: 700; font-size: 11px; color: #0F172A;">${escapeHtml(ord.customerName || 'Quý khách')}</div>
+            </div>
+          </div>
+
+          <!-- Footer Policy -->
+          <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 10px; color: #64748B; text-align: center; line-height: 1.4;">
+            Cảm ơn Quý khách đã mua sắm phụ kiện tại <strong>Atelier Contemporary Accessories</strong>.<br>
+            Bảo hành chính hãng 24 tháng đối với phụ kiện kim loại &amp; da thuộc (hoặc theo thông số sản phẩm). Hỗ trợ đổi trả/đổi size miễn phí trong 30 ngày kể từ khi nhận hàng.
+          </div>
+        </div>
+      `;
+    }
+
+    function openTrackReceiptModal() {
+      const ord = window.__TRACKED_ORDER__;
+      if (!ord || !ord.orderCode) {
+        if (typeof showToast === 'function') showToast('Không tìm thấy dữ liệu đơn hàng để in biên lai.', 'error');
+        return;
+      }
+      const container = document.getElementById('printableTrackReceiptContainer');
+      const badge = document.getElementById('trackReceiptCodeBadge');
+      const modal = document.getElementById('trackReceiptModalBackdrop');
+      if (!container || !modal) return;
+      container.innerHTML = renderTrackReceiptHtml(ord);
+      if (badge) badge.textContent = `Đơn ${ord.orderCode}`;
+      modal.style.display = 'flex';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeTrackReceiptModal() {
+      const modal = document.getElementById('trackReceiptModalBackdrop');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function printCurrentTrackReceipt() {
+      const container = document.getElementById('printableTrackReceiptContainer');
+      if (!container || !container.innerHTML.trim()) return;
+      printTrackReceiptDocument(container.innerHTML);
+    }
+
+    function printTrackReceiptDocument(htmlContent) {
+      let printIframe = document.getElementById('track-receipt-print-iframe');
+      if (!printIframe) {
+        printIframe = document.createElement('iframe');
+        printIframe.id = 'track-receipt-print-iframe';
+        printIframe.style.position = 'fixed';
+        printIframe.style.right = '0';
+        printIframe.style.bottom = '0';
+        printIframe.style.width = '0';
+        printIframe.style.height = '0';
+        printIframe.style.border = '0';
+        printIframe.style.visibility = 'hidden';
+        document.body.appendChild(printIframe);
+      }
+
+      const doc = printIframe.contentWindow.document;
+      doc.open();
+      doc.write(`
+        <!DOCTYPE html>
+        <html lang="vi">
+        <head>
+          <meta charset="UTF-8">
+          <title>Biên Lai Đơn Hàng - Atelier Accessories</title>
+          <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body {
+              font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+              color: #0F172A;
+              background: #FFFFFF;
+              font-size: 12px;
+              line-height: 1.4;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            @page {
+              size: A4 portrait;
+              margin: 10mm 12mm;
+            }
+            .receipt-sheet {
+              width: 100%;
+              max-width: 190mm;
+              margin: 0 auto;
+              background: #FFFFFF;
+              box-shadow: none !important;
+              page-break-inside: avoid;
+            }
+          </style>
+        </head>
+        <body>
+          ${htmlContent}
+        </body>
+        </html>
+      `);
+      doc.close();
+
+      setTimeout(() => {
+        try {
+          printIframe.contentWindow.focus();
+          printIframe.contentWindow.print();
+        } catch (err) {
+          console.error('Receipt print error:', err);
+        }
+      }, 250);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTrackReceiptModal();
+    });
 
     async function handleTrackSearch(e) {
       if (e) e.preventDefault();

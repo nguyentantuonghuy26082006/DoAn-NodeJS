@@ -380,7 +380,7 @@ block content
                         button.btn.btn-sm(
                           type="button",
                           onclick=`openInvoiceModal('${ord.id}')`,
-                          title="In phiếu giao hàng & biên lai bán hàng (1 trang A4)",
+                          title="In phiếu giao hàng & biên lai bán hàng",
                           style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #F0FDF4; border: 1.5px solid #86EFAC; color: #166534; cursor: pointer;"
                         )
                           i(data-lucide="printer", style="width: 13px; height: 13px; color: #16A34A;")
@@ -704,7 +704,7 @@ block content
         .modal-header.no-print(style="padding: 14px 24px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; background: #0F172A; color: #FFF; flex-wrap: wrap; gap: 10px;")
           div(style="display: flex; align-items: center; gap: 10px;")
             i(data-lucide="printer", style="width: 18px; height: 18px; color: #C5A059;")
-            span(style="font-weight: 700; font-size: 1rem; color: #FFF;") Xem Trước Bản In (Chuẩn 1 Trang A4)
+            span(style="font-weight: 700; font-size: 1rem; color: #FFF;") Xem Trước Bản In
             span#invoiceCountBadge(style="background: #334155; color: #E2E8F0; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: 600;") 1 đơn
 
           div(style="display: flex; align-items: center; gap: 10px;")
@@ -714,7 +714,7 @@ block content
               style="background: #C5A059; color: #000; font-weight: 800; font-size: 0.84rem; padding: 7px 18px; border-radius: 6px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(197, 160, 89, 0.4);"
             )
               i(data-lucide="printer", style="width: 15px; height: 15px;")
-              | In Ngay / Xuất PDF (1 Trang Chuẩn)
+              | In Ngay / Xuất PDF
             button(type="button", onclick="closeInvoiceModal()", style="background: none; border: none; font-size: 1.6rem; line-height: 1; cursor: pointer; color: #94A3B8; padding: 0 6px;") &times;
 
         // Modal Scrollable Body (Preview on screen)
@@ -852,13 +852,13 @@ block content
     let bulkUpdateInProgress = false;
 
     // Helper: Number to Vietnamese words for Luxury Invoice
-    function docSo3ChuSo(baso) {
+    function docSo3ChuSo(baso, showZeroHundred) {
       const chuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
       let tram = Math.floor(baso / 100);
       let chuc = Math.floor((baso % 100) / 10);
       let donvi = baso % 10;
       let res = '';
-      if (tram > 0) res += chuSo[tram] + ' trăm ';
+      if (tram > 0 || showZeroHundred) res += chuSo[tram] + ' trăm ';
       if (chuc > 1) {
         res += chuSo[chuc] + ' mươi ';
         if (donvi === 1) res += 'mốt ';
@@ -869,7 +869,7 @@ block content
         if (donvi === 5) res += 'lăm ';
         else if (donvi > 0) res += chuSo[donvi] + ' ';
       } else if (chuc === 0 && donvi > 0) {
-        if (tram > 0) res += 'lẻ ' + chuSo[donvi] + ' ';
+        if (tram > 0 || showZeroHundred) res += 'lẻ ' + chuSo[donvi] + ' ';
         else res += chuSo[donvi] + ' ';
       }
       return res.trim();
@@ -886,11 +886,13 @@ block content
         str = str.slice(0, -3);
       }
       let res = '';
+      let started = false;
       for (let i = 0; i < groups.length; i++) {
         let val = groups[i];
         if (val > 0) {
           let lop = donViLop[groups.length - 1 - i];
-          res += docSo3ChuSo(val) + (lop ? ' ' + lop + ' ' : ' ');
+          res += docSo3ChuSo(val, started) + (lop ? ' ' + lop + ' ' : ' ');
+          started = true;
         }
       }
       res = res.trim();
@@ -1026,8 +1028,77 @@ block content
         'vnpay': 'Cổng VNPAY / Thẻ ATM nội địa',
         'momo': 'Ví điện tử MoMo'
       };
-      const paymentText = paymentMap[ord.paymentMethod] || 'Thanh toán khi nhận hàng (COD)';
+      const payMethod = String(ord.paymentMethod || 'cod').toLowerCase();
+      const paymentText = paymentMap[payMethod] || 'Thanh toán khi nhận hàng (COD)';
+      const isCod = payMethod === 'cod';
       const isPaid = ord.paymentStatus === 'paid';
+      const isRefunded = ord.paymentStatus === 'refunded' || ord.refundStatus === 'full' || Boolean(ord.refundedAt);
+      const refundedAmount = Math.max(0, Number(ord.refundedAmount) || 0);
+      const effStatus = String((ord.workflow && ord.workflow.effectiveStatus) || ord.orderStatus || 'pending').toLowerCase();
+      const isCancelled = effStatus === 'cancelled' || ord.orderStatus === 'cancelled';
+      const isExpired = effStatus === 'expired' || ord.orderStatus === 'expired';
+      const isReconciling = effStatus === 'reconciling' || ord.reconciliationStatus === 'pending';
+
+      let invoicePayStatusText = 'CHỜ THANH TOÁN ONLINE';
+      let invoicePayStatusColor = '#D97706';
+      if (isRefunded) {
+        invoicePayStatusText = 'ĐÃ HOÀN TIỀN';
+        invoicePayStatusColor = '#64748B';
+      } else if (isPaid) {
+        invoicePayStatusText = 'ĐÃ THANH TOÁN (0đ COD)';
+        invoicePayStatusColor = '#059669';
+      } else if (isCancelled) {
+        invoicePayStatusText = 'ĐƠN ĐÃ HỦY (KHÔNG THU TIỀN)';
+        invoicePayStatusColor = '#64748B';
+      } else if (isExpired) {
+        invoicePayStatusText = 'HẾT HẠN THANH TOÁN ONLINE';
+        invoicePayStatusColor = '#B45309';
+      } else if (isCod) {
+        invoicePayStatusText = 'THU TIỀN KHI GIAO (COD)';
+        invoicePayStatusColor = '#DC2626';
+      } else if (isReconciling) {
+        invoicePayStatusText = 'CHỜ ĐỐI SOÁT CHUYỂN KHOẢN';
+        invoicePayStatusColor = '#D97706';
+      }
+
+      let invoiceTotalHtml = '';
+      if (isCod && !isPaid && !isCancelled && !isExpired && !isRefunded) {
+        invoiceTotalHtml = `
+              <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
+                <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">TỔNG THU (COD):</span>
+                <strong style="font-weight: 900; font-size: 15px; color: #DC2626;">${formatVND(total)}</strong>
+              </div>`;
+      } else if (isPaid && !isRefunded) {
+        invoiceTotalHtml = `
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748B;">Tổng giá trị đơn:</span>
+                <strong style="color: #0F172A;">${formatVND(total)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
+                <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">CẦN THU KHI GIAO (COD):</span>
+                <strong style="font-weight: 900; font-size: 15px; color: #059669;">0đ</strong>
+              </div>`;
+      } else if (isCancelled || isExpired || isRefunded) {
+        invoiceTotalHtml = `
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748B;">Tổng giá trị đơn:</span>
+                <strong style="color: #0F172A;">${formatVND(total)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
+                <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">CẦN THU (COD):</span>
+                <strong style="font-weight: 900; font-size: 15px; color: #64748B;">0đ</strong>
+              </div>`;
+      } else {
+        invoiceTotalHtml = `
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748B;">TỔNG GIÁ TRỊ ĐƠN:</span>
+                <strong style="color: #0F172A;">${formatVND(total)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
+                <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">CHỜ THANH TOÁN ONLINE:</span>
+                <strong style="font-weight: 900; font-size: 15px; color: #D97706;">${formatVND(total)}</strong>
+              </div>`;
+      }
 
       const itemsRowsHtml = items.map((it, idx) => `
         <tr style="border-bottom: 1px solid #CBD5E1; background: ${idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'};">
@@ -1054,9 +1125,9 @@ block content
                 <span style="font-size: 10px; font-weight: 700; color: #C5A059; border: 1px solid #C5A059; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.5px;">LUXURY ACCESSORIES</span>
               </div>
               <div style="font-size: 10.5px; color: #475569; margin-top: 5px; line-height: 1.4;">
-                <div>📍 <strong>Showroom & Kho:</strong> 123 Đồng Khởi, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh</div>
-                <div>📞 <strong>Hotline CSKH:</strong> 1900 6868 - (028) 3822 9999 | 🌐 www.atelier.vn</div>
-                <div>💼 <strong>Mã số thuế:</strong> 0317894562 | ✉️ support@atelier.vn</div>
+                <div>📍 <strong>Showroom & Kho:</strong> 128 Nguyễn Trãi, P. Bến Thành, Quận 1, TP. Hồ Chí Minh</div>
+                <div>📞 <strong>Hotline CSKH:</strong> 1900 8888 - (028) 3822 9999 | 🌐 www.ntthuy.store</div>
+                <div>💼 <strong>Mã số thuế:</strong> 0317894562 | ✉️ cskh@atelier.vn</div>
               </div>
             </div>
             
@@ -1091,7 +1162,7 @@ block content
               <div>Mã vận đơn: <strong style="font-family: monospace; color: #0F172A; font-size: 12.5px;">${ord.orderCode}</strong></div>
               <div>Thời gian đặt: <span>${new Date(ord.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${new Date(ord.createdAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>
               <div>Phương thức: <strong>${paymentText}</strong></div>
-              <div>Tình trạng: <span style="font-weight: 800; color: ${isPaid ? '#059669' : '#DC2626'};">${isPaid ? 'ĐÃ THANH TOÁN (0đ)' : 'THU TIỀN KHI GIAO (COD)'}</span></div>
+              <div>Tình trạng: <span style="font-weight: 800; color: ${invoicePayStatusColor};">${invoicePayStatusText}</span></div>
             </div>
           </div>
 
@@ -1145,10 +1216,13 @@ block content
                   <strong>-${formatVND(voucherDiscount)}</strong>
                 </div>
               ` : ''}
-              <div style="display: flex; justify-content: space-between; border-top: 1.5px solid #0F172A; padding-top: 4px; margin-top: 3px;">
-                <span style="font-weight: 900; font-size: 12.5px; color: #0F172A;">TỔNG THU (COD):</span>
-                <strong style="font-weight: 900; font-size: 15px; color: #DC2626;">${formatVND(total)}</strong>
-              </div>
+              ${refundedAmount > 0 ? `
+                <div style="display: flex; justify-content: space-between; color: #1D4ED8;">
+                  <span>${ord.refundStatus === 'full' ? 'Đã hoàn tiền:' : 'Đã hoàn một phần:'}</span>
+                  <strong>-${formatVND(refundedAmount)}</strong>
+                </div>
+              ` : ''}
+              ${invoiceTotalHtml}
             </div>
           </div>
 
@@ -1500,7 +1574,7 @@ block content
               <i data-lucide="eye" style="width: 13px; height: 13px; color: #2563EB;"></i>
               <span>Chi tiết</span>
             </button>
-            <button class="btn btn-sm" type="button" onclick="openInvoiceModal('${id}')" title="In phiếu giao hàng & biên lai bán hàng (1 trang A4)" style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #F0FDF4; border: 1.5px solid #86EFAC; color: #166534; cursor: pointer;">
+            <button class="btn btn-sm" type="button" onclick="openInvoiceModal('${id}')" title="In phiếu giao hàng & biên lai bán hàng" style="padding: 5px 9px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; background: #F0FDF4; border: 1.5px solid #86EFAC; color: #166534; cursor: pointer;">
               <i data-lucide="printer" style="width: 13px; height: 13px; color: #16A34A;"></i>
               <span>In Phiếu</span>
             </button>
