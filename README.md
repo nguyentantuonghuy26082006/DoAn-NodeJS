@@ -22,7 +22,7 @@
 | Thành viên | MSSV | Tỷ lệ | Nhiệm vụ chính |
 | :--- | :---: | :---: | :--- |
 | **Nguyễn Tấn Tường Huy** | `501240232` | **65%** | Kiến trúc backend (MVC/Express), xác thực JWT & phân quyền, API đơn hàng & cổng quản trị `/admin`, tích hợp thanh toán/AI/Google OAuth, triển khai Cloud và tổng hợp báo cáo, slide. |
-| **Đoàn Công Hiếu** | `501240079` | **35%** | Xây dựng giao diện Pug/CSS (giỏ hàng, đặt hàng, tra cứu đơn), chức năng giỏ hàng lưu theo tài khoản và kiểm thử các luồng đã triển khai. |
+| **Đoàn Công Hiếu** | `501240079` | **35%** | Phát triển các chức năng phía khách hàng (giỏ hàng lưu theo tài khoản, danh sách yêu thích, tra cứu đơn, bản tin VIP, blog/liên hệ — cả Backend lẫn giao diện Pug/CSS) và kiểm thử hệ thống. |
 
 ---
 

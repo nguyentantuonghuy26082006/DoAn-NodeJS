@@ -17,7 +17,6 @@ const stockAlertStore = require('./services/stockAlertStore');
 const notificationStore = require('./services/notificationStore');
 const apiRoutes = require('./routes/api');
 const webRoutes = require('./routes/web');
-const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec, swaggerUiOptions } = require('./config/swagger');
 const { swaggerFullSpec, swaggerFullUiOptions } = require('./config/swaggerFull');
 const { VN_TIMEZONE, formatVnDate, formatVnTime, formatVnDateTime } = require('./utils/vnTime');
@@ -93,8 +92,56 @@ app.get('/openapi-full.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).json(swaggerFullSpec);
 });
-app.use('/docs/full', swaggerUi.serveFiles(null, swaggerFullUiOptions), swaggerUi.setup(null, swaggerFullUiOptions));
-app.use('/docs', swaggerUi.serveFiles(null, swaggerUiOptions), swaggerUi.setup(null, swaggerUiOptions));
+function renderSwaggerUiHtml(uiOptions = {}) {
+  const title = String(uiOptions.customSiteTitle || 'API Documentation — Swagger UI')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const swaggerConfig = JSON.stringify(uiOptions.swaggerOptions || {})
+    .replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <link rel="icon" type="image/png" href="/vendor/swagger-ui/favicon-32x32.png" sizes="32x32">
+  <link rel="stylesheet" href="/vendor/swagger-ui/swagger-ui.css">
+  <style>
+    html { box-sizing: border-box; overflow-y: scroll; }
+    *, *:before, *:after { box-sizing: inherit; }
+    body { margin: 0; background: #fafafa; }
+    .swagger-ui .topbar .download-url-wrapper { display: none; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="/vendor/swagger-ui/swagger-ui-bundle.js"></script>
+  <script src="/vendor/swagger-ui/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      var cfg = ${swaggerConfig};
+      window.ui = SwaggerUIBundle(Object.assign({
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+        layout: 'StandaloneLayout'
+      }, cfg));
+    };
+  </script>
+</body>
+</html>`;
+}
+
+app.get(['/docs/full', '/docs/full/', '/docs/full/index.html'], (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(renderSwaggerUiHtml(swaggerFullUiOptions));
+});
+app.get(['/docs', '/docs/', '/docs/index.html'], (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(renderSwaggerUiHtml(swaggerUiOptions));
+});
 
 app.use('/api', apiRoutes); // RESTful API Routes
 app.use('/', webRoutes);    // Server-side Rendering Routes
